@@ -17,7 +17,6 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -75,12 +74,6 @@ func (a API) listConnections(r Request) (any, error) {
 	return map[string]any{"connections": all}, err
 }
 
-// ForTests reports whether plain HTTP will do. Unset means production.
-func ForTests() bool {
-	e := os.Getenv("ENVIRONMENT")
-	return e == "test" || e == "development"
-}
-
 func (a API) saveConnection(r Request) (any, error) {
 	name := r.Param("name")
 	var in struct {
@@ -95,7 +88,7 @@ func (a API) saveConnection(r Request) (any, error) {
 	switch {
 	case !connectionName.MatchString(name):
 		return nil, Invalid("the name is Latin letters, digits, dots, hyphens and underscores")
-	case err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || !ForTests()):
+	case err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || !blocksdk.ForTests()):
 		return nil, Invalid("url is an https address, without a user or a query")
 	case len(in.Headers) > 30:
 		return nil, Invalid("there are at most 30 headers")

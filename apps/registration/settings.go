@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -106,7 +106,7 @@ func (s *Settings) check() error {
 	}
 	if i := s.SignIn; i != nil {
 		u, err := url.Parse(i.Issuer)
-		if err != nil || u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !blockapi.ForTests()) || i.ClientID == "" {
+		if err != nil || u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !blocksdk.ForTests()) || i.ClientID == "" {
 			return invalid("the sign-in needs an issuer with an https address, and the client's id there")
 		}
 	}

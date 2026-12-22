@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/jackc/pgx/v5"
 )
@@ -130,7 +131,7 @@ func (g *registration) pay(ctx context.Context, a *application, back string, by 
 	if err == nil {
 		sc = within(sc, "answer", answer)
 		p.URL, p.Reference = asText(formula(set.Payment.URL, sc)), asText(formula(set.Payment.Reference, sc))
-		if u, bad := url.Parse(p.URL); bad != nil || u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !blockapi.ForTests()) || p.Reference == "" {
+		if u, bad := url.Parse(p.URL); bad != nil || u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !blocksdk.ForTests()) || p.Reference == "" {
 			err = badGateway("PAYMENT", "the payment system gave no address to pay at")
 		}
 	}

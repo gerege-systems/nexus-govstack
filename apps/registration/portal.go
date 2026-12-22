@@ -124,7 +124,7 @@ func (g *registration) provider(ctx context.Context) (*provider, error) {
 		return nil, badGateway("SIGN_IN", "the sign-in provider does not say that it is "+p.set.Issuer)
 	}
 	for _, u := range []string{p.Authorization, p.Token, p.UserInfo, p.Keys} {
-		if !strings.HasPrefix(u, "https://") && !blockapi.ForTests() {
+		if !strings.HasPrefix(u, "https://") && !blocksdk.ForTests() {
 			return nil, badGateway("SIGN_IN", "the sign-in provider has an address that is not https")
 		}
 	}

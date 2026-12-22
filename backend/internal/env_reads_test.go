@@ -81,11 +81,12 @@ var envReaders = map[string]string{
 	"pkg/nexustest":     "TEST_DATABASE_URL",
 
 	// The SDK: an app's or a distribution's process reads its own environment.
-	"pkg/appsdk":            "an app process: NEXUS_ISSUER, NEXUS_JWKS_URL, DATABASE_URL, PORT",
-	"pkg/blocksdk":          "a building block's process: BLOCK_*, DATABASE_URL, PORT, NEXUS_ISSUER, TLS_CERT_FILE and TLS_KEY_FILE, ENVIRONMENT for a chosen key",
-	"pkg/appsdk/modulehost": "an app process: PORT and DATABASE_URL",
-	"pkg/migrate":           "the migrate tool: DATABASE_URL, MIGRATIONS_DIR, MIGRATIONS_TABLE",
-	"pkg/nexus":             "PLATFORM_TIMEZONE and the e-ID client certificate file",
+	"pkg/appsdk":             "an app process: NEXUS_ISSUER, NEXUS_JWKS_URL, DATABASE_URL, PORT",
+	"pkg/blocksdk":           "a building block's process: BLOCK_*, DATABASE_URL, PORT, NEXUS_ISSUER, TLS_CERT_FILE and TLS_KEY_FILE, ENVIRONMENT for a chosen key and plain HTTP",
+	"pkg/blocksdk/blocktest": "a building block's tests: TEST_POOL_MAX_CONNS",
+	"pkg/appsdk/modulehost":  "an app process: PORT and DATABASE_URL",
+	"pkg/migrate":            "the migrate tool: DATABASE_URL, MIGRATIONS_DIR, MIGRATIONS_TABLE",
+	"pkg/nexus":              "PLATFORM_TIMEZONE and the e-ID client certificate file",
 }
 
 func TestTheEnvironmentIsReadOnlyWhereListed(t *testing.T) {

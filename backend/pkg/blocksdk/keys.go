@@ -260,3 +260,9 @@ func (b *Block) command(ctx context.Context, args []string, in io.Reader, out io
 	}
 	return errors.New(usage)
 }
+
+// ForTests reports whether plain HTTP will do. Unset means production.
+func ForTests() bool {
+	e := os.Getenv("ENVIRONMENT")
+	return e == "test" || e == "development"
+}
