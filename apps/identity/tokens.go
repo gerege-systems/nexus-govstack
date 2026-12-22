@@ -15,6 +15,7 @@ import (
 	"errors"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -157,7 +158,7 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"userinfo_endpoint":                                i.issuer + "/oidc/userinfo",
 		"jwks_uri":                                         i.issuer + "/.well-known/jwks.json",
 		"registration_endpoint":                            i.issuer + "/client-mgmt/oidc-client",
-		"scopes_supported":                                 []string{"openid", "profile"},
+		"scopes_supported":                                 []string{"openid", "profile", scopeSign},
 		"response_types_supported":                         []string{"code"},
 		"response_modes_supported":                         []string{"query"},
 		"grant_types_supported":                            []string{"authorization_code"},
@@ -346,6 +347,44 @@ func (i *identity) userinfo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/jwt; charset=utf-8")
 	_, _ = bytes.NewBufferString(token).WriteTo(w)
+}
+
+// introspect tells another of the platform's blocks whose access token it was
+// given (RFC 7662). It says the person's own number only when they agreed to the
+// scope that is for that, and the person's history says who learned it.
+func (i *identity) introspect(w http.ResponseWriter, r *http.Request, c blocksdk.Client) {
+	if err := r.ParseForm(); err != nil || r.PostForm.Get("token") == "" {
+		refuse(w, "invalid_request", "the body has to be a form with a token")
+		return
+	}
+	var client, person, owner, party string
+	var scopes []string
+	var expires time.Time
+	var sealed []byte
+	err := i.DB().QueryRow(r.Context(), `SELECT g.client_id, g.person_id::text, g.scopes, g.expires_at, p.national_sealed, k.owner_id::text, k.relying_party
+		FROM grants g JOIN people p ON p.id = g.person_id JOIN clients k ON k.id = g.client_id
+		WHERE g.token_hash = $1 AND g.expires_at > now() AND p.disabled_at IS NULL`, hashed(r.PostForm.Get("token"))).
+		Scan(&client, &person, &scopes, &expires, &sealed, &owner, &party)
+	if errors.Is(err, pgx.ErrNoRows) {
+		blocksdk.Answer(w, http.StatusOK, map[string]any{"active": false})
+		return
+	}
+	answer := map[string]any{"active": true, "client_id": client, "sub": i.subject(person, owner, party), "scope": strings.Join(scopes, " "),
+		"exp": expires.Unix(), "iss": i.issuer, "token_type": "Bearer"}
+	if err == nil && slices.Contains(scopes, scopeSign) {
+		var national []byte
+		if national, err = i.Open(sealed, "person:"+person); err == nil {
+			answer["individual_id"] = string(national)
+			err = pgx.BeginFunc(r.Context(), i.DB(), func(tx pgx.Tx) error {
+				return i.note(r.Context(), tx, person, c.Actor(), "number.given", map[string]any{"client": client})
+			})
+		}
+	}
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	blocksdk.Answer(w, http.StatusOK, answer)
 }
 
 func (i *identity) nested(ctx context.Context, c *client, person string, attributes map[string]string) (string, error) {

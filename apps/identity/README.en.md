@@ -39,6 +39,7 @@ or `development`.
 | `identity.clients` | Register services that people sign in to: `/client-mgmt/…` |
 | `identity.verify` | Ask a person to prove who they are: `/verifications` |
 | `identity.link` | Virtual ids, aliases, external identities and the history of a person who is there |
+| `identity.introspect` | For the platform's other blocks: whose access token this is, at `/oauth/introspect` |
 | `identity.manage` | Disable an identity: `/administration/status` |
 | `identity.audit` | Read an identity's history for a case: `/administration/history` |
 | `webhooks` | Events: `/webhooks` |
@@ -70,6 +71,8 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 - `/oidc/userinfo` is a JWT signed by the block and encrypted to the service's key.
 - eidmongolia.mn gives `name`, `given_name`, `family_name`, `birthdate` and `gender`. The
   register number is not given: GovStack's list of claims has none.
+- With the scope `esignature` the person also lets the [E-Signature block](../esignature/README.en.md)
+  learn their national number from the token. The page says so, and the history keeps who learned it.
 - No sign-in is kept, so `prompt=none` always answers `login_required`.
 
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With

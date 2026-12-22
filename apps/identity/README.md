@@ -38,6 +38,7 @@ go run .
 | `identity.clients` | Иргэн нэвтрэх үйлчилгээг бүртгэх: `/client-mgmt/…` |
 | `identity.verify` | Иргэнээс хэн болохоо батлахыг хүсэх: `/verifications` |
 | `identity.link` | Тухайн үед байгаа иргэний виртуал дугаар, өөр нэр, гадаад бүртгэл, түүх |
+| `identity.introspect` | Платформын бусад блокт: access token хэнийх болохыг `/oauth/introspect`-ээс мэдэх |
 | `identity.manage` | Иргэний бүртгэлийг хаах: `/administration/status` |
 | `identity.audit` | Хэргийн дагуу түүхийг унших: `/administration/history` |
 | `webhooks` | Үйл явдал: `/webhooks` |
@@ -69,6 +70,8 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 - `/oidc/userinfo` нь блокийн гарын үсэгтэй, үйлчилгээний түлхүүрээр шифрлэсэн JWT.
 - eidmongolia.mn `name`, `given_name`, `family_name`, `birthdate`, `gender`-ийг өгнө. Регистрийн
   дугаар өгөхгүй: GovStack-ийн жагсаалтад тийм мэдээлэл байхгүй.
+- `esignature` scope-оор иргэн [E-Signature блокт](../esignature/README.md) үндэсний дугаараа token-оор
+  нь мэдэхийг зөвшөөрнө. Хуудас үүнийг хэлдэг, хэн мэдсэн нь түүхэд үлдэнэ.
 - Нэвтрэлтийг санахгүй тул `prompt=none` үргэлж `login_required` гэж хариулна.
 
 Хэтэвч апп ч GovStack-ийн `/linked-authorization/…`-оор оролцож болно. eidmongolia.mn-тэй үед

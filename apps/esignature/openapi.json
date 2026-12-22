@@ -1,0 +1,1559 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "E-Signature",
+    "version": "0.1.0",
+    "description": "GovStack's E-Signature building block: other systems have a hash or a PDF signed by a person, with the person's national certificate on their phone, and check signatures. The token, sign, cert and audit/log endpoints are those of GovStack's E-Signature BB API, with its spelling. The block announces signature.signed and signature.not_signed to the system that asked.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "paths": {
+    "/v1/token/pseodonym/{pseudonym}": {
+      "parameters": [
+        {
+          "name": "pseudonym",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A token for a pseudonym",
+        "tags": ["token"],
+        "description": "GovStack's spelling. For /v1/sign/pseudonym, within ten minutes, by the same client. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["jwt"],
+                  "properties": {
+                    "jwt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sign/pseudonym": {
+      "post": {
+        "summary": "Have a person sign a hash",
+        "tags": ["sign"],
+        "description": "With the token the phone rings at once. Without it the answer is the page on which the person writes their pseudonym: send their browser there. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Pseodonym-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HashOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The phone was asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["signatureId"],
+                  "properties": {
+                    "signatureId": {
+                      "type": "string"
+                    },
+                    "nonce": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "verificationCode": {
+                      "type": "string",
+                      "description": "Show it: the person compares it with the phone"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "To the page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sign/interactivePseudonym": {
+      "get": {
+        "summary": "The page a person signs from",
+        "tags": ["sign"],
+        "description": "No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["XAdES", "CAdES", "ASIC", "JWS", "PAdES"]
+            }
+          },
+          {
+            "name": "hash",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hashType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["SHA2-256", "SHA2-384", "SHA2-512"]
+            }
+          },
+          {
+            "name": "dataToBeDisplayed",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "callbackUrl",
+            "in": "query",
+            "required": true,
+            "description": "One that a client has registered",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nonce",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestTimestamp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["mn", "en"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "400": {
+            "description": "A page that says that the request is not whole, or its callback nobody's",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/v1/sign/interactivePseudonym/{file}": {
+      "parameters": [
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What the page is made of",
+        "tags": ["sign"],
+        "description": "No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/v1/sign/interactivePseudonym/start": {
+      "post": {
+        "summary": "Ask the phone",
+        "tags": ["sign"],
+        "description": "For the page. A pseudonym that nobody has looks like one who does not answer. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["format", "hash", "hashType", "dataToBeDisplayed", "callbackUrl", "pseudonym"],
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "description": "Which container the signature is for. With an elliptic curve key, XAdES, ASIC and JWS get the two numbers one after the other, and CAdES and PAdES ASN.1",
+                    "enum": ["XAdES", "CAdES", "ASIC", "JWS", "PAdES"]
+                  },
+                  "hash": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "hashType": {
+                    "type": "string",
+                    "description": "A key on an elliptic curve signs SHA2-256 only",
+                    "enum": ["SHA2-256", "SHA2-384", "SHA2-512"]
+                  },
+                  "dataToBeDisplayed": {
+                    "type": "string",
+                    "description": "The person reads it on the phone after your system's name. The two together have at most 60 characters"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "description": "Works once, unless nothing came of it",
+                    "maxLength": 200
+                  },
+                  "state": {
+                    "type": "string",
+                    "description": "Given back as it is",
+                    "maxLength": 1000
+                  },
+                  "requestTimestamp": {
+                    "type": "string",
+                    "description": "Not used",
+                    "format": "date-time"
+                  },
+                  "callbackUrl": {
+                    "type": "string",
+                    "description": "Without the token: which of your callbacks the person comes back to. The first, when it is left out"
+                  },
+                  "pseudonym": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sign/interactivePseudonym/status": {
+      "post": {
+        "summary": "How far the signature is",
+        "tags": ["sign"],
+        "description": "For the page. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["signatureId"],
+                "properties": {
+                  "signatureId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sign/response/{signatureId}": {
+      "parameters": [
+        {
+          "name": "signatureId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A signature",
+        "tags": ["sign"],
+        "description": "404 with NOT_READY while the person has not signed. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signature, or in status why there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sign/onetime": {
+      "post": {
+        "summary": "Have somebody sign who has registered nothing",
+        "tags": ["sign"],
+        "description": "Answers when the person has signed, or after 50 seconds; then ask /v1/sign/response with the X-Signature-Id header of the answer. The key is the person's own on their phone: none is made for the occasion. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": true,
+            "description": "An access token of the Identity block, whose person agreed to the scope esignature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["format", "hash", "hashType", "dataToBeDisplayed"],
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "description": "Which container the signature is for. With an elliptic curve key, XAdES, ASIC and JWS get the two numbers one after the other, and CAdES and PAdES ASN.1",
+                    "enum": ["XAdES", "CAdES", "ASIC", "JWS", "PAdES"]
+                  },
+                  "hash": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "hashType": {
+                    "type": "string",
+                    "description": "A key on an elliptic curve signs SHA2-256 only",
+                    "enum": ["SHA2-256", "SHA2-384", "SHA2-512"]
+                  },
+                  "dataToBeDisplayed": {
+                    "type": "string",
+                    "description": "The person reads it on the phone after your system's name. The two together have at most 60 characters"
+                  },
+                  "requestTimestamp": {
+                    "type": "string",
+                    "description": "Not used",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The signature, or in status why there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signature"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/cert/create": {
+      "post": {
+        "summary": "Register a person's certificate",
+        "tags": ["cert"],
+        "description": "The person chooses it on their phone, so this takes up to 50 seconds. No certificate is issued here: the key was made on the phone, and the national authority certified it. Permission: esignature.certificates.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": true,
+            "description": "An access token of the Identity block, whose person agreed to the scope esignature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "CSR": {
+                    "type": "string",
+                    "description": "Leave it out"
+                  },
+                  "SCDType": {
+                    "type": "string",
+                    "description": "Not used: it is always the phone"
+                  },
+                  "SCDRemoteId": {
+                    "type": "string",
+                    "description": "Not used"
+                  },
+                  "SCDKeyId": {
+                    "type": "number",
+                    "description": "Not used"
+                  },
+                  "pseudonym": {
+                    "type": "string",
+                    "description": "4 to 40 Latin letters, digits, dots, hyphens and underscores. One is made without it"
+                  },
+                  "pseodonym": {
+                    "type": "string",
+                    "description": "The same, as GovStack's schema spells it"
+                  },
+                  "requestTimestamp": {
+                    "type": "string",
+                    "description": "Not used",
+                    "format": "date-time"
+                  },
+                  "notify": {
+                    "$ref": "#/components/schemas/Notify"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered, or in status why not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certificate"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/cert/list": {
+      "get": {
+        "summary": "A person's certificates",
+        "tags": ["cert"],
+        "description": "With what the national authority says of them now. Permission: esignature.certificates.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["ALL", "ACTIVATED", "EXPIRED", "REVOKED", "SUSPENDED"]
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": true,
+            "description": "An access token of the Identity block, whose person agreed to the scope esignature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The certificates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Certificate"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/cert/{certificateId}": {
+      "parameters": [
+        {
+          "name": "certificateId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "summary": "Suspend, use again or revoke a certificate",
+        "tags": ["cert"],
+        "description": "In this block only. The person ends it everywhere in the application that has it. Permission: esignature.certificates.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": true,
+            "description": "An access token of the Identity block, whose person agreed to the scope esignature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "requestTimestamp": {
+                    "type": "string",
+                    "description": "Not used",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "type": "object",
+                    "required": ["code"],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": ["ACTIVATE", "SUSPEND", "REVOKE"]
+                      },
+                      "message": {
+                        "type": "string",
+                        "description": "Why",
+                        "maxLength": 500
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certificate"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audit/log": {
+      "get": {
+        "summary": "What was signed",
+        "tags": ["audit"],
+        "description": "The last 1000 in the time given. With a person's token, theirs: permission esignature.certificates. Without, everybody's: permission esignature.audit, and the reading is itself audited.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "description": "A date, or a time in ISO 8601",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block, whose person agreed to the scope esignature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The log, the newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/callbacks": {
+      "get": {
+        "summary": "Where people come back to",
+        "tags": ["callbacks"],
+        "description": "Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["callbacks"],
+                  "properties": {
+                    "callbacks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Register an address that people come back to",
+        "tags": ["callbacks"],
+        "description": "An address is one client's. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "https",
+                    "format": "uri",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Registered"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/callbacks/remove": {
+      "post": {
+        "summary": "Take one away",
+        "tags": ["callbacks"],
+        "description": "Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Gone"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/documents": {
+      "post": {
+        "summary": "Have a person sign a PDF",
+        "tags": ["documents"],
+        "description": "For several signers, send the signed PDF again with the next one. The document is deleted after some days, 30 unless the block is told otherwise. Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "document"],
+                "properties": {
+                  "individualId": {
+                    "type": "string",
+                    "description": "Civil registration number. This or pseudonym"
+                  },
+                  "pseudonym": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The document's name, which the person reads on the phone after your system's name. The two together have at most 60 characters"
+                  },
+                  "document": {
+                    "type": "string",
+                    "description": "A PDF of at most 9.75 MB",
+                    "contentEncoding": "base64"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Written into the signature",
+                    "maxLength": 120
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Of the words on the page that the signature adds",
+                    "enum": ["mn", "en"]
+                  },
+                  "visible": {
+                    "$ref": "#/components/schemas/Visible"
+                  },
+                  "notify": {
+                    "$ref": "#/components/schemas/Notify"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The phone was asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/documents/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "How far it is",
+        "tags": ["documents"],
+        "description": "Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/documents/{id}/file": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The signed PDF",
+        "tags": ["documents"],
+        "description": "Permission: esignature.sign.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/documents/verify": {
+      "post": {
+        "summary": "Check the signatures in a PDF",
+        "tags": ["documents"],
+        "description": "The PDF is not kept. Permission: esignature.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["document"],
+                "properties": {
+                  "document": {
+                    "type": "string",
+                    "description": "At most 10 MiB",
+                    "contentEncoding": "base64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Check"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/signatures/verify": {
+      "post": {
+        "summary": "Check a signature on a hash",
+        "tags": ["signatures"],
+        "description": "With the fields as /v1/sign/response gives them. Permission: esignature.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["hash", "hashType", "signature", "certificate"],
+                "properties": {
+                  "hash": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "hashType": {
+                    "type": "string",
+                    "enum": ["SHA2-256", "SHA2-384", "SHA2-512"]
+                  },
+                  "signature": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "certificate": {
+                    "type": "string",
+                    "description": "PEM"
+                  },
+                  "signatureTimestamp": {
+                    "type": "string",
+                    "description": "Without it, whether the certificate was good is asked of now",
+                    "contentEncoding": "base64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Check"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audit/proof/{signatureId}": {
+      "parameters": [
+        {
+          "name": "signatureId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Proof of what was signed",
+        "tags": ["audit"],
+        "description": "hash is SHA-256, in hex, of previousHash, a line feed and the SHA-256 of record in hex. signature is Ed25519 with the key of the block over the text of hash. Permission: esignature.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The line of the log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["record", "previousHash", "hash", "signature", "publicKey"],
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "description": "JSON, as text"
+                    },
+                    "previousHash": {
+                      "type": "string"
+                    },
+                    "hash": {
+                      "type": "string"
+                    },
+                    "signature": {
+                      "type": "string",
+                      "contentEncoding": "base64"
+                    },
+                    "publicKey": {
+                      "type": "string",
+                      "description": "PEM"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/audit/chain": {
+      "get": {
+        "summary": "Check the log",
+        "tags": ["audit"],
+        "description": "Keep head, and send its id as after and its hash as hash the next time: then an end that was cut off shows too. Permission: esignature.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "hash",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checked, up to 1000 lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["valid", "checked", "more", "head", "wrong"],
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "checked": {
+                      "type": "integer"
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "Ask again, after head"
+                    },
+                    "head": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "hash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "wrong": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Status": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "HashOrder": {
+        "type": "object",
+        "required": ["format", "hash", "hashType", "dataToBeDisplayed"],
+        "properties": {
+          "format": {
+            "type": "string",
+            "description": "Which container the signature is for. With an elliptic curve key, XAdES, ASIC and JWS get the two numbers one after the other, and CAdES and PAdES ASN.1",
+            "enum": ["XAdES", "CAdES", "ASIC", "JWS", "PAdES"]
+          },
+          "hash": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "hashType": {
+            "type": "string",
+            "description": "A key on an elliptic curve signs SHA2-256 only",
+            "enum": ["SHA2-256", "SHA2-384", "SHA2-512"]
+          },
+          "dataToBeDisplayed": {
+            "type": "string",
+            "description": "The person reads it on the phone after your system's name. The two together have at most 60 characters"
+          },
+          "nonce": {
+            "type": "string",
+            "description": "Works once, unless nothing came of it",
+            "maxLength": 200
+          },
+          "state": {
+            "type": "string",
+            "description": "Given back as it is",
+            "maxLength": 1000
+          },
+          "requestTimestamp": {
+            "type": "string",
+            "description": "Not used",
+            "format": "date-time"
+          },
+          "callbackUrl": {
+            "type": "string",
+            "description": "Without the token: which of your callbacks the person comes back to. The first, when it is left out"
+          }
+        }
+      },
+      "Signature": {
+        "type": "object",
+        "required": ["responseTimestamp", "status"],
+        "properties": {
+          "signature": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "certificate": {
+            "type": "string",
+            "description": "PEM"
+          },
+          "responseTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signatureTimestamp": {
+            "type": "string",
+            "description": "An RFC 3161 time stamp token on the signature",
+            "contentEncoding": "base64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "Certificate": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "certificateId": {
+            "type": "string"
+          },
+          "pseudonym": {
+            "type": "string"
+          },
+          "certificate": {
+            "type": "string",
+            "description": "PEM"
+          },
+          "responseTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "Notify": {
+        "type": "object",
+        "description": "Where the person is told what came of it, through the Messaging block.",
+        "required": ["channel", "address"],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": ["email", "sms"]
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "language": {
+            "type": "string",
+            "enum": ["mn", "en"]
+          }
+        }
+      },
+      "Visible": {
+        "type": "object",
+        "description": "Where the signature is drawn, in points from the bottom left corner.",
+        "required": ["width", "height"],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "From 1. The last page without it"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "lang": {
+            "type": "string",
+            "enum": ["mn", "en"]
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "Draw it there even when that covers something. Otherwise it is moved to an empty place nearby"
+          }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "required": ["id", "status", "title", "createdAt"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "finishing: the person has signed, and the time stamp is being got",
+            "enum": ["waiting", "finishing", "signed", "refused", "expired", "failed"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "verificationCode": {
+            "type": "string",
+            "description": "Show it: the person compares it with the phone. It changes when the phone asks a second time"
+          },
+          "message": {
+            "type": "string",
+            "description": "Why it was not signed"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "certificate": {
+            "type": "string",
+            "description": "PEM"
+          }
+        }
+      },
+      "SignatureCheck": {
+        "type": "object",
+        "required": ["status", "problems"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["valid", "invalid", "indeterminate"]
+          },
+          "signer": {
+            "type": "string"
+          },
+          "individualId": {
+            "type": "string",
+            "description": "The signer's civil registration number, from the certificate"
+          },
+          "signedAt": {
+            "type": "string",
+            "description": "The time stamp's",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "description": "Such as PAdES-BASELINE-LTA"
+          },
+          "certificateLevel": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Check": {
+        "type": "object",
+        "required": ["valid", "status", "signatures"],
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["valid", "invalid", "indeterminate"]
+          },
+          "signatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignatureCheck"
+            }
+          }
+        }
+      },
+      "PageStatus": {
+        "type": "object",
+        "required": ["signatureId", "status"],
+        "properties": {
+          "signatureId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["waiting", "finishing", "refused", "expired", "failed", "done"]
+          },
+          "code": {
+            "type": "string"
+          },
+          "goto": {
+            "type": "string",
+            "description": "The callback, with signatureId, nonce and state"
+          }
+        }
+      },
+      "LogEntry": {
+        "type": "object",
+        "required": ["signatureId", "signatureType", "responseTimestamp", "status"],
+        "properties": {
+          "signatureId": {
+            "type": "string"
+          },
+          "signatureType": {
+            "type": "string",
+            "enum": ["SCD", "ONETIME"]
+          },
+          "signature": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "certificate": {
+            "type": "string",
+            "description": "PEM"
+          },
+          "responseTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signatureTimestamp": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      }
+    }
+  }
+}

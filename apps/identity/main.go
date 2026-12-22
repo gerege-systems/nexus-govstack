@@ -36,6 +36,8 @@ const (
 	permLink    = "identity.link"
 	permManage  = "identity.manage"
 	permAudit   = "identity.audit"
+	// permIntrospect is for the platform's other blocks, E-Signature for one.
+	permIntrospect = "identity.introspect"
 
 	eventCreated  = "identity.created"
 	eventUpdated  = "identity.updated"
@@ -48,7 +50,7 @@ func options() blocksdk.Options {
 	tab, _ := fs.Sub(web, "web")
 	return blocksdk.Options{
 		ID:          "mn.gerege.identity",
-		Permissions: []string{permClients, permVerify, permLink, permManage, permAudit},
+		Permissions: []string{permClients, permVerify, permLink, permManage, permAudit, permIntrospect},
 		Events:      []string{eventCreated, eventUpdated, eventDisabled, eventEnabled},
 		Migrations:  sql,
 		OpenAPI:     openAPI,
@@ -105,6 +107,7 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r.Post("/authorize/consent", i.consentOnPage)
 	r.Post("/oauth/token", i.token)
 	r.Get("/oidc/userinfo", i.userinfo)
+	r.Post("/oauth/introspect", b.For(permIntrospect, i.introspect))
 
 	r.Post("/client-mgmt/oidc-client", b.For(permClients, i.createClient))
 	r.Put("/client-mgmt/oidc-client/{client_id}", b.For(permClients, i.updateClient))

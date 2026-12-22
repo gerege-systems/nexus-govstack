@@ -95,7 +95,7 @@ func newWorld(t *testing.T) *world {
 	w.Block = blocktest.New(t, options(), func(b *blocksdk.Block) {
 		w.i = setup(b, settings{provider: w.provider, issuer: issuer, walletLink: "wallet://link?code="})
 	})
-	_, w.key = w.Key(permClients, permVerify, permLink, permManage, permAudit, blocksdk.PermWebhooks)
+	_, w.key = w.Key(permClients, permVerify, permLink, permManage, permAudit, permIntrospect, blocksdk.PermWebhooks)
 	var err error
 	if w.private, err = rsa.GenerateKey(rand.Reader, 2048); err != nil {
 		t.Fatal(err)
@@ -416,6 +416,46 @@ func TestAnotherRelyingPartyKnowsThePersonByAnotherName(t *testing.T) {
 	if first != again || first != same || first == other {
 		t.Errorf("%v %v %v %v", first, again, same, other)
 	}
+}
+
+func (w *world) introspect(token string) tree {
+	w.t.Helper()
+	req := httptest.NewRequest("POST", "/oauth/introspect", strings.NewReader(url.Values{"token": {token}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+w.key)
+	rec := httptest.NewRecorder()
+	w.Router.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		w.t.Fatalf("introspection answered %d %s", rec.Code, rec.Body)
+	}
+	return w.parse(rec)
+}
+
+func TestTheNumberIsGivenOnlyForSigning(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	plain := w.introspect(w.exchange(200, w.signIn(person, nil, nil).Get("code"), nil).text("access_token"))
+	if plain.get("active") != true || plain.get("individual_id") != nil {
+		t.Errorf("without the scope: %v", plain.v)
+	}
+	scope := url.Values{"scope": {"openid esignature"}}
+	page, _ := w.visit(200, scope)
+	if !strings.Contains(page.Body.String(), texts["mn"]["signs"]) {
+		t.Error("the page does not say that the service will ask for signatures")
+	}
+	signs := w.introspect(w.exchange(200, w.signIn(person, nil, scope).Get("code"), nil).text("access_token"))
+	if signs.text("individual_id") != person || signs.text("sub") != plain.text("sub") || signs.text("client_id") != "service" {
+		t.Errorf("with the scope: %v", signs.v)
+	}
+	var told int
+	if err := w.i.DB().QueryRow(context.Background(), `SELECT count(*) FROM history WHERE action = 'number.given'`).Scan(&told); err != nil || told != 1 {
+		t.Errorf("the history says it %d times %v", told, err)
+	}
+	if w.introspect("another").get("active") != false {
+		t.Error("an unknown token is active")
+	}
+	_, other := w.Key(permVerify)
+	w.Do(403, "POST", "/oauth/introspect", other, "")
 }
 
 func TestAuthorizeSendsNobodyToAnAddressThatIsNotTheClients(t *testing.T) {

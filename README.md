@@ -88,6 +88,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |
 | `apps/messaging` | GovStack-ийн Messaging building block: имэйл, SMS |
 | `apps/identity` | GovStack-ийн Identity building block: үндэсний цахим үнэмлэхээр нэвтрэх, тийм/үгүй баталгаажуулалт |
+| `apps/esignature` | GovStack-ийн E-Signature building block: PDF, hash дээр иргэнээр утсаар нь гарын үсэг зуруулах, шалгах |
 | `apps/consent` | GovStack-ийн Consent building block: хүний мэдээлэл ашиглах зөвшөөрөл ба түүний нотолгоо |
 | `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |
 | `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |

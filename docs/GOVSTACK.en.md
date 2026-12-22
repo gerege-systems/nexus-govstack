@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Identity, Messaging and Consent are there. Each has requirements of its own, and they come one at a time, as
+Identity, Messaging, Consent and E-Signature are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -93,6 +93,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | Identity | 61 of 85 scenarios | Sign-in, verification and federation work on eidmongolia.mn. Enrolment and the issuing of credentials are not here: [apps/identity](../apps/identity/README.en.md), [requirement by requirement, and why 24 do not pass](#identity) |
 | Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
 | Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
+| E-Signature | None published | PDFs and hashes are signed with the e-ID application, and checked. One-time keys in a hardware module are not here: [apps/esignature](../apps/esignature/README.en.md), [requirement by requirement](#e-signature) |
 
 ### Identity
 
@@ -136,6 +137,40 @@ not yet against the real one, which needs a registration there.
 - `wallet_consent:14` gives consent before anybody has signed in, and
   `wallet_generate_link_auth_code:5` and `:77` and `wallet_link_status:39` go on with an id that
   they have not received.
+
+### E-Signature
+
+The requirements of the
+[E-Signature specification](https://github.com/GovStackWorkingGroup/bb-esignature/blob/main/spec/6-functional-requirements.md), and what shows each. GovStack has published no
+API tests for this block. The tests are in `apps/esignature/esignature_test.go` and
+`apps/esignature/eidmongolia_test.go`.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.2 Keys on a device the person has, not exportable, with a PIN | Met by the e-ID application | The block has no key of a person and takes no PIN: `TestAPhoneSignsForEIDMongolia` |
+| 6.3 An RFC 3161 time stamp on every signature | Met | `TestAPersonSignsAHashByPseudonym`, `TestATimeStampOfAnotherSignatureIsNotTaken`, `TestTheAuthoritysOutageCostsNoSignature` |
+| 6.4 A certifying authority | Partly | People's certificates are issued by eidmongolia.mn, under the national root. The block uses them and issues none |
+| 6.5 Onboard a device; sign with it | Met | `TestAPersonSignsAHashByPseudonym`, `TestAPseudonymIsOnePersons` |
+| 6.5 One-time signature, signed in through the Identity block | Partly | `TestSomebodyWithoutAPseudonymSignsOnce`. The key is the person's own on their phone, not one made for the occasion |
+| 6.5 Sign by pseudonym without a sign-in | Met | `TestAPersonSignsAHashByPseudonym` |
+| 6.5 All signature types | Partly | A whole document for PAdES: `TestAnotherSystemHasADocumentSignedAndChecksIt`. For XAdES, CAdES, JWS and ASiC the signature, certificate and time stamp, which the caller's library puts together. Nobody signs SHA-3 or BLAKE2B: `TestAHashThatNobodyCanSignIsRefused` |
+| 6.5 Redirection and callback | Met | `TestAPersonWritesTheirPseudonymOnThePage`, `TestCallbacksAreHTTPSAndOneClients` |
+| 6.6, 5.2 All activity in a log that shows tampering, and proof of a transaction | Met | `TestTheLogProvesWhatWasSigned` |
+| 6.7 List, suspend and revoke certificates, with the reason; people see theirs | Partly | `TestAPersonRulesTheirCertificates`. A revocation here holds in this block. The national one is made in the e-ID application, and for it the reason is not known here |
+| 6.8 Notify the person of successes and failures, by email or SMS | Met | `TestPeopleAreToldWhatCameOfIt`, through the Messaging block, when the person or the calling system gave an address |
+| 5.3 Privacy | Met | `TestTheDatabaseDoesNotSayWhoSignedWhat` |
+| 5.4 Tracing, and nothing sensitive in the logs | Met | `backend/pkg/blocksdk`: a request id and the route's pattern, never the address itself |
+
+Not met:
+
+- 6.1 and 5.1: a hardware security module (FIPS 140-2 level 3) that makes a key for one signature.
+  The block makes no keys for people. Whether eidmongolia.mn's own modules meet it needs their
+  evidence, which we do not have yet.
+- A certificate from a CSR (`/cert/create`): the national authority takes none from other systems.
+- Payment, which is optional: `X-GovStack-PaymentToken` is ignored.
+
+The connection to eidmongolia.mn and its time stamp authority has been tested against an imitation
+that signs as they do, and not yet against the real ones, which needs a registration there.
 
 ### Messaging
 

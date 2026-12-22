@@ -28,4 +28,5 @@ Apache 2.0 лицензтэй анхны нээлттэй эхийн хувил�
 - Messaging building block (`apps/messaging`).
 - Consent building block (`apps/consent`).
 - eidmongolia.mn дээр ажиллах Identity building block (`apps/identity`).
+- eidmongolia.mn дээр ажиллах E-Signature building block (`apps/esignature`).
 - Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

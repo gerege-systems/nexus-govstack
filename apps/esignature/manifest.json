@@ -1,0 +1,36 @@
+{
+  "id": "mn.gerege.esignature",
+  "type": "external",
+  "name": "E-Signature",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": ["workspace"],
+  "external": {
+    "launch_url": "https://esignature.example.mn/",
+    "sso_client_id": "app_gerege_esignature",
+    "scopes": ["openid", "roles"],
+    "redirect_uris": ["https://esignature.example.mn/callback"],
+    "embed": "iframe",
+    "health_url": "https://esignature.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "esignature.manage",
+      "name": "Manage E-Signature",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "esignature_home",
+      "label": "E-Signature",
+      "labels": {
+        "mn": "Цахим гарын үсэг"
+      },
+      "external_url": "https://esignature.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

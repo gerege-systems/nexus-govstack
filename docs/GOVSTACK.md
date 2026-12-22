@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Identity, Messaging, Consent гурав бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Identity, Messaging, Consent, E-Signature дөрөв бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -88,6 +88,7 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | Identity | 85 тестээс 61 | Нэвтрэлт, баталгаажуулалт, гадаад бүртгэл холбох нь eidmongolia.mn дээр ажиллаж байна. Иргэнийг бүртгэх, үнэмлэх олгох нь энд байхгүй: [apps/identity](../apps/identity/README.md), [шаардлага тус бүрээр, мөн 24 яагаад давахгүй нь](#identity) |
 | Messaging | 33 тестээс 33 | Заавал байх зургаан үүрэг ажиллаж байна: [apps/messaging](../apps/messaging/README.md), [шаардлага тус бүрээр](#messaging) |
 | Consent | 4 тестээс 4 | Заавал байх үүргүүд ажиллаж байна, нэг зүйл нээлттэй: [apps/consent](../apps/consent/README.md), [шаардлага тус бүрээр](#consent) |
+| E-Signature | Нийтлээгүй | PDF, hash дээр e-ID аппаар гарын үсэг зуруулж, шалгаж байна. Тусгай төхөөрөмж дэх нэг удаагийн түлхүүр энд байхгүй: [apps/esignature](../apps/esignature/README.md), [шаардлага тус бүрээр](#e-signature) |
 
 ### Identity
 
@@ -130,6 +131,39 @@ GovStack-ийн 24 тест давахгүй:
   хүсдэг.
 - `wallet_consent:14` хэн ч нэвтрээгүй байхад зөвшөөрөл өгдөг. `wallet_generate_link_auth_code:5`,
   `:77`, `wallet_link_status:39` өөрсдөө хүлээж аваагүй дугаараар үргэлжлүүлдэг.
+
+### E-Signature
+
+[E-Signature тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-esignature/blob/main/spec/6-functional-requirements.md) шаардлагууд ба
+нотолгоо. GovStack энэ блокт API тест нийтлээгүй. Тестүүд `apps/esignature/esignature_test.go`,
+`apps/esignature/eidmongolia_test.go`-д бий.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.2 Түлхүүр иргэний төхөөрөмжид, гаргаж авах боломжгүй, PIN-тэй | e-ID апп хангадаг | Блокт иргэний түлхүүр байхгүй, PIN авдаггүй: `TestAPhoneSignsForEIDMongolia` |
+| 6.3 Гарын үсэг бүрд RFC 3161 цагийн тэмдэг | Хангасан | `TestAPersonSignsAHashByPseudonym`, `TestATimeStampOfAnotherSignatureIsNotTaken`, `TestTheAuthoritysOutageCostsNoSignature` |
+| 6.4 Гэрчилгээ олгогч байгууллага | Хэсэгчлэн | Иргэний гэрчилгээг eidmongolia.mn үндэсний root-ийн дор олгодог. Блок түүнийг ашиглах боловч өөрөө олгохгүй |
+| 6.5 Төхөөрөмж бүртгүүлэх, түүгээр зурах | Хангасан | `TestAPersonSignsAHashByPseudonym`, `TestAPseudonymIsOnePersons` |
+| 6.5 Identity блокоор нэвтэрч нэг удаа зурах | Хэсэгчлэн | `TestSomebodyWithoutAPseudonymSignsOnce`. Нэг удаад зориулж үүсгэсэн биш, утсан дээрх иргэний өөрийн түлхүүрээр зурна |
+| 6.5 Нэвтрэхгүйгээр псевдонимоор зурах | Хангасан | `TestAPersonSignsAHashByPseudonym` |
+| 6.5 Гарын үсгийн бүх төрөл | Хэсэгчлэн | PAdES-д бүтэн баримт: `TestAnotherSystemHasADocumentSignedAndChecksIt`. XAdES, CAdES, JWS, ASiC-д гарын үсэг, гэрчилгээ, цагийн тэмдгийг өгөх ба дуудагчийн номын сан нийлүүлнэ. SHA-3, BLAKE2B дээр зурах боломжгүй: `TestAHashThatNobodyCanSignIsRefused` |
+| 6.5 Хуудас руу илгээх, буцаах | Хангасан | `TestAPersonWritesTheirPseudonymOnThePage`, `TestCallbacksAreHTTPSAndOneClients` |
+| 6.6, 5.2 Бүх үйлдэл засвал мэдэгдэх түүхэнд, гүйлгээний нотолгоо | Хангасан | `TestTheLogProvesWhatWasSigned` |
+| 6.7 Гэрчилгээг харах, түр зогсоох, хүчингүй болгох, шалтгаантай нь; иргэн өөрийнхөө харна | Хэсэгчлэн | `TestAPersonRulesTheirCertificates`. Эндээс хүчингүй болгосон нь энэ блокт үйлчилнэ. Үндэсний түвшинд e-ID апп дотор хийдэг бөгөөд шалтгаан нь энд мэдэгдэхгүй |
+| 6.8 Амжилттай, амжилтгүй бүрийг имэйл, SMS-ээр мэдэгдэх | Хангасан | `TestPeopleAreToldWhatCameOfIt`. Иргэн эсвэл дуудагч систем хаяг өгсөн үед Messaging блокоор илгээнэ |
+| 5.3 Хувийн нууц | Хангасан | `TestTheDatabaseDoesNotSayWhoSignedWhat` |
+| 5.4 Мөрдөх боломж, логт эмзэг мэдээлэл байхгүй | Хангасан | `backend/pkg/blocksdk`: хүсэлтийн дугаар, route-ийн загвар. Бодит хаягийг бичдэггүй |
+
+Хангаагүй:
+
+- 6.1, 5.1: нэг гарын үсэгт түлхүүр үүсгэдэг тусгай төхөөрөмж (HSM, FIPS 140-2 level 3). Блок иргэнд
+  түлхүүр үүсгэдэггүй. eidmongolia.mn-ий өөрийнх нь төхөөрөмж хангадаг эсэхэд тэдний нотолгоо
+  хэрэгтэй, бидэнд хараахан байхгүй.
+- CSR-ээр гэрчилгээ авах (`/cert/create`): үндэсний байгууллага өөр системээс CSR авдаггүй.
+- Төлбөр, заавал биш: `X-GovStack-PaymentToken`-ыг үл тооно.
+
+eidmongolia.mn болон түүний цагийн тэмдгийн серверийн холболтыг тэдэн шиг гарын үсэг зурдаг дуураймал
+дээр шалгасан. Жинхэнэ дээр нь хараахан шалгаагүй, үүнд тэнд бүртгүүлэх хэрэгтэй.
 
 ### Messaging
 

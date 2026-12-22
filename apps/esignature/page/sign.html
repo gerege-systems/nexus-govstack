@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.T.title}}{{with .Client}} · {{.}}{{end}}</title>
+    <link rel="stylesheet" href="/v1/sign/interactivePseudonym/page.css" />
+  </head>
+  <body>
+    {{- if .Wrong}}
+    <main>
+      <h1>{{.T.wrong}}</h1>
+      <p>{{.T.wrongWhy}}</p>
+    </main>
+    {{- else}}
+    <main
+      id="sign"
+      data-format="{{.Order.Format}}"
+      data-hash="{{.Order.Hash}}"
+      data-hash-type="{{.Order.HashType}}"
+      data-data-to-be-displayed="{{.Order.DataToBeShown}}"
+      data-nonce="{{.Order.Nonce}}"
+      data-state="{{.Order.State}}"
+      data-callback-url="{{.Order.CallbackURL}}"
+      data-say-waiting="{{.T.jsWaiting}}"
+      data-say-finishing="{{.T.jsFinishing}}"
+      data-say-refused="{{.T.jsRefused}}"
+      data-say-expired="{{.T.jsExpired}}"
+      data-say-failed="{{.T.jsFailed}}"
+      data-say-many="{{.T.jsMany}}"
+      data-say-broken="{{.T.jsBroken}}"
+      data-say-done="{{.T.jsDone}}"
+    >
+      <h1>{{.T.title}}</h1>
+      <p>{{.Client}} <span class="host">({{.Host}})</span> {{.T.asks}}</p>
+      <p class="what">{{.Text}}</p>
+      <noscript><p role="alert">{{.T.script}}</p></noscript>
+      <form id="who">
+        <label for="pseudonym">{{.T.pseudonym}}</label>
+        <input id="pseudonym" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" aria-describedby="hint" required />
+        <p id="hint">{{.T.hint}}</p>
+        <button type="submit">{{.T.send}}</button>
+      </form>
+      <p id="code-line" hidden>{{.T.code}} <strong id="code"></strong><br /><small>{{.T.compare}}</small></p>
+      <p id="status" role="status"></p>
+      <button id="again" type="button" class="quiet" hidden>{{.T.again}}</button>
+    </main>
+    <script src="/v1/sign/interactivePseudonym/page.js" type="module"></script>
+    {{- end}}
+  </body>
+</html>

@@ -68,10 +68,10 @@ const (
 	EnvKey  = "TLS_KEY_FILE"
 )
 
-const (
-	defaultRate = 600
-	maxBody     = 1 << 20
-)
+const defaultRate = 600
+
+// MaxBody is the largest body of a request, unless Options.MaxBody says more.
+const MaxBody = 1 << 20
 
 // Options is the block.
 type Options struct {
@@ -87,6 +87,9 @@ type Options struct {
 	OpenAPI []byte
 	// Web is the administrators' tab, served at /.
 	Web fs.FS
+	// MaxBody is how many bytes a request's body may have. Nil is 1 MiB for
+	// every request; a block that takes documents says for which it is more.
+	MaxBody func(*http.Request) int64
 }
 
 // people is what the block asks the platform about a person: appsdk.Verifier.
@@ -195,9 +198,13 @@ func (b *Block) DB() *pgxpool.Pool { return b.db }
 func (b *Block) Close() { b.db.Close() }
 
 func (b *Block) routes() {
+	limit := b.opts.MaxBody
+	if limit == nil {
+		limit = func(*http.Request) int64 { return MaxBody }
+	}
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID, telemetry.RequestLogger, telemetry.RecoveryMiddleware, telemetry.MetricsMiddleware,
-		b.headers, httpx.RequireUTF8, httpx.LimitBody(func(*http.Request) int64 { return maxBody }))
+		b.headers, httpx.RequireUTF8, httpx.LimitBody(limit))
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		Fail(w, http.StatusNotFound, "NOT_FOUND", "no such address")
 	})

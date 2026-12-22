@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="mn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>E-Signature</title>
+    <link rel="stylesheet" href="/web/block.css" />
+  </head>
+  <body>
+    <main>
+      <h1>E-Signature</h1>
+      <p id="status" role="status">Ачаалж байна…</p>
+      <div id="signed-in" hidden>
+        <section aria-labelledby="keys-title">
+          <h2 id="keys-title">Түлхүүр</h2>
+          <p class="hint">Энэ блокийг дуудах систем бүр өөрийн түлхүүртэй байна.</p>
+          <form id="add">
+            <label for="name">Системийн нэр</label>
+            <input id="name" maxlength="200" required />
+            <fieldset id="permissions"><legend>Эрх</legend></fieldset>
+            <button type="submit">Түлхүүр гаргах</button>
+          </form>
+          <p id="new-key" class="key" role="alert" hidden></p>
+          <ul id="keys" aria-label="Түлхүүрүүд"></ul>
+        </section>
+        <section aria-labelledby="audit-title">
+          <h2 id="audit-title">Аудит</h2>
+          <ul id="audit" aria-labelledby="audit-title"></ul>
+          <button id="older" class="quiet" type="button" hidden>Өмнөхийг харах</button>
+        </section>
+      </div>
+    </main>
+    <script src="/web/block.js" type="module"></script>
+  </body>
+</html>

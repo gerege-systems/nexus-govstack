@@ -29,4 +29,5 @@ The first open source version, under Apache 2.0.
 - The Messaging building block (`apps/messaging`).
 - The Consent building block (`apps/consent`).
 - The Identity building block on eidmongolia.mn (`apps/identity`).
+- The E-Signature building block on eidmongolia.mn (`apps/esignature`).
 - Example deployment, backup and restore scripts, and an OpenAPI document.
