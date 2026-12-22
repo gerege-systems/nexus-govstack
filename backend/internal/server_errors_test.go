@@ -47,6 +47,7 @@ var silentServerErrors = map[string]string{
 	"internal/platform/telemetry/logging.go: RequestLogger": "a comparison, not an answer: the access log choosing its own level",
 	"pkg/nexustest/http.go: Handler":                        "the test kit: the cause goes to t.Errorf, which fails the test",
 	"internal/platform/httpx/httpx.go: ServerError":         "the helper itself: LogFailure logs first, at Info only when the client went away",
+	"pkg/blocksdk/http.go: Broken":                          "a block's ServerError, with a code in the answer: LogFailure logs first",
 }
 
 func TestEveryServerErrorSaysWhy(t *testing.T) {

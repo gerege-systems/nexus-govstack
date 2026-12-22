@@ -82,5 +82,12 @@ materials with every release.
 
 ## Building blocks
 
-None is claimed. Identity, consent, messaging, registration, payments and the
-others each have requirements of their own, and come one at a time.
+None is claimed yet. Each has requirements of its own, and they come one at a time, as
+services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
+
+GovStack publishes API tests for some blocks. CI runs them unchanged, and
+`conformance/blocks.json` lists the scenarios that pass.
+
+| Block | GovStack's API tests | State |
+| --- | --- | --- |
+| Identity | 1 of 85 scenarios | The platform's OpenID Connect provider answers. Client management, linked wallets and the addresses the tests use come with the block |

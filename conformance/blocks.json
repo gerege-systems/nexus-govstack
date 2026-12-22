@@ -1,0 +1,10 @@
+{
+  "identity": {
+    "repository": "https://github.com/GovStackWorkingGroup/bb-identity",
+    "commit": "653e1d29b56c0be08c15289e23a4230d6934b340",
+    "tests": "test/openAPI",
+    "passing": [
+      "oidc_well_known_openid_configuration.feature:5#1 Successful facilitation of OIDC provider details"
+    ]
+  }
+}

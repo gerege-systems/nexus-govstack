@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/database"
 	"github.com/pressly/goose/v3/lock"
 )
 
@@ -36,13 +37,23 @@ func InWorkspace(ctx context.Context, db *pgxpool.Pool, c Caller, fn func(pgx.Tx
 // app starting together during an update do not race. The history table is
 // unqualified: it lands in the app's schema, which is its role's search_path.
 func Migrate(ctx context.Context, db *pgxpool.Pool, migrations fs.FS) error {
+	return MigrateIn(ctx, db, migrations, goose.DefaultTablename)
+}
+
+// MigrateIn is Migrate with a history table of its own, for a library that
+// brings tables of its own into an app's schema (pkg/blocksdk).
+func MigrateIn(ctx context.Context, db *pgxpool.Pool, migrations fs.FS, history string) error {
 	sqlDB := stdlib.OpenDB(*db.Config().ConnConfig)
 	defer func() { _ = sqlDB.Close() }()
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
 		return fmt.Errorf("appsdk: prepare the migration lock: %w", err)
 	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations, goose.WithSessionLocker(locker))
+	store, err := database.NewStore(goose.DialectPostgres, history)
+	if err != nil {
+		return fmt.Errorf("appsdk: migration history: %w", err)
+	}
+	provider, err := goose.NewProvider("", sqlDB, migrations, goose.WithStore(store), goose.WithSessionLocker(locker))
 	if err != nil {
 		return fmt.Errorf("appsdk: read migrations: %w", err)
 	}

@@ -86,6 +86,8 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `backend/db/migrations` | Өгөгдлийн сангийн бүтэц, түүний баталгааг шалгах тестүүд |
 | `web` | React вэб |
 | `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |
+| `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |
+| `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |
 | `catalog` | Дагалдах app-ын каталог |
 | `deploy` | Compose файл, TLS proxy, нөөцлөх ба сэргээх скрипт |
 
@@ -99,6 +101,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Суулгах, тохируулах, шинэчлэх, буцаах |
 | [OPERATIONS.md](docs/OPERATIONS.md) | Нөөцлөх, сэргээх, түлхүүр, лог, хяналт, гэмтэл засах |
 | [APPS.md](docs/APPS.md) | App бичиж холбох |
+| [BLOCKS.md](docs/BLOCKS.md) | GovStack-ийн building block үүсгэж ажиллуулах |
 | [openapi.json](docs/openapi.json) | HTTP API, router-ээс үүсгэсэн |
 | [NAMING.md](docs/NAMING.md) | Route, талбар, хүснэгтийн нэрлэлт |
 | [SECURITY.md](docs/SECURITY.md) | Аюулын загвар, хамгаалалт, шалгалтын үр дүн |

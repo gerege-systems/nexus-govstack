@@ -21,12 +21,12 @@
  },
  {
   "title": "Gerege Nexus › Where things are",
-  "content": "| Path | What |\n| --- | --- |\n| `backend/internal/domain` | What the platform does, a package for each area |\n| `backend/internal/platform` | What every area uses: database guard, security, telemetry |\n| `backend/pkg` | The public Go API for apps and distributions |\n| `backend/db/migrations` | The schema and the tests of its guarantees |\n| `web` | The React application |\n| `apps/notes` | An example app on the same terms as anyone's |\n| `catalog` | The catalogue of apps that ships with it |\n| `deploy` | Compose file, TLS proxy, backup and restore |",
+  "content": "| Path | What |\n| --- | --- |\n| `backend/internal/domain` | What the platform does, a package for each area |\n| `backend/internal/platform` | What every area uses: database guard, security, telemetry |\n| `backend/pkg` | The public Go API for apps and distributions |\n| `backend/db/migrations` | The schema and the tests of its guarantees |\n| `web` | The React application |\n| `apps/notes` | An example app on the same terms as anyone's |\n| `apps/sample` | An empty GovStack building block; `apps/new-block.sh` copies it |\n| `conformance` | GovStack's own API tests, and which of them pass |\n| `catalog` | The catalogue of apps that ships with it |\n| `deploy` | Compose file, TLS proxy, backup and restore |",
   "source": "README.en.md"
  },
  {
   "title": "Gerege Nexus › Documentation",
-  "content": "Every document is in Mongolian (`NAME.md`) and English (`NAME.en.md`).\n\n| Document | About |\n| --- | --- |\n| [ARCHITECTURE](docs/ARCHITECTURE.en.md) | The parts, the way of a request, how data is kept apart |\n| [DEPLOYMENT](docs/DEPLOYMENT.en.md) | Installing, configuring, upgrading, rolling back |\n| [OPERATIONS](docs/OPERATIONS.en.md) | Backups, restoring, keys, logs, monitoring, troubleshooting |\n| [APPS](docs/APPS.en.md) | Writing and connecting an app |\n| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |\n| [NAMING](docs/NAMING.en.md) | Names of routes, fields and tables |\n| [SECURITY](docs/SECURITY.en.md) | Threat model, protections, results of the reviews |\n| [GOVSTACK](docs/GOVSTACK.en.md) | GovStack requirements and evidence |\n| [CONTRIBUTING](CONTRIBUTING.en.md) | Branches, style, tests |\n| [Security policy](.github/SECURITY.en.md) | Reporting a vulnerability |\n| [CHANGELOG](CHANGELOG.en.md) | What changed in each version |",
+  "content": "Every document is in Mongolian (`NAME.md`) and English (`NAME.en.md`).\n\n| Document | About |\n| --- | --- |\n| [ARCHITECTURE](docs/ARCHITECTURE.en.md) | The parts, the way of a request, how data is kept apart |\n| [DEPLOYMENT](docs/DEPLOYMENT.en.md) | Installing, configuring, upgrading, rolling back |\n| [OPERATIONS](docs/OPERATIONS.en.md) | Backups, restoring, keys, logs, monitoring, troubleshooting |\n| [APPS](docs/APPS.en.md) | Writing and connecting an app |\n| [BLOCKS](docs/BLOCKS.en.md) | Making and running a GovStack building block |\n| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |\n| [NAMING](docs/NAMING.en.md) | Names of routes, fields and tables |\n| [SECURITY](docs/SECURITY.en.md) | Threat model, protections, results of the reviews |\n| [GOVSTACK](docs/GOVSTACK.en.md) | GovStack requirements and evidence |\n| [CONTRIBUTING](CONTRIBUTING.en.md) | Branches, style, tests |\n| [Security policy](.github/SECURITY.en.md) | Reporting a vulnerability |\n| [CHANGELOG](CHANGELOG.en.md) | What changed in each version |",
   "source": "README.en.md"
  },
  {
@@ -56,12 +56,12 @@
  },
  {
   "title": "Gerege Nexus › Юу хаана байна",
-  "content": "| Зам | Агуулга |\n| --- | --- |\n| `backend/internal/domain` | Платформын хийдэг ажил, чиглэл бүр нэг package |\n| `backend/internal/platform` | Бүх чиглэлийн ашигладаг суурь: өгөгдлийн сангийн хамгаалалт, аюулгүй байдал, хэмжилт |\n| `backend/pkg` | App болон distribution бичихэд зориулсан нээлттэй Go API |\n| `backend/db/migrations` | Өгөгдлийн сангийн бүтэц, түүний баталгааг шалгах тестүүд |\n| `web` | React вэб |\n| `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |\n| `catalog` | Дагалдах app-ын каталог |\n| `deploy` | Compose файл, TLS proxy, нөөцлөх ба сэргээх скрипт |",
+  "content": "| Зам | Агуулга |\n| --- | --- |\n| `backend/internal/domain` | Платформын хийдэг ажил, чиглэл бүр нэг package |\n| `backend/internal/platform` | Бүх чиглэлийн ашигладаг суурь: өгөгдлийн сангийн хамгаалалт, аюулгүй байдал, хэмжилт |\n| `backend/pkg` | App болон distribution бичихэд зориулсан нээлттэй Go API |\n| `backend/db/migrations` | Өгөгдлийн сангийн бүтэц, түүний баталгааг шалгах тестүүд |\n| `web` | React вэб |\n| `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |\n| `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |\n| `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |\n| `catalog` | Дагалдах app-ын каталог |\n| `deploy` | Compose файл, TLS proxy, нөөцлөх ба сэргээх скрипт |",
   "source": "README.md"
  },
  {
   "title": "Gerege Nexus › Баримт",
-  "content": "Бүх баримт монгол, англи хоёр хэлтэй. Монгол хувилбар нь `НЭР.md`, англи нь `НЭР.en.md`.\n\n| Баримт | Хэнд, юунд |\n| --- | --- |\n| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Бүтэц, хүсэлтийн зам, өгөгдөл хэрхэн тусгаарлагддаг |\n| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Суулгах, тохируулах, шинэчлэх, буцаах |\n| [OPERATIONS.md](docs/OPERATIONS.md) | Нөөцлөх, сэргээх, түлхүүр, лог, хяналт, гэмтэл засах |\n| [APPS.md](docs/APPS.md) | App бичиж холбох |\n| [openapi.json](docs/openapi.json) | HTTP API, router-ээс үүсгэсэн |\n| [NAMING.md](docs/NAMING.md) | Route, талбар, хүснэгтийн нэрлэлт |\n| [SECURITY.md](docs/SECURITY.md) | Аюулын загвар, хамгаалалт, шалгалтын үр дүн |\n| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack-ийн шаардлага ба нотолгоо |\n| [CONTRIBUTING.md](CONTRIBUTING.md) | Салбар, код бичих хэв маяг, тест |\n| [Аюулгүй байдлын бодлого](.github/SECURITY.md) | Эмзэг байдал мэдээлэх |\n| [CHANGELOG.md](CHANGELOG.md) | Хувилбар бүрийн өөрчлөлт |",
+  "content": "Бүх баримт монгол, англи хоёр хэлтэй. Монгол хувилбар нь `НЭР.md`, англи нь `НЭР.en.md`.\n\n| Баримт | Хэнд, юунд |\n| --- | --- |\n| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Бүтэц, хүсэлтийн зам, өгөгдөл хэрхэн тусгаарлагддаг |\n| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Суулгах, тохируулах, шинэчлэх, буцаах |\n| [OPERATIONS.md](docs/OPERATIONS.md) | Нөөцлөх, сэргээх, түлхүүр, лог, хяналт, гэмтэл засах |\n| [APPS.md](docs/APPS.md) | App бичиж холбох |\n| [BLOCKS.md](docs/BLOCKS.md) | GovStack-ийн building block үүсгэж ажиллуулах |\n| [openapi.json](docs/openapi.json) | HTTP API, router-ээс үүсгэсэн |\n| [NAMING.md](docs/NAMING.md) | Route, талбар, хүснэгтийн нэрлэлт |\n| [SECURITY.md](docs/SECURITY.md) | Аюулын загвар, хамгаалалт, шалгалтын үр дүн |\n| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack-ийн шаардлага ба нотолгоо |\n| [CONTRIBUTING.md](CONTRIBUTING.md) | Салбар, код бичих хэв маяг, тест |\n| [Аюулгүй байдлын бодлого](.github/SECURITY.md) | Эмзэг байдал мэдээлэх |\n| [CHANGELOG.md](CHANGELOG.md) | Хувилбар бүрийн өөрчлөлт |",
   "source": "README.md"
  },
  {
@@ -238,6 +238,56 @@
   "title": "Бүтэц › Өргөтгөх гурван арга",
   "content": "1. **App.** Өөрийн сервер дээр, дурын хэлээр. Ихэнх тохиолдолд энэ зөв ([APPS.md](APPS.md)).\n2. **Connector.** MCP сервертэй үйлчилгээг хэрэглэгч өөрөө «Холболт» хэсгээс холбож,\n   туслахаар ашиглуулна.\n3. **Distribution.** Өөрийн Go модулийг `backend/pkg/host`-оор платформтой хамт нэг програм\n   болгож угсарна. Модуль процесс дотор ажилладаг тул зөвхөн өөрийн бичсэн, итгэдэг кодод.",
   "source": "docs/ARCHITECTURE.md"
+ },
+ {
+  "title": "Building blocks",
+  "content": "[Монгол](BLOCKS.md) · **English**\n\nA GovStack building block is a service of its own here: its own address, container and\ndatabase, called by other systems over HTTP. It is not part of the platform's process,\nso it can be used without the platform and replaced by another product with the same API.\n\nWhat every block needs is in one library, `backend/pkg/blocksdk`. A block itself is only\nits tables and what its routes do.\n\n| What | How |\n| --- | --- |\n| Who is calling | Each system has a key, shown once and kept as a hash. A key has permissions and a limit of requests a minute |\n| Administrators | They sign in at the platform and open the block as a tab. Only administrators of the workspace that runs the block get in |\n| Audit | Who did what, written in the same transaction as the change. The database refuses to change or delete it |\n| Events | Webhooks between blocks: signed, retried, handled once |\n| OpenAPI | `/openapi.json`. A test fails when the document and the routes differ |\n| Operation | Migrations at start, `/healthz`, `/ready`, `/metrics`, JSON logs, TLS 1.3 out and, with a certificate, in |",
+  "source": "docs/BLOCKS.en.md"
+ },
+ {
+  "title": "Building blocks › Make a block",
+  "content": "```sh\napps/new-block.sh messaging\ncd apps/messaging\nTEST_DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/nexus_platform_test?sslmode=disable' go test ./...\n```\n\nThis copies `apps/sample`, a block with one example resource. Change its tables\n(`migrations/`), routes (`main.go`) and `openapi.json`, and set the block's own addresses in\n`manifest.json`.",
+  "source": "docs/BLOCKS.en.md"
+ },
+ {
+  "title": "Building blocks › Run it",
+  "content": "```sh\ncreatedb messaging\nexport DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/messaging?sslmode=disable'\nexport BLOCK_SECRET=$(openssl rand -hex 32)\ngo run . key add -name \"Tax system\" -can records.read,records.write   # prints the key, once\ngo run .                                                              # http://localhost:8080\n```\n\nAs a container, from the root of the repository:\n\n```sh\ndocker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .\n```\n\n| Variable | What |\n| --- | --- |\n| `DATABASE_URL` | The block's own database, or a schema of its own through `search_path` |\n| `BLOCK_SECRET` | At least 32 characters. The secrets of webhooks are derived from it: change it and every receiver needs its new one |\n| `BLOCK_RATE_PER_MINUTE` | Requests a minute for one key; 600 by default |\n| `PORT` | 8080 by default |\n| `TLS_CERT_FILE`, `TLS_KEY_FILE` | The block serves TLS 1.3 itself. Without them, put a TLS proxy in front |\n| `NEXUS_ISSUER` | The platform's address. Without it there is no administrators' tab, and keys are managed by the command above |\n| `BLOCK_CLIENT_ID` | The block's `client_id` at the platform; the manifest's `sso_client_id` |\n| `BLOCK_WORKSPACE_ID` | The workspace whose administrators run the block |\n| `METRICS_TOKEN` | What `/metrics` asks for as a bearer token |\n| `INTEGRATION_ALLOW_PRIVATE_TARGETS` | `1` lets webhooks go to a private network, and over plain HTTP. Needed when blocks call each other inside one network |\n\n`key list` shows the keys and `key revoke ID` ends one, together with its webhooks.",
+  "source": "docs/BLOCKS.en.md"
+ },
+ {
+  "title": "Building blocks › Webhooks",
+  "content": "A system subscribes with a key that has the `webhooks` permission:\n\n```sh\ncurl https://messaging.example.mn/webhooks -H \"Authorization: Bearer $KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"url\": \"https://tax.example.mn/hooks/messaging\", \"events\": [\"record.created\"]}'\n```\n\nThe answer has the `secret`, shown here only. A client gets only the events that concern it.\n\n- The form is [Standard Webhooks](https://www.standardwebhooks.com): `webhook-id`,\n  `webhook-timestamp` and `webhook-signature`, an HMAC-SHA256. Its libraries in other\n  languages check it.\n- An event is written in the transaction of the change it announces, so neither exists\n  without the other.\n- Any 2xx is success. Otherwise it is sent again after 10 seconds, 1, 5 and 30 minutes, and\n  2, 6, 12 and 24 hours. Redirects are not followed.\n- `GET /webhooks/{id}/deliveries` shows what became of the last 100, and\n  `POST /webhooks/{id}/retry` sends the failed ones again.\n- An event can arrive twice, always with the same `webhook-id`. A block that receives with\n  `Block.Receive` checks the signature and age and handles each event once.",
+  "source": "docs/BLOCKS.en.md"
+ },
+ {
+  "title": "Building blocks › GovStack's API tests",
+  "content": "GovStack publishes API tests for eight of its blocks. `conformance/run.mjs` runs them, as\npublished and at a fixed commit, against what answers on `http://localhost:3333`:\n\n```sh\nnode conformance/run.mjs identity\n```\n\n`conformance/blocks.json` lists the scenarios that pass. CI fails when one stops passing,\nand also when one starts to and is not listed, so the list is always true. After making a\nscenario pass, run it with `--update` and commit the list.",
+  "source": "docs/BLOCKS.en.md"
+ },
+ {
+  "title": "Building block-ууд",
+  "content": "**Монгол** · [English](BLOCKS.en.md)\n\nЭнд GovStack-ийн building block бүр бие даасан үйлчилгээ байна: өөрийн хаяг, контейнер,\nөгөгдлийн сантай, бусад систем түүнийг HTTP-ээр дуудна. Платформын процессын хэсэг биш тул\nплатформгүйгээр ашиглаж болно, мөн ижил API-тай өөр бүтээгдэхүүнээр сольж болно.\n\nБлок бүрд хэрэгтэй зүйл `backend/pkg/blocksdk` гэсэн нэг санд бий. Блокт өөрт нь зөвхөн\nхүснэгтүүд болон route-уудын хийх ажил үлдэнэ.\n\n| Юу | Хэрхэн |\n| --- | --- |\n| Хэн дуудаж байна | Систем бүр өөрийн түлхүүртэй. Түлхүүрийг нэг удаа харуулж, hash-ийг нь хадгална. Түлхүүр эрх болон минутад хийх хүсэлтийн хязгаартай |\n| Админ | Платформоор нэвтэрч, блокийг tab болгон нээнэ. Зөвхөн блокийг ажиллуулдаг workspace-ийн админ орно |\n| Аудит | Хэн юу хийснийг өөрчлөлттэй нь нэг transaction-д бичнэ. Өгөгдлийн сан түүнийг засах, устгахыг хориглоно |\n| Үйл явдал | Блок хоорондын webhook: гарын үсэгтэй, дахин илгээгддэг, нэг л удаа боловсруулагддаг |\n| OpenAPI | `/openapi.json`. Баримт route-уудаасаа зөрвөл тест унана |\n| Ашиглалт | Эхлэхдээ migration хийнэ; `/healthz`, `/ready`, `/metrics`, JSON лог; гадагш TLS 1.3, гэрчилгээ өгвөл дотогш мөн TLS 1.3 |",
+  "source": "docs/BLOCKS.md"
+ },
+ {
+  "title": "Building block-ууд › Блок үүсгэх",
+  "content": "```sh\napps/new-block.sh messaging\ncd apps/messaging\nTEST_DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/nexus_platform_test?sslmode=disable' go test ./...\n```\n\nЭнэ нь нэг жишээ нөөцтэй `apps/sample` блокийг хуулна. Дараа нь хүснэгтүүд (`migrations/`),\nroute-ууд (`main.go`), `openapi.json`-ийг өөрчилж, `manifest.json`-д блокийн жинхэнэ хаягийг\nбичнэ.",
+  "source": "docs/BLOCKS.md"
+ },
+ {
+  "title": "Building block-ууд › Ажиллуулах",
+  "content": "```sh\ncreatedb messaging\nexport DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/messaging?sslmode=disable'\nexport BLOCK_SECRET=$(openssl rand -hex 32)\ngo run . key add -name \"Татварын систем\" -can records.read,records.write   # түлхүүрийг нэг удаа харуулна\ngo run .                                                                   # http://localhost:8080\n```\n\nКонтейнерээр, репогийн үндсэн хавтаснаас:\n\n```sh\ndocker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .\n```\n\n| Хувьсагч | Юу |\n| --- | --- |\n| `DATABASE_URL` | Блокийн өөрийн өгөгдлийн сан, эсвэл `search_path`-аар заасан өөрийн schema |\n| `BLOCK_SECRET` | Хамгийн багадаа 32 тэмдэгт. Webhook-ийн нууцууд үүнээс гардаг тул солибол хүлээн авагч бүр шинэ нууц авна |\n| `BLOCK_RATE_PER_MINUTE` | Нэг түлхүүр минутад хийх хүсэлт, анхдагч нь 600 |\n| `PORT` | Анхдагч нь 8080 |\n| `TLS_CERT_FILE`, `TLS_KEY_FILE` | Блок өөрөө TLS 1.3-аар үйлчилнэ. Байхгүй бол өмнө нь TLS proxy тавина |\n| `NEXUS_ISSUER` | Платформын хаяг. Байхгүй бол админы tab байхгүй, түлхүүрийг дээрх командаар удирдана |\n| `BLOCK_CLIENT_ID` | Платформ дахь блокийн `client_id`, manifest-ийн `sso_client_id` |\n| `BLOCK_WORKSPACE_ID` | Админууд нь блокийг удирдах workspace |\n| `METRICS_TOKEN` | `/metrics`-ийн шаардах bearer token |\n| `INTEGRATION_ALLOW_PRIVATE_TARGETS` | `1` бол webhook дотоод сүлжээ рүү, мөн энгийн HTTP-ээр явж болно. Блокууд нэг сүлжээн дотор бие биеэ дуудах үед хэрэгтэй |\n\n`key list` түлхүүрүүдийг харуулна. `key revoke ID` түлхүүрийг webhook-уудтай нь хамт хүчингүй\nболгоно.",
+  "source": "docs/BLOCKS.md"
+ },
+ {
+  "title": "Building block-ууд › Webhook",
+  "content": "`webhooks` эрхтэй түлхүүрээр бүртгүүлнэ:\n\n```sh\ncurl https://messaging.example.mn/webhooks -H \"Authorization: Bearer $KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"url\": \"https://tax.example.mn/hooks/messaging\", \"events\": [\"record.created\"]}'\n```\n\nХариунд зөвхөн энд харагдах `secret` ирнэ. Систем зөвхөн өөрт нь хамаатай үйл явдлыг авна.\n\n- Хэлбэр нь [Standard Webhooks](https://www.standardwebhooks.com): `webhook-id`,\n  `webhook-timestamp`, `webhook-signature` (HMAC-SHA256). Бусад хэл дээрх бэлэн сангууд нь\n  шууд шалгана.\n- Үйл явдлыг өөрчлөлттэй нь нэг transaction-д бичдэг тул нэг нь нөгөөгүйгээр үлдэхгүй.\n- 2xx хариу бүр амжилт. Үгүй бол 10 секунд, 1, 5, 30 минут, дараа нь 2, 6, 12, 24 цагийн\n  зайтай дахин илгээнэ. Redirect-ийг дагахгүй.\n- `GET /webhooks/{id}/deliveries` сүүлийн 100 үйл явдал юу болсныг харуулна.\n  `POST /webhooks/{id}/retry` амжилтгүй болсныг дахин илгээнэ.\n- Нэг үйл явдал хоёр удаа ирж болно, `webhook-id` нь үргэлж ижил. `Block.Receive`-ээр хүлээн\n  авдаг блок гарын үсэг, хугацааг шалгаж, үйл явдал бүрийг нэг удаа боловсруулна.",
+  "source": "docs/BLOCKS.md"
+ },
+ {
+  "title": "Building block-ууд › GovStack-ийн API тестүүд",
+  "content": "GovStack найман блокийнхоо API тестийг нийтэлсэн. `conformance/run.mjs` тэдгээрийг\nнийтэлснээр нь, тогтсон commit дээр, `http://localhost:3333` хаягт ажиллаж байгаа зүйл рүү\nажиллуулна:\n\n```sh\nnode conformance/run.mjs identity\n```\n\nДавсан тестүүдийн жагсаалт `conformance/blocks.json`-д бий. Жагсаалтад байгаа тест унавал CI\nунана. Жагсаалтад байхгүй тест давж эхэлсэн ч CI унана. Ингэснээр жагсаалт үргэлж үнэн байна.\nШинээр тест давуулсан бол `--update`-тэй ажиллуулж, жагсаалтыг commit хийнэ.",
+  "source": "docs/BLOCKS.md"
  },
  {
   "title": "Deployment",
@@ -426,7 +476,7 @@
  },
  {
   "title": "GovStack: requirements and evidence › Building blocks",
-  "content": "None is claimed. Identity, consent, messaging, registration, payments and the\nothers each have requirements of their own, and come one at a time.",
+  "content": "None is claimed yet. Each has requirements of its own, and they come one at a time, as\nservices made on one base: [BLOCKS.en.md](BLOCKS.en.md).\n\nGovStack publishes API tests for some blocks. CI runs them unchanged, and\n`conformance/blocks.json` lists the scenarios that pass.\n\n| Block | GovStack's API tests | State |\n| --- | --- | --- |\n| Identity | 1 of 85 scenarios | The platform's OpenID Connect provider answers. Client management, linked wallets and the addresses the tests use come with the block |",
   "source": "docs/GOVSTACK.en.md"
  },
  {
@@ -466,7 +516,7 @@
  },
  {
   "title": "GovStack: шаардлага ба нотолгоо › Building block-ууд",
-  "content": "Нэгийг нь ч хангасан гэж мэдэгдээгүй. Identity, consent, messaging, registration, payments\nболон бусад нь тус тусдаа шаардлагатай тул нэг нэгээр нь хийнэ.",
+  "content": "Нэгийг нь ч хангасан гэж одоогоор мэдэгдээгүй. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь\nдээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).\n\nGovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд\nдавсан тестүүдийн жагсаалт `conformance/blocks.json`-д бий.\n\n| Блок | GovStack-ийн API тест | Байдал |\n| --- | --- | --- |\n| Identity | 85 тестээс 1 | Платформын OpenID Connect үйлчилгээ хариулж байна. Client удирдах, түрийвч холбох хэсэг болон тестүүдийн ашигладаг хаягууд блоктой хамт хийгдэнэ |",
   "source": "docs/GOVSTACK.md"
  },
  {

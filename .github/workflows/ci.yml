@@ -57,9 +57,19 @@ jobs:
         env:
           ENVIRONMENT: test
           TEST_DATABASE_REQUIRED: "1"
-      - name: Test the example app
-        working-directory: apps/notes
-        run: go vet ./... && go test ./...
+      # The apps and blocks are modules of their own. A block made from the
+      # template is one more, so that the template keeps working.
+      - name: Test the apps and building blocks
+        env:
+          ENVIRONMENT: test
+          TEST_DATABASE_REQUIRED: "1"
+        working-directory: .
+        run: |
+          apps/new-block.sh trial
+          for module in apps/*/go.mod; do
+            (cd "$(dirname "$module")" && echo "== $module" && go vet ./... && go test ./...)
+          done
+          rm -r apps/trial
 
       # The backup is only worth what its restore is: made from the database the
       # tests ran on, restored beside it, and held to the schema's own tests.
@@ -110,16 +120,67 @@ jobs:
         with:
           version: v2.14.0
           working-directory: backend
+      - name: Lint the apps and building blocks
+        run: for module in apps/*/go.mod; do (cd "$(dirname "$module")" && golangci-lint run -c "$GITHUB_WORKSPACE/backend/.golangci.yml"); done
       - name: Known vulnerabilities, Go
         if: always()
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          (cd backend && govulncheck ./...)
-          (cd apps/notes && govulncheck ./...)
+          for module in backend/go.mod apps/*/go.mod; do (cd "$(dirname "$module")" && govulncheck ./...); done
       - name: Known vulnerabilities, web
         if: always()
         working-directory: web
         run: npm audit --audit-level=high
+
+  # GovStack's own API tests (docs/BLOCKS.md), and a building block as a
+  # container. The summary of the run says which scenarios pass.
+  conformance:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgrespassword
+          POSTGRES_DB: nexus
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/nexus?sslmode=disable
+      BLOCK_DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/sample?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start the platform
+        working-directory: backend
+        run: |
+          MIGRATIONS_DIR=db/migrations go run ./cmd/migrate
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          ENVIRONMENT=development PORT=3333 APP_CATALOG_PATH=../catalog/apps.json nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
+      - name: Identity
+        run: node conformance/run.mjs identity
+      - name: A building block as a container
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -qc 'CREATE DATABASE sample'
+          docker build -q -f apps/Dockerfile --build-arg BLOCK=sample -t nexus-sample .
+          block() { docker run --rm --network host -e DATABASE_URL="$BLOCK_DATABASE_URL" -e BLOCK_SECRET="$(printf %064d 0)" -e PORT=8090 "$@"; }
+          key=$(block nexus-sample key add -name CI -can records.read,records.write | awk '$1 == "key" { print $2 }')
+          block -d --name sample nexus-sample
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8090/ready
+          curl -fsS http://localhost:8090/v1/records -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{"title":"First"}' | jq -e '.title == "First"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/v1/records)" = 401
+      - name: Logs
+        if: failure()
+        run: tail -n 50 "$RUNNER_TEMP/api.log"; docker logs --tail 50 sample || true
 
   # The example deployment, from the image to the checks of docs/DEPLOYMENT.md.
   deployment:

@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.sample",
+  "type": "external",
+  "name": "Sample",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://sample.example.mn/",
+    "sso_client_id": "app_gerege_sample",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://sample.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://sample.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "sample.manage",
+      "name": "Manage Sample",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "sample_home",
+      "label": "Sample",
+      "labels": {
+        "mn": "Sample"
+      },
+      "external_url": "https://sample.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}
