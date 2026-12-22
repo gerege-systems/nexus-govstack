@@ -236,12 +236,12 @@ func TestAConversationIsKeptAsItIsHad(t *testing.T) {
 		http.StatusConflict, chat.CodeNotAQuestion)
 
 	list := decode[struct{ Conversations []chat.Conversation }](t,
-		f.do(t, f.workspace, f.author, http.MethodGet, "/conversations?q=FORCE", ""), http.StatusOK)
+		f.do(t, f.workspace, f.author, http.MethodPost, "/conversations/search", `{"q":"FORCE"}`), http.StatusOK)
 	if len(list.Conversations) != 1 || list.Conversations[0].ID != c.ID {
 		t.Fatalf("searching what was said should find the conversation: %+v", list)
 	}
 	none := decode[struct{ Conversations []chat.Conversation }](t,
-		f.do(t, f.workspace, f.author, http.MethodGet, "/conversations?q=kubernetes", ""), http.StatusOK)
+		f.do(t, f.workspace, f.author, http.MethodPost, "/conversations/search", `{"q":"kubernetes"}`), http.StatusOK)
 	if len(none.Conversations) != 0 {
 		t.Fatal("a search for what was never said found a conversation")
 	}
@@ -675,7 +675,7 @@ func TestASharedConversationIsASnapshot(t *testing.T) {
 	share := "/conversations/" + c.ID + "/share"
 	code(t, f.do(t, f.workspace, f.colleague, http.MethodPost, share, `{"message_id":"`+ex.Answer.ID+`"}`), http.StatusNotFound, chat.CodeNotFound)
 	made := decode[struct{ Token, Path string }](t, f.do(t, f.workspace, f.author, http.MethodPost, share, `{"message_id":"`+ex.Answer.ID+`"}`), http.StatusCreated)
-	if made.Path != "/s/"+made.Token || len(made.Token) < 40 {
+	if made.Path != "/s#"+made.Token || len(made.Token) < 40 {
 		t.Fatalf("share %+v", made)
 	}
 	var stored int
@@ -685,7 +685,7 @@ func TestASharedConversationIsASnapshot(t *testing.T) {
 	f.do(t, f.workspace, f.author, http.MethodPost, "/conversations/"+c.ID+"/messages", `{"text":"after the share"}`)
 
 	for _, who := range []struct{ workspace, user string }{{f.workspace, f.colleague}, {f.other, f.author}} {
-		got := decode[chat.Shared](t, f.do(t, who.workspace, who.user, http.MethodGet, "/shares/"+made.Token, ""), http.StatusOK)
+		got := decode[chat.Shared](t, f.do(t, who.workspace, who.user, http.MethodPost, "/shares/open", `{"token":"`+made.Token+`"}`), http.StatusOK)
 		if got.Title != "Plan" || len(got.Messages) != 2 || got.Messages[0].Text != "hello" || got.Messages[1].Role != "assistant" {
 			t.Fatalf("shared %+v", got)
 		}
@@ -697,8 +697,8 @@ func TestASharedConversationIsASnapshot(t *testing.T) {
 	if rec := f.do(t, f.workspace, f.author, http.MethodDelete, share, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("revoke answered %d", rec.Code)
 	}
-	code(t, f.do(t, f.workspace, f.colleague, http.MethodGet, "/shares/"+made.Token, ""), http.StatusNotFound, chat.CodeNoShare)
-	code(t, f.do(t, f.workspace, f.colleague, http.MethodGet, "/shares/short", ""), http.StatusNotFound, chat.CodeNoShare)
+	code(t, f.do(t, f.workspace, f.colleague, http.MethodPost, "/shares/open", `{"token":"`+made.Token+`"}`), http.StatusNotFound, chat.CodeNoShare)
+	code(t, f.do(t, f.workspace, f.colleague, http.MethodPost, "/shares/open", `{"token":"short"}`), http.StatusNotFound, chat.CodeNoShare)
 }
 
 // A connector's interface is kept with the answer it came with and read

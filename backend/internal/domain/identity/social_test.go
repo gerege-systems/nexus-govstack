@@ -93,11 +93,25 @@ func TestAppleFormPostBecomesAGetOnTheSameCallback(t *testing.T) {
 	}
 	target, _ := url.Parse(rec.Header().Get("Location"))
 	q := target.Query()
-	if target.Path != "/api/v1/auth/apple/callback" || q.Get("code") != "c-1" || q.Get("state") != "s-1" || q.Get("name") != "Бат Дорж" {
+	if target.Path != "/api/v1/auth/apple/callback" || q.Get("code") != "c-1" || q.Get("state") != "s-1" {
 		t.Errorf("location = %s", target)
 	}
-	if q.Has("user") || strings.Contains(target.String(), "privaterelay") {
-		t.Error("the posted email travelled into the URL; the id_token carries it")
+	if len(q) != 2 {
+		t.Errorf("location = %s, want the code and the state and nothing about the person", target)
+	}
+
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].Path != target.Path {
+		t.Fatalf("cookies = %v, want the name in one HttpOnly cookie on the callback", cookies)
+	}
+	back := httptest.NewRequest(http.MethodGet, target.String(), nil)
+	back.AddCookie(cookies[0])
+	rec = httptest.NewRecorder()
+	if name := takeAppleName(rec, back); name != "Бат Дорж" {
+		t.Errorf("name = %q", name)
+	}
+	if cleared := rec.Result().Cookies(); len(cleared) != 1 || cleared[0].MaxAge >= 0 {
+		t.Errorf("cookies = %v, want the name cleared once read", cleared)
 	}
 }
 

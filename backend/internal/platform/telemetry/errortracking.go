@@ -48,7 +48,9 @@ func SetupErrorTracking(serviceName, env string) (ShutdownFunc, error) {
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:         dsn,
 		Environment: env,
-		Release:     strings.TrimSpace(os.Getenv("RELEASE_VERSION")),
+		// The process's own transport, for its floor on TLS (outbound).
+		HTTPTransport: http.DefaultTransport,
+		Release:       strings.TrimSpace(os.Getenv("RELEASE_VERSION")),
 		// Traces go to Tempo, not here. Sending them twice would double the
 		// outbound volume to describe the same requests, and GlitchTip's trace
 		// view is not what anybody would open with Grafana beside it.

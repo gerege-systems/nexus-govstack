@@ -177,7 +177,8 @@ Impersonation эхлүүлэх боломж зориуд байхгүй (нэг 
 
 | Route | Утга |
 | --- | --- |
-| `GET /conversations?q=&archived=` | өөрийн харилцаа энэ workspace-д (pinned эхэнд); `q` нь гарчиг, мессежийн текстээр хайна; `archived=true` бол архив. Түр харилцаа жагсаалтад орохгүй |
+| `GET /conversations?archived=` | өөрийн харилцаа энэ workspace-д (pinned эхэнд); `archived=true` бол архив. Түр харилцаа жагсаалтад орохгүй |
+| `POST /conversations/search` `{q, archived?}` | мөн жагсаалт, `q`-г гарчиг, мессежийн текстээс хайна. Хайсан үг хувийн мэдээлэл тул URL-д биш, body-д |
 | `POST /conversations` `{title?, temporary?}` | шинэ харилцаа; `temporary` бол 24 цагийн дараа sweep устгана (`expires_at`) |
 | `GET /conversations/{id}` | харилцаа, мессежийн мод бүтнээрээ |
 | `PATCH /conversations/{id}` `{title?, pinned?, archived?}` / `DELETE` | нэрлэх, тогтоох / устгах (бүрмөсөн) |
@@ -189,7 +190,7 @@ Impersonation эхлүүлэх боломж зориуд байхгүй (нэг 
 | `GET/POST /me/prompts`, `PUT/DELETE /me/prompts/{id}` `{name, body}` | хадгалсан prompt (`workspace.prompts`, owner_isolation): тухайн гишүүнийх л, энэ workspace-д; нэр ≤80, текст ≤6000, нэг хүнд ≤200 (`too_many_prompts`). Чатад `/нэр` гэж дуудна |
 | `GET /conversations/{id}/live` | бичигдэж буй хариулт (дахин ачаалсан, өөр төхөөрөмж): эхнээс нь, дараа нь бичигдэхийн хирээр event-stream (`delta`, `tool`, `answer`, `error`); байхгүй бол 204. Redis stream `chat:live:{conversation}` дээр, бүх replica-д; Redis-гүй бол үргэлж 204 |
 | `POST /conversations/{id}/share` `{message_id}` / `GET` / `DELETE` | тухайн салааны уншихад зориулсан хуулбар (snapshot) үүсгэх (өмнөхийг солино), байгаа эсэх, цуцлах. Токен нэг удаа л буцна, DB-д зөвхөн SHA-256 |
-| `GET /shares/{token}` | хуваалцсан хуулбар: нэвтэрсэн, линктэй хэн ч (workspace-ээс үл хамааран), platform path-аар зөвхөн hash-аар уншина; хавсралт ордоггүй; `no-store`, `noindex` |
+| `POST /shares/open` `{token}` | линк нь `/s#<token>`: токен URL-ийн лог руу орохгүй. Хуваалцсан хуулбар: нэвтэрсэн, линктэй хэн ч (workspace-ээс үл хамааран), platform path-аар зөвхөн hash-аар уншина; хавсралт ордоггүй; `no-store`, `noindex` |
 | `GET /ai/models` | сонгож болох загварууд: анхдагч + `ai.models` (түлхүүр нь тавигдсан үйлчилгээ үзүүлэгчийнх л) |
 | `GET/PUT /me/instructions` `{content}` | гишүүний өөрийн заавар энэ workspace-д (≤3000), зөвхөн түүнд хариулахад нэмэгдэнэ |
 | `GET/PUT /workspace/instructions` `{content}` | workspace-ийн заавар (≤6000): гишүүд уншина, workspace-ийн админ л бичнэ |

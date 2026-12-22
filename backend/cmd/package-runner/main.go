@@ -23,6 +23,7 @@ import (
 
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	_ "github.com/gerege-systems/nexus-govstack/backend/internal/platform/outbound" // TLS 1.3 for the calls it makes
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/server/packagerunner"
 	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"

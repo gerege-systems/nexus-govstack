@@ -55,6 +55,7 @@ import (
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/live"
+	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/outbound"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
 	workspace "github.com/gerege-systems/nexus-govstack/backend/internal/server/app"
@@ -206,6 +207,9 @@ func Run(opts Options) error {
 	useUTC()
 	if err := config.ValidateProduction(); err != nil {
 		return fmt.Errorf("invalid production configuration: %w", err)
+	}
+	if err := outbound.Check(); err != nil {
+		return err
 	}
 	// One line when a sealing-key rotation is in progress (or its variable is
 	// set to no effect); silent otherwise, and never a reason not to start.

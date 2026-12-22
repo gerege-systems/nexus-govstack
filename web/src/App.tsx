@@ -16,6 +16,7 @@ import { Apps } from './apps/Apps';
 import { Tab } from './apps/Tab';
 import { Consent } from './auth/Consent';
 import { Shared } from './share/Shared';
+import { takeShareToken } from './share/token';
 import { ConnectorCallback } from './connectors/Connectors';
 import { Settings } from './settings/Settings';
 import { settingsPath } from './settings/path';
@@ -48,6 +49,8 @@ export function App() {
   // The first administrator's page stands on its own, signed in or not (auth/Setup).
   if (window.location.pathname === '/setup') return <Setup />;
   if (window.location.pathname === '/auth/eid/callback') return <EIDReturn />;
+  // Before the sign-in page: the token must not go into its return address.
+  if (/^\/s(\/|$)/.test(window.location.pathname)) takeShareToken();
   // /login?next= is where the authorization server sends somebody who is not
   // signed in; once they are, the browser goes back there (Back).
   const next = window.location.pathname === '/login' ? safeNext(new URLSearchParams(window.location.search).get('next')) : null;
@@ -91,7 +94,7 @@ export function App() {
       />
       <Route path="/connectors/callback" element={<ConnectorCallback />} />
       <Route
-        path="/s/:token"
+        path="/s/:token?"
         element={
           <Shell me={me.data} onSignOut={signOut}>
             <Shared />

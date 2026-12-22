@@ -43,15 +43,17 @@ func EIDTransport() http.RoundTripper {
 		return nil
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			pair, err := tls.LoadX509KeyPair(certFile, keyFile)
-			if err != nil {
-				return nil, fmt.Errorf("eid client certificate: %w", err)
-			}
-			return &pair, nil
-		},
+	if transport.TLSClientConfig == nil {
+		// The platform sets the floor on the default transport; a program that
+		// has not gets the same one here.
+		transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS13}
+	}
+	transport.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		pair, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return nil, fmt.Errorf("eid client certificate: %w", err)
+		}
+		return &pair, nil
 	}
 	return transport
 }

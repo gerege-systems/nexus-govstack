@@ -99,7 +99,6 @@ GET /api/v1/oauth2/client-info
 GET /api/v1/oauth2/consent
 GET /api/v1/oauth2/grants
 GET /api/v1/setup
-GET /api/v1/shares/{token}
 GET /api/v1/workspace
 GET /api/v1/workspace/access
 GET /api/v1/workspace/apps
@@ -143,6 +142,7 @@ POST /api/v1/auth/passkey/finish
 POST /api/v1/auth/workspace
 POST /api/v1/catalog/sync
 POST /api/v1/conversations/
+POST /api/v1/conversations/search
 POST /api/v1/conversations/{id}/messages
 POST /api/v1/conversations/{id}/messages/{message}/answers
 POST /api/v1/conversations/{id}/share
@@ -185,6 +185,7 @@ POST /api/v1/oauth-clients/{clientID}/rotate-secret
 POST /api/v1/oauth2/consent
 POST /api/v1/roles
 POST /api/v1/setup/claim
+POST /api/v1/shares/open
 POST /api/v1/tabs/{slug}
 POST /api/v1/workspace/apps/{slug}/auto-update
 POST /api/v1/workspace/apps/{slug}/disable

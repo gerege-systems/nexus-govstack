@@ -184,6 +184,7 @@ func (h *Handlers) Routes(r chi.Router, permissions nexus.PermissionStore) {
 	r.Route("/conversations", func(cr chi.Router) {
 		cr.Get("/", h.HandleList)
 		cr.Post("/", h.HandleCreate)
+		cr.Post("/search", h.HandleSearch)
 		cr.Get("/{id}", h.HandleRead)
 		cr.Get("/{id}/live", h.HandleLive)
 		cr.Patch("/{id}", h.HandleUpdate)
@@ -196,7 +197,7 @@ func (h *Handlers) Routes(r chi.Router, permissions nexus.PermissionStore) {
 	r.Post("/conversations/{id}/share", h.HandleShare)
 	r.Get("/conversations/{id}/share", h.HandleShareState)
 	r.Delete("/conversations/{id}/share", h.HandleUnshare)
-	r.Get("/shares/{token}", h.HandleShared)
+	r.Post("/shares/open", h.HandleShared)
 	r.Get("/me/prompts", h.HandlePrompts)
 	r.Post("/me/prompts", h.HandleCreatePrompt)
 	r.Put("/me/prompts/{id}", h.HandleUpdatePrompt)
@@ -259,16 +260,34 @@ func escapeLike(s string) string {
 
 const conversationColumns = `id::text, title, pinned, created_at, updated_at, archived, expires_at`
 
-// HandleList answers GET /conversations?q=&archived=: the caller's
-// conversations in this workspace, pinned first, newest first. q matches a
-// title or anything said in the conversation; archived=true lists the
+// HandleList answers GET /conversations?archived=: the caller's conversations
+// in this workspace, pinned first, newest first. archived=true lists the
 // archived ones instead. A temporary conversation is never listed.
 func (h *Handlers) HandleList(w http.ResponseWriter, r *http.Request) {
+	h.list(w, r, "", r.URL.Query().Get("archived") == "true")
+}
+
+// HandleSearch answers POST /conversations/search {q, archived?}: HandleList's
+// answer, only where q matches a title or anything said in the conversation.
+// What somebody looks for among their own conversations is personal, so it is
+// in the body and not in a URL.
+func (h *Handlers) HandleSearch(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Q        string `json:"q"`
+		Archived bool   `json:"archived"`
+	}
+	if err := httpx.DecodeLimited(r, &body, 4<<10); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, CodeInvalid, "q is what to search for")
+		return
+	}
+	h.list(w, r, strings.TrimSpace(body.Q), body.Archived)
+}
+
+func (h *Handlers) list(w http.ResponseWriter, r *http.Request, q string, archived bool) {
 	workspaceID, userID, ok := caller(w, r)
 	if !ok {
 		return
 	}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if utf8.RuneCountInString(q) > maxTitle {
 		httpx.ErrorCode(w, http.StatusBadRequest, CodeInvalid, "the search is too long")
 		return
@@ -281,7 +300,7 @@ func (h *Handlers) HandleList(w http.ResponseWriter, r *http.Request) {
 		          WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id AND m.user_id = c.user_id
 		            AND m.search @@ plainto_tsquery('simple', $3)))
 		  ORDER BY c.pinned DESC, c.updated_at DESC LIMIT $5`,
-		workspaceID, userID, q, escapeLike(q), listLimit, r.URL.Query().Get("archived") == "true")
+		workspaceID, userID, q, escapeLike(q), listLimit, archived)
 	if err != nil {
 		httpx.ServerError(w, r, err, "failed to read the conversations")
 		return

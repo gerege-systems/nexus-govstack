@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -139,7 +138,7 @@ func (h *Handlers) HandleShare(w http.ResponseWriter, r *http.Request) {
 		httpx.ServerError(w, r, err, "failed to share the conversation")
 		return
 	}
-	httpx.JSON(w, http.StatusCreated, map[string]string{"token": token, "path": "/s/" + token})
+	httpx.JSON(w, http.StatusCreated, map[string]string{"token": token, "path": "/s#" + token})
 }
 
 // shareable is the branch ending at message, without the documents' text
@@ -209,8 +208,10 @@ func (h *Handlers) HandleUnshare(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// HandleShared answers GET /shares/{token}: the snapshot, to any signed-in
-// person holding the link. It is read on the platform path, by the token's
+// HandleShared answers POST /shares/open {token}: the snapshot, to any
+// signed-in person holding the link. The token opens the conversation, so it
+// travels in the body, and in the fragment of the link, never in a URL a
+// server or a proxy logs. It is read on the platform path, by the token's
 // hash alone, after the caller is known to be signed in.
 func (h *Handlers) HandleShared(w http.ResponseWriter, r *http.Request) {
 	claims, err := nexus.UserFromContext(r.Context())
@@ -218,8 +219,14 @@ func (h *Handlers) HandleShared(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	token := chi.URLParam(r, "token")
-	if len(token) < 40 || len(token) > 64 {
+	var body struct {
+		Token string `json:"token"`
+	}
+	if err := httpx.DecodeLimited(r, &body, 1<<10); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, CodeInvalid, "token is the share to open")
+		return
+	}
+	if len(body.Token) < 40 || len(body.Token) > 64 {
 		httpx.ErrorCode(w, http.StatusNotFound, CodeNoShare, "no such share")
 		return
 	}
@@ -228,7 +235,7 @@ func (h *Handlers) HandleShared(w http.ResponseWriter, r *http.Request) {
 	err = h.db.QueryRow(dbguard.OnPlatformPath(r.Context()),
 		`SELECT s.title, s.messages, s.created_at FROM workspace.conversation_shares s
 		   JOIN workspace.conversations c ON c.id = s.conversation_id
-		  WHERE s.token_hash = $1 AND (c.expires_at IS NULL OR c.expires_at > now())`, hashToken(token)).Scan(&out.Title, &snapshot, &out.CreatedAt)
+		  WHERE s.token_hash = $1 AND (c.expires_at IS NULL OR c.expires_at > now())`, hashToken(body.Token)).Scan(&out.Title, &snapshot, &out.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.ErrorCode(w, http.StatusNotFound, CodeNoShare, "no such share")
 		return

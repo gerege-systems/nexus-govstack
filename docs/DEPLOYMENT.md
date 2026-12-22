@@ -64,6 +64,7 @@ The process refuses to start in production without the ones marked **required**.
 | `INTEGRATION_ENCRYPTION_KEY_PREVIOUS` | **Secret.** The former key, during a rotation only | |
 | `PORT` | Port the API listens on | 8080 |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | PEM files. Set both to have the API serve TLS 1.3 itself | plain HTTP |
+| `OUTBOUND_TLS_MIN_VERSION` | Oldest TLS the platform accepts when it calls another system over HTTPS: `1.3` or `1.2`. `1.2` does not meet GovStack security 1 | `1.3` |
 | `REDIS_URL` | `redis://host:6379/0` | none |
 | `TRUST_PROXY_HEADERS` | Flag. Take the client's address from the proxy's headers | false |
 | `TRUSTED_PROXY_CIDRS` | List of addresses of that proxy, and only it | loopback |

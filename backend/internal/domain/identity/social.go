@@ -22,6 +22,7 @@
 package identity
 
 import (
+	"encoding/base64"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -139,7 +140,8 @@ func (h *Handlers) socialLinkStart(s federation.Social) http.HandlerFunc {
 // callback. The flow cookie and the session are SameSite=Lax, which a
 // cross-site POST does not carry and a top-level GET does — so the callback
 // proper runs with both, as Google's does. The name Apple posts once, on the
-// first sign-in, travels along; the id_token never carries it.
+// first sign-in, waits in a cookie of its own: the id_token never carries it,
+// and a person's name does not belong in a URL that proxies log.
 func AppleFormPost(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
@@ -152,8 +154,8 @@ func AppleFormPost(w http.ResponseWriter, r *http.Request) {
 			q.Set(key, value)
 		}
 	}
-	if name := federation.AppleName(r.PostForm.Get("user")); name != "" {
-		q.Set("name", name)
+	if name := clipName(federation.AppleName(r.PostForm.Get("user"))); name != "" {
+		httpx.SetCookie(w, appleNameCookie, base64.RawURLEncoding.EncodeToString([]byte(name)), r.URL.Path, 60)
 	}
 	http.Redirect(w, r, r.URL.Path+"?"+q.Encode(), http.StatusSeeOther)
 }
@@ -166,12 +168,16 @@ func (h *Handlers) socialCallback(s federation.Social) http.HandlerFunc {
 			httpx.Error(w, http.StatusNotFound, s.Name+" sign-in is not configured on this deployment")
 			return
 		}
+		var postedName string
+		if s.FormPost {
+			postedName = takeAppleName(w, r)
+		}
 		flow, identity, ok := finishOIDC(w, r, provider, s.Flow(), s.Name, "a "+s.Name, fail)
 		if !ok {
 			return
 		}
-		if s.FormPost && identity.Name == "" {
-			identity.Name = clipName(r.URL.Query().Get("name"))
+		if identity.Name == "" {
+			identity.Name = postedName
 		}
 		if !identity.EmailVerified {
 			identity.Email = ""
@@ -268,6 +274,24 @@ func socialFailure(s federation.Social) func(http.ResponseWriter, *http.Request,
 func failSocialLink(w http.ResponseWriter, r *http.Request, next, reason string) {
 	slog.Info("a provider link attempt failed", "reason", reason)
 	http.Redirect(w, r, linkErrorURL(next, reason), http.StatusFound)
+}
+
+// appleNameCookie carries the name from AppleFormPost to the callback it
+// redirects to, on that path only.
+const appleNameCookie = "nexus_apple_name"
+
+// takeAppleName reads the name AppleFormPost left and clears it.
+func takeAppleName(w http.ResponseWriter, r *http.Request) string {
+	cookie, err := r.Cookie(appleNameCookie)
+	if err != nil {
+		return ""
+	}
+	httpx.ClearCookie(w, appleNameCookie, r.URL.Path)
+	raw, err := base64.RawURLEncoding.DecodeString(cookie.Value)
+	if err != nil || !utf8.Valid(raw) {
+		return ""
+	}
+	return clipName(string(raw))
 }
 
 // clipName bounds the unsigned name Apple posts: a display name, not a body.

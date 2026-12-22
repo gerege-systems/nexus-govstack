@@ -1,20 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { useLocation } from 'react-router';
 import { request } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { Markdown } from '../chat/Markdown';
 import { stamp } from '../lib/date';
 import { Failure, Loading } from '../ui';
+import { takeShareToken } from './token';
 
 type Shared = { title: string; created_at: string; messages: { role: 'user' | 'assistant'; content: string }[] };
 
 /** Shared is a conversation someone shared: a read-only snapshot of one branch. */
 export function Shared() {
   const t = useT();
-  const { token = '' } = useParams();
+  // Read again when the address changes: another link opened in this tab.
+  useLocation();
+  const token = takeShareToken();
   const { data, isLoading, error } = useQuery({
     queryKey: ['share', token],
-    queryFn: () => request<Shared>('GET', `/shares/${encodeURIComponent(token)}`),
+    queryFn: () => request<Shared>('POST', '/shares/open', { token }),
     retry: false,
   });
   return (

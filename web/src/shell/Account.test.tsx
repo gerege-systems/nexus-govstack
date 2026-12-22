@@ -30,7 +30,8 @@ describe('Account', () => {
     renderWith(<Account me={me} onSignOut={out} />);
     const chip = screen.getByRole('button', { expanded: false });
     await userEvent.click(chip);
-    expect(screen.getByRole('menu')).toHaveTextContent('bat@example.mn');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByText('bat@example.mn')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Тохиргоо/ })).toHaveAttribute('href', '/settings/general');
     expect(screen.queryByRole('menuitem', { name: /Удирдлага|Administration/ })).toBeNull();
     await userEvent.keyboard('{Escape}');

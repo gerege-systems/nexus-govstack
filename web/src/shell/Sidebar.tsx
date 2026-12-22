@@ -28,7 +28,10 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
   const { pathname } = useLocation();
   const list = useQuery({
     queryKey: [...conversationsKey, q],
-    queryFn: () => request<{ conversations: Conversation[] }>('GET', `/conversations?q=${encodeURIComponent(q)}`),
+    queryFn: () =>
+      q
+        ? request<{ conversations: Conversation[] }>('POST', '/conversations/search', { q })
+        : request<{ conversations: Conversation[] }>('GET', '/conversations'),
   });
   const conversations = list.data?.conversations ?? [];
   const pinned = conversations.filter((c) => c.pinned);

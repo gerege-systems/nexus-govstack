@@ -67,31 +67,29 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <div ref={box} className="relative flex items-center gap-1">
       {open && (
-        <div
-          role="menu"
-          aria-label={t('shell.account')}
-          className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-line bg-card p-1.5 shadow-xl"
-        >
+        <div className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-line bg-card p-1.5 shadow-xl">
           <p className="truncate px-3 pt-1.5 pb-1 text-sm text-ink-subtle">{me.email}</p>
-          <Used onOpen={() => setOpen(false)} />
-          <div className="mt-1 border-t border-line pt-1">
-            <Link to={settingsPath('general')} role="menuitem" className={item} onClick={() => setOpen(false)}>
-              <Icon name="sliders" className="size-[18px] text-ink-muted" />
-              <span className="min-w-0 flex-1 truncate">{t('settings.title')}…</span>
-              <kbd className="font-sans text-xs text-ink-subtle">{mac ? '⌘,' : 'Ctrl+,'}</kbd>
-            </Link>
-            {me.administers && (
-              <Link to="/admin" role="menuitem" className={item} onClick={() => setOpen(false)}>
-                <Icon name="shield" className="size-[18px] text-ink-muted" />
-                <span className="min-w-0 flex-1 truncate">{t('shell.admin')}</span>
+          <div role="menu" aria-label={t('shell.account')}>
+            <Used onOpen={() => setOpen(false)} />
+            <div role="group" className="mt-1 border-t border-line pt-1">
+              <Link to={settingsPath('general')} role="menuitem" className={item} onClick={() => setOpen(false)}>
+                <Icon name="sliders" className="size-[18px] text-ink-muted" />
+                <span className="min-w-0 flex-1 truncate">{t('settings.title')}…</span>
+                <kbd className="font-sans text-xs text-ink-subtle">{mac ? '⌘,' : 'Ctrl+,'}</kbd>
               </Link>
-            )}
-          </div>
-          <div className="mt-1 border-t border-line pt-1">
-            <button type="button" role="menuitem" className={item} onClick={onSignOut}>
-              <Icon name="logout" className="size-[18px] text-ink-muted" />
-              <span className="min-w-0 flex-1 truncate">{t('shell.signout')}</span>
-            </button>
+              {me.administers && (
+                <Link to="/admin" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                  <Icon name="shield" className="size-[18px] text-ink-muted" />
+                  <span className="min-w-0 flex-1 truncate">{t('shell.admin')}</span>
+                </Link>
+              )}
+            </div>
+            <div role="group" className="mt-1 border-t border-line pt-1">
+              <button type="button" role="menuitem" className={item} onClick={onSignOut}>
+                <Icon name="logout" className="size-[18px] text-ink-muted" />
+                <span className="min-w-0 flex-1 truncate">{t('shell.signout')}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

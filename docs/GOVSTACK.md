@@ -19,10 +19,10 @@ possible, that a test fails when it stops being true.
 | deployment 3: deployment guide | Met | [DEPLOYMENT.md](DEPLOYMENT.md); CI follows it from the image to the checks |
 | architecture 1: autonomous | Met | Runs with PostgreSQL alone; e-ID, Redis, the assistant and telemetry are optional |
 | architecture 2: other systems come in through the API only | Met | Besides the API only the statistics exporter logs in to the database; [openapi.json](openapi.json) |
-| architecture 6: TMF630 part 1, nothing personal in URLs | Partly | Routes follow [NAMING.md](NAMING.md); a session is a cookie and searching for a person is a POST. Open: see 1 and 2 below |
+| architecture 6: TMF630 part 1, nothing personal in URLs | Met | The principles the specification takes from it, [one by one](#tmf630-part-1). What part 1 adds beyond them is not claimed |
 | quality 1: installation, configuration and operation in English | Met | [DEPLOYMENT.md](DEPLOYMENT.md), [OPERATIONS.md](OPERATIONS.md) |
-| quality 2: valid HTML5 and CSS3 | Partly | The Nu validator finds no HTML error in the sign-in and setup pages as rendered. In the CSS it names only `@property`, container queries and `margin-trim`, which are newer than it. Pages behind the sign-in are not checked yet |
-| security 1: TLS 1.3 or newer | Partly | `deploy/Caddyfile`, `TLS_CERT_FILE`; CI checks that 1.2 is refused. Open: see 3 below |
+| quality 2: valid HTML5 and CSS3 | Met | [How it was checked](#html-and-css): the Nu validator finds no HTML error in any page, before the sign-in or behind it |
+| security 1: TLS 1.3 or newer | Met | In: `deploy/Caddyfile`, `TLS_CERT_FILE`; CI checks that 1.2 is refused. Out: `backend/internal/platform/outbound` and its tests. `OUTBOUND_TLS_MIN_VERSION=1.2` gives it up for a system without 1.3 |
 | security 3: OAuth 2.0 and OpenID Connect | Met | `backend/internal/domain/oauthserver` |
 | security 4: configuration from the environment | Met | [DEPLOYMENT.md](DEPLOYMENT.md#settings) |
 | security 5: no secrets in the repository | Met | `.gitignore`; a search for the usual patterns found only values made up for tests |
@@ -32,16 +32,44 @@ possible, that a test fails when it stops being true.
 | data 2: ISO 8601 in UTC | Met | `internal/server/wire_format_test.go` |
 | data 3: JSON | Met | [openapi.json](openapi.json) |
 
-## Open
+## TMF630 part 1
 
-1. TMF630 part 1 has been followed for names, methods, status codes and URLs, not
-   gone through clause by clause.
-2. When somebody signs in with Apple for the first time, the name Apple posts is
-   carried through one redirect in the URL. A share link carries its own token,
-   which is what makes it a link; it works only for somebody signed in, and is
-   stored as a digest.
-3. Calls out to e-ID accept TLS 1.2, because it has not been confirmed that every
-   endpoint there speaks 1.3. Raising it unconfirmed could stop sign-in.
+Architecture 6 names the principles below. Part 1 goes further, with rules for
+choosing fields, paging and filtering, and this API does not claim those.
+
+| Principle | How the API follows it |
+| --- | --- |
+| Nothing personal and no session key in a URL | A session is a cookie or an `Authorization` header. Searches among people and conversations are a POST with a body. The name Apple posts at a first sign-in waits in a cookie, and the token of a shared conversation is in the link's fragment, which a browser never sends |
+| Caching | Answers under `/api/` say `no-store`; files with a hash in their name are immutable; discovery documents and keys say how long they last |
+| Retries | GET, PUT and DELETE can be repeated. An answer that turns a caller away for its rate, or for load, has `Retry-After` |
+| A resource has an address apart from its representation | `/api/v1/{collection}/{id}` by identifier or slug: [NAMING.md](NAMING.md) |
+| Changed through its representation | PUT and PATCH take the fields that GET answers with |
+| Messages describe themselves | Every answer has its media type, and an error is JSON with a stable `code` |
+
+OAuth 2.0 puts its own values in a redirect (`code`, `state`). The code is worth
+nothing without the verifier its client kept, and works once.
+
+## HTML and CSS
+
+On 2026-12-22 the application ran with an account and a conversation in it.
+Chromium opened 26 states of it (home, a conversation with a table, code, a
+formula and a diagram, apps, the nine parts of the settings, the six of the
+administration, a shared conversation, search, consent, open menus, a phone's width), and
+the HTML of each as rendered went through the
+[Nu validator](https://validator.github.io/validator/)
+with no error left. The sign-in and setup pages had passed before.
+
+In the CSS the validator names three things: `@property`, `container-type` and
+`margin-trim`. They are W3C specifications newer than the validator's grammar,
+and come from Tailwind CSS.
+
+## What to know
+
+- Calls to other systems refuse anything below TLS 1.3. If one of yours, a
+  certificate authority for example, does not speak it, the log says so with a
+  protocol version alert. Check with `curl --tlsv1.3 -sv https://host`.
+- A deployment meets security 1 only with TLS in front of it, as `deploy/` has.
+- The assessment covers the platform, not apps that others write for it.
 
 ## Recommended ones that are done
 
