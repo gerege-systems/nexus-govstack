@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+/* Nexus brand (nexus frontends/modern globals.css): primary and the neutrals
+   it is drawn on. Status colors are the only additions. */
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-primary: #2f4fe0;
+  --color-primary-strong: #2440c4;
+  --color-accent: #eef3ff;
+  --color-page: #f5f7fc;
+  --color-muted: #f1f4fa;
+  --color-card: #ffffff;
+  --color-ink: #0f1a4a;
+  --color-ink-muted: #4a5272;
+  --color-ink-subtle: #5f6989;
+  --color-line: #e8ecf5;
+  --color-line-strong: #d3d9eb;
+  --color-danger: #d4442f;
+  --color-success: #0f9e8a;
+  /* Surfaces of the shell: the sidebar panel, a message card, a needs-attention banner. */
+  --color-panel: #eef1f8;
+  --color-bubble: #eef1f8;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fbf1dc;
+}
+
+/* Dark follows the system unless the person chose (data-theme on <html>). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-accent: #1c2552;
+    --color-page: #0d1330;
+    --color-muted: #161e45;
+    --color-card: #151d44;
+    --color-ink: #eef1fb;
+    --color-ink-muted: #c3c9e0;
+    --color-ink-subtle: #8f97b5;
+    --color-line: #232d5c;
+    --color-line-strong: #2e3a70;
+    --color-panel: #111a3d;
+    --color-bubble: #1a2350;
+    --color-warn: #f0b75a;
+    --color-warn-soft: #3a2e14;
+  }
+}
+:root[data-theme='dark'] {
+  --color-accent: #1c2552;
+  --color-page: #0d1330;
+  --color-muted: #161e45;
+  --color-card: #151d44;
+  --color-ink: #eef1fb;
+  --color-ink-muted: #c3c9e0;
+  --color-ink-subtle: #8f97b5;
+  --color-line: #232d5c;
+  --color-line-strong: #2e3a70;
+  --color-panel: #111a3d;
+  --color-bubble: #1a2350;
+  --color-warn: #f0b75a;
+  --color-warn-soft: #3a2e14;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-page text-ink font-sans antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.prose-chat p {
+  margin: 0.5em 0;
+}
+.prose-chat ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+.prose-chat ol {
+  list-style: decimal;
+  padding-left: 1.25em;
+}
+.prose-chat pre {
+  @apply bg-muted rounded-lg p-3 overflow-x-auto text-sm;
+}
+.prose-chat code {
+  @apply font-mono text-[0.9em];
+}
+.prose-chat a {
+  @apply text-primary underline;
+}
+.prose-chat table {
+  @apply my-2 block overflow-x-auto text-sm;
+}
+.prose-chat th,
+.prose-chat td {
+  @apply border border-line px-2 py-1 text-left;
+}
+
+/* Code colours (highlight.js classes), from the palette so they follow dark mode. */
+.prose-chat .hljs-keyword,
+.prose-chat .hljs-selector-tag,
+.prose-chat .hljs-built_in {
+  color: var(--color-primary);
+}
+.prose-chat .hljs-string,
+.prose-chat .hljs-attr,
+.prose-chat .hljs-template-variable {
+  color: var(--color-success);
+}
+.prose-chat .hljs-number,
+.prose-chat .hljs-literal {
+  color: var(--color-warn);
+}
+.prose-chat .hljs-comment,
+.prose-chat .hljs-quote {
+  color: var(--color-ink-subtle);
+  font-style: italic;
+}
+.prose-chat .hljs-title,
+.prose-chat .hljs-type {
+  color: var(--color-danger);
+}
+.prose-chat .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}

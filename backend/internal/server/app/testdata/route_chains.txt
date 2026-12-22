@@ -1,0 +1,163 @@
+DELETE /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+DELETE /api/v1/conversations/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleDelete-fm
+DELETE /api/v1/conversations/{id}/share | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleUnshare-fm
+DELETE /api/v1/invitations/{id} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleRevokeInvitation-fm
+DELETE /api/v1/me/apps/{slug} | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleUninstallUserApp-fm
+DELETE /api/v1/me/authentication/passkeys/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandlePasskeyDelete-fm
+DELETE /api/v1/me/phone | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleRemovePhone-fm
+DELETE /api/v1/me/prompts/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleDeletePrompt-fm
+DELETE /api/v1/members/{id} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleRemoveMember-fm
+DELETE /api/v1/oauth-clients/{clientID} | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleDeleteApp-fm
+DELETE /api/v1/oauth-clients/{clientID}/consents/{userID} | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleWithdrawConsent-fm
+DELETE /api/v1/oauth-clients/{clientID}/tokens | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleRevokeTokens-fm
+DELETE /api/v1/oauth2/grants/{client} | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleWithdraw-fm
+DELETE /api/v1/roles/{id} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleDeleteRole-fm
+DELETE /api/v1/workspace/consents/{client} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/oauthserver.(*SSOProvider).HandleWithdrawForWorkspace-fm
+GET /.well-known/jwks.json |  | internal/domain/oauthserver.(*SSOProvider).HandleJWKS-fm
+GET /.well-known/openid-configuration |  | internal/domain/oauthserver.(*SSOProvider).HandleOIDCDiscovery-fm
+GET /api/v1/ai/models | internal/server/app.(*Service).signedIn-fm > RequirePermission | internal/domain/ai.(*Service).HandleModels-fm
+GET /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+GET /api/v1/apps/{slug}/public/* |  | internal/domain/apps.(*Handlers).HandlePackagePublic-fm
+GET /api/v1/auth/apple/callback | internal/platform/security.RequireJSONBody | (*Handlers).socialCallback
+GET /api/v1/auth/apple/link | internal/platform/security.RequireJSONBody | (*Handlers).socialLinkStart
+GET /api/v1/auth/apple/start | internal/platform/security.RequireJSONBody | (*Handlers).socialStart
+GET /api/v1/auth/facebook/callback | internal/platform/security.RequireJSONBody | (*Handlers).socialCallback
+GET /api/v1/auth/facebook/link | internal/platform/security.RequireJSONBody | (*Handlers).socialLinkStart
+GET /api/v1/auth/facebook/start | internal/platform/security.RequireJSONBody | (*Handlers).socialStart
+GET /api/v1/auth/github/callback | internal/platform/security.RequireJSONBody | (*Handlers).socialCallback
+GET /api/v1/auth/github/link | internal/platform/security.RequireJSONBody | (*Handlers).socialLinkStart
+GET /api/v1/auth/github/start | internal/platform/security.RequireJSONBody | (*Handlers).socialStart
+GET /api/v1/auth/google/callback | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleGoogleCallback-fm
+GET /api/v1/auth/google/link | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleGoogleLinkStart-fm
+GET /api/v1/auth/google/start | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleGoogleStart-fm
+GET /api/v1/auth/identity-binding/session | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | internal/domain/identity.(*Handlers).HandleBindingSession-fm
+GET /api/v1/auth/sso/callback | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleSSOCallback-fm
+GET /api/v1/auth/sso/config | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleSSOConfig-fm
+GET /api/v1/auth/sso/start | internal/platform/security.RequireJSONBody | internal/domain/identity.(*Handlers).HandleSSOStart-fm
+GET /api/v1/auth/x/callback | internal/platform/security.RequireJSONBody | (*Handlers).socialCallback
+GET /api/v1/auth/x/link | internal/platform/security.RequireJSONBody | (*Handlers).socialLinkStart
+GET /api/v1/auth/x/start | internal/platform/security.RequireJSONBody | (*Handlers).socialStart
+GET /api/v1/catalog/apps | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleListStoreApps-fm
+GET /api/v1/catalog/apps/{slug} | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleGetStoreApp-fm
+GET /api/v1/catalog/apps/{slug}/history | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleAppHistory-fm
+GET /api/v1/catalog/overview | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleStoreOverview-fm
+GET /api/v1/catalog/status | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleCatalogStatus-fm
+GET /api/v1/conversations/ | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleList-fm
+GET /api/v1/conversations/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleRead-fm
+GET /api/v1/conversations/{id}/files/{file} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleFile-fm
+GET /api/v1/conversations/{id}/live | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleLive-fm
+GET /api/v1/conversations/{id}/share | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleShareState-fm
+GET /api/v1/me | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleMe-fm
+GET /api/v1/me/apps | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleListUserApps-fm
+GET /api/v1/me/apps/{slug}/history | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleUserAppHistory-fm
+GET /api/v1/me/authentication/passkeys | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandlePasskeyList-fm
+GET /api/v1/me/authentication/totp | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleTwoFactorStatus-fm
+GET /api/v1/me/email | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleGetEmail-fm
+GET /api/v1/me/identities | internal/server/app.(*Service).signedIn-fm | internal/domain/identity.(*Handlers).HandleListIdentities-fm
+GET /api/v1/me/instructions | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleInstructions-fm
+GET /api/v1/me/invitations | internal/server/app.(*Service).signedIn-fm | internal/domain/identity.(*Handlers).HandlePendingInvitations-fm
+GET /api/v1/me/phone | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleGetPhone-fm
+GET /api/v1/me/preferences | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleGetPreferences-fm
+GET /api/v1/me/prompts | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandlePrompts-fm
+GET /api/v1/me/sessions | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleOwnSessions-fm
+GET /api/v1/me/workspaces | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleWorkspaces-fm
+GET /api/v1/oauth-clients/ | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleListApps-fm
+GET /api/v1/oauth-clients/audit | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleAudit-fm
+GET /api/v1/oauth-clients/endpoints | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleEndpoints-fm
+GET /api/v1/oauth-clients/scopes | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleListScopes-fm
+GET /api/v1/oauth-clients/signing-keys | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleSigningKeys-fm
+GET /api/v1/oauth-clients/{clientID} | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleGetApp-fm
+GET /api/v1/oauth2/client-info |  | internal/domain/oauthserver.(*SSOProvider).HandleClientInfo-fm
+GET /api/v1/oauth2/consent | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleConsentPrompt-fm
+GET /api/v1/oauth2/grants | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleGrants-fm
+GET /api/v1/shares/{token} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleShared-fm
+GET /api/v1/workspace | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleGetWorkspaceProfile-fm
+GET /api/v1/workspace/access | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleAccessOverview-fm
+GET /api/v1/workspace/apps | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleListInstalledApps-fm
+GET /api/v1/workspace/consents | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/oauthserver.(*SSOProvider).HandleWorkspaceConsents-fm
+GET /api/v1/workspace/instructions | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleWorkspaceInstructions-fm
+GET /api/v1/workspace/members | internal/server/app.(*Service).signedIn-fm | internal/domain/access.(*Handlers).HandleMembers-fm
+GET /api/v1/workspace/plan | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleWorkspacePlan-fm
+GET /oauth2/auth |  | internal/domain/oauthserver.(*SSOProvider).HandleAuthorize-fm
+GET /oauth2/logout |  | internal/domain/oauthserver.(*SSOProvider).HandleEndSession-fm
+GET /oauth2/userinfo |  | internal/domain/oauthserver.(*SSOProvider).HandleUserInfo-fm
+HEAD /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+HEAD /api/v1/apps/{slug}/public/* |  | internal/domain/apps.(*Handlers).HandlePackagePublic-fm
+PATCH /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+PATCH /api/v1/conversations/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleUpdate-fm
+POST /api/v1/ai/stt | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/ai.(*Service).HandleAISTT-fm
+POST /api/v1/ai/tts | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/ai.(*Service).HandleAITTS-fm
+POST /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+POST /api/v1/auth/apple/callback |  | internal/domain/identity.AppleFormPost
+POST /api/v1/auth/eid/mock-approve | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | internal/domain/identity.(*Handlers).HandleEIDMockApprove-fm
+POST /api/v1/auth/eid/poll | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/eid/qr | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[eid-qr] | internal/domain/identity.(*Handlers).HandleEIDQR-fm
+POST /api/v1/auth/eid/start | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[eid-start] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/eid/start-id | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/identity-binding/consent | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | internal/domain/identity.(*Handlers).HandleBindingConsent-fm
+POST /api/v1/auth/identity-binding/eid/poll | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/identity-binding/eid/start | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/login | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/login/second-factor | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/logout |  | internal/domain/auth.(*Handlers).HandleLogout-fm
+POST /api/v1/auth/logout-all | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleLogoutEverywhere-fm
+POST /api/v1/auth/passkey/begin | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/passkey/finish | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[login] | (*Handlers).RequireLocalLogin
+POST /api/v1/auth/workspace | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleSwitchWorkspace-fm
+POST /api/v1/catalog/sync | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleSyncCatalog-fm
+POST /api/v1/conversations/ | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleCreate-fm
+POST /api/v1/conversations/{id}/messages | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/chat.(*Handlers).HandleSend-fm
+POST /api/v1/conversations/{id}/messages/{message}/answers | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/chat.(*Handlers).HandleRegenerate-fm
+POST /api/v1/conversations/{id}/share | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleShare-fm
+POST /api/v1/invitations | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleInvite-fm
+POST /api/v1/me/apps/{slug}/disable | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleDisableUserApp-fm
+POST /api/v1/me/apps/{slug}/enable | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleEnableUserApp-fm
+POST /api/v1/me/apps/{slug}/install | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleInstallUserApp-fm
+POST /api/v1/me/apps/{slug}/upgrade | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleUpgradeUserApp-fm
+POST /api/v1/me/authentication/passkeys | internal/server/app.(*Service).signedIn-fm | RequireSignInMethod
+POST /api/v1/me/authentication/passkeys/begin | internal/server/app.(*Service).signedIn-fm | RequireSignInMethod
+POST /api/v1/me/authentication/password | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | RequireSignInMethod
+POST /api/v1/me/authentication/totp/confirm | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | RequireSignInMethod
+POST /api/v1/me/authentication/totp/disable | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleTwoFactorDisable-fm
+POST /api/v1/me/authentication/totp/recovery-codes | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleRecoveryCodesRegenerate-fm
+POST /api/v1/me/authentication/totp/setup | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | RequireSignInMethod
+POST /api/v1/me/email/confirm | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleConfirmEmailChange-fm
+POST /api/v1/me/email/start | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleStartEmailChange-fm
+POST /api/v1/me/identities/eid | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[poll] | internal/domain/identity.(*Handlers).HandleLinkEID-fm
+POST /api/v1/me/identities/eid/start | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[poll] | internal/domain/identity.(*Handlers).HandleLinkEIDStart-fm
+POST /api/v1/me/identities/unlink | internal/server/app.(*Service).signedIn-fm | internal/domain/identity.(*Handlers).HandleUnlinkIdentity-fm
+POST /api/v1/me/invitations/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/identity.(*Handlers).HandleAnswerInvitation-fm
+POST /api/v1/me/phone/confirm | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleConfirmPhone-fm
+POST /api/v1/me/phone/start | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | internal/domain/profile.(*Handlers).HandleStartPhone-fm
+POST /api/v1/me/prompts | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleCreatePrompt-fm
+POST /api/v1/me/sessions/{id}/revoke | internal/server/app.(*Service).signedIn-fm | internal/domain/auth.(*Handlers).HandleRevokeOwnSession-fm
+POST /api/v1/oauth-clients/ | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleCreateApp-fm
+POST /api/v1/oauth-clients/{clientID}/rotate-secret | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleRotateSecret-fm
+POST /api/v1/oauth2/consent | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleConsentDecision-fm
+POST /api/v1/roles | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleCreateRole-fm
+POST /api/v1/tabs/{slug} | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleOpenTab-fm
+POST /api/v1/workspace/apps/{slug}/auto-update | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleSetAutoUpdate-fm
+POST /api/v1/workspace/apps/{slug}/disable | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleDisableApp-fm
+POST /api/v1/workspace/apps/{slug}/enable | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleEnableApp-fm
+POST /api/v1/workspace/apps/{slug}/install | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleInstallApp-fm
+POST /api/v1/workspace/apps/{slug}/upgrade | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleUpgradeApp-fm
+POST /oauth2/introspect | SharedRateLimitMiddleware[own#1] | internal/domain/oauthserver.(*SSOProvider).HandleIntrospect-fm
+POST /oauth2/logout |  | internal/domain/oauthserver.(*SSOProvider).HandleEndSession-fm
+POST /oauth2/register | SharedRateLimitMiddleware[own#2] | internal/domain/oauthserver.(*SSOProvider).HandleRegister-fm
+POST /oauth2/revoke | SharedRateLimitMiddleware[own#3] | internal/domain/oauthserver.(*SSOProvider).HandleRevoke-fm
+POST /oauth2/token | SharedRateLimitMiddleware[own#3] | internal/domain/oauthserver.(*SSOProvider).HandleTokenEndpoint-fm
+POST /oauth2/userinfo |  | internal/domain/oauthserver.(*SSOProvider).HandleUserInfo-fm
+PUT /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
+PUT /api/v1/conversations/{id}/messages/{message}/feedback | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleFeedback-fm
+PUT /api/v1/me/instructions | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleSetInstructions-fm
+PUT /api/v1/me/preferences | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleUpdatePreferences-fm
+PUT /api/v1/me/prompts/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleUpdatePrompt-fm
+PUT /api/v1/me/username | internal/server/app.(*Service).signedIn-fm > SharedRateLimitMiddleware[login] | RequireSignInMethod
+PUT /api/v1/members/{id}/role | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleSetRole-fm
+PUT /api/v1/members/{id}/roles | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleSetMemberRoles-fm
+PUT /api/v1/oauth-clients/{clientID} | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleUpdateApp-fm
+PUT /api/v1/roles/{id} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleUpdateRole-fm
+PUT /api/v1/roles/{id}/permissions | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleSetRolePermissions-fm
+PUT /api/v1/workspace | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/profile.(*Handlers).HandleUpdateWorkspaceProfile-fm
+PUT /api/v1/workspace/consents/{client} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm > RequireFreshSignIn | internal/domain/oauthserver.(*SSOProvider).HandleConsentForWorkspace-fm
+PUT /api/v1/workspace/instructions | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleSetWorkspaceInstructions-fm

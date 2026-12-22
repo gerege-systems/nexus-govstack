@@ -1,0 +1,449 @@
+  AccessPolicy.MenuPermission() string
+  AccessPolicy.RoutePermissionPrefix() string
+  AssistantSource.AssistantTools() []AssistantTool
+  AssistantTool.Call func(ctx context.Context, workspaceID string, args map[string]any) (map[string]any, error)
+  AssistantTool.Description string
+  AssistantTool.Name string
+  AssistantTool.Parameters map[string]any
+  AssistantTool.Permission string
+  AuditEntry.Action string
+  AuditEntry.At time.Time
+  AuditEntry.Details map[string]any
+  AuditEntry.UserID string
+  AuditReader.RecentByPrefix(ctx context.Context, workspaceID string, prefixes []string, limit int) ([]AuditEntry, error)
+  CeremonyState.Identity *SignerIdentity
+  CeremonyState.State string
+  ClientAddresses.ClientAddress(r *http.Request) string
+  DB.Begin(ctx context.Context) (pgx.Tx, error)
+  DB.BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error)
+  DB.Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+  DB.Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+  DB.QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+  Dependency.ID string
+  Dependency.VersionConstraint string
+  Directory.CountAdmins(ctx context.Context, workspaceID, exceptMemberID string) (int, error)
+  Directory.Member(ctx context.Context, workspaceID, memberID string) (DirectoryMember, error)
+  Directory.People(ctx context.Context, workspaceIDs []string) ([]DirectoryUser, error)
+  Directory.SetActive(ctx context.Context, workspaceID, memberID string, active bool) (bool, error)
+  DirectoryMember.Active bool
+  DirectoryMember.IsAdmin bool
+  DirectoryMember.UserID string
+  DirectoryUser.Active bool
+  DirectoryUser.Email string
+  DirectoryUser.IsAdmin bool
+  DirectoryUser.JoinedAt string
+  DirectoryUser.MemberID string
+  DirectoryUser.Name string
+  DirectoryUser.Phone string
+  DirectoryUser.Roles []string
+  DirectoryUser.UserID string
+  DirectoryUser.WorkspaceID string
+  DirectoryUser.WorkspaceName string
+  EIDSigner.Mode() string
+  EIDSigner.Poll(ctx context.Context, sessionID string) (*CeremonyState, error)
+  EIDSigner.StartSignature(ctx context.Context, nationalID, displayText, callbackURL string) (*SignatureCeremony, error)
+  EmailRateLimitedError.RetryAfter time.Duration
+  EmailVerification.Email string
+  EmailVerification.ExpiresAt time.Time
+  EmailVerification.ID string
+  EmailVerification.Purpose string
+  EmailVerification.Verified bool
+  EmailVerification.VerifiedAt *time.Time
+  EmailVerificationRequest.ClientIP string
+  EmailVerificationRequest.Email string
+  EmailVerificationRequest.Purpose string
+  EmailVerifier.Check(ctx context.Context, workspaceID, verificationID, code string) (EmailVerification, error)
+  EmailVerifier.Enabled() bool
+  EmailVerifier.Send(ctx context.Context, workspaceID string, req EmailVerificationRequest) (EmailVerification, error)
+  FederatedIdentity.Claims map[string]any
+  FederatedIdentity.Email string
+  FederatedIdentity.EmailVerified bool
+  FederatedIdentity.Name string
+  FederatedIdentity.Start string
+  FederatedIdentity.Subject string
+  FederatedSignIn.Allowed() bool
+  FederatedSignIn.Begin(w http.ResponseWriter, r *http.Request, key string) (start string)
+  FederatedSignIn.CanLink(r *http.Request) (reason string)
+  FederatedSignIn.Fail(w http.ResponseWriter, r *http.Request, key, reason string, link bool)
+  FederatedSignIn.Link(w http.ResponseWriter, r *http.Request, key string, id FederatedIdentity, next string)
+  FederatedSignIn.SignIn(w http.ResponseWriter, r *http.Request, key string, id FederatedIdentity, next string)
+  FileRef.ContentType string
+  FileRef.CreatedAt time.Time
+  FileRef.CreatedBy string
+  FileRef.ID string
+  FileRef.Name string
+  FileRef.SHA256 string
+  FileRef.Size int64
+  FileRef.WorkspaceID string
+  FileScanner.Scan(ctx context.Context, file FileRef, r io.Reader) error
+  FileStore.Open(ctx context.Context, workspaceID, id string) (FileRef, io.ReadCloser, error)
+  FileStore.Put(ctx context.Context, workspaceID, name, contentType string, r io.Reader) (FileRef, error)
+  FileStore.Stat(ctx context.Context, workspaceID, id string) (FileRef, error)
+  FreshSignInChecker.SignedInWithin(ctx context.Context, token string, within time.Duration) (at time.Time, fresh bool, err error)
+  Job.Every time.Duration
+  Job.Name string
+  Job.Run func(ctx context.Context) error
+  Job.Timeout time.Duration
+  JobRunner.Jobs() []Job
+  ListPage.Items []T
+  ListPage.NextCursor string
+  MemberCheck.IsActiveMember(ctx context.Context, workspaceID, userID string) (bool, error)
+  MenuDefinition.AppChrome bool
+  MenuDefinition.AppID string
+  MenuDefinition.AppIcon string
+  MenuDefinition.AppName string
+  MenuDefinition.AppOrder int
+  MenuDefinition.AppShortName string
+  MenuDefinition.Badge string
+  MenuDefinition.Description string
+  MenuDefinition.Descriptions map[string]string
+  MenuDefinition.ExternalURL string
+  MenuDefinition.Frame string
+  MenuDefinition.Group string
+  MenuDefinition.ID string
+  MenuDefinition.Icon string
+  MenuDefinition.Label string
+  MenuDefinition.Labels map[string]string
+  MenuDefinition.Order int
+  MenuDefinition.ParentID string
+  MenuDefinition.Path string
+  MenuDefinition.Place string
+  MenuDefinition.Request bool
+  MenuDefinition.Surface string
+  Module.Dependencies() []Dependency
+  Module.ID() string
+  Module.Menus() []MenuDefinition
+  Module.Name() string
+  Module.Permissions() []PermissionDefinition
+  Module.RegisterRoutes(r chi.Router, workspaceAuthMiddleware func(http.Handler) http.Handler)
+  Module.Version() string
+  Notification.App string
+  Notification.Body map[string]string
+  Notification.Key string
+  Notification.Kind string
+  Notification.Link string
+  Notification.SendEmail bool
+  Notification.Title map[string]string
+  Notification.UserID string
+  Notifier.Notify(ctx context.Context, n Notification) error
+  PageServer.RegisterPages(r chi.Router, gate func(http.Handler) http.Handler)
+  PermissionDefinition.AdminOnly bool
+  PermissionDefinition.Code string
+  PermissionDefinition.DefaultRoles []string
+  PermissionDefinition.Description string
+  PermissionDefinition.Name string
+  PermissionDefinition.RootOnly bool
+  PermissionStore.GetUserPermissions(ctx context.Context, workspaceID, userID string) (map[string]bool, error)
+  Platform.DB() DB
+  Platform.Permissions() PermissionStore
+  PublicQuerier.Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+  PublicQuerier.QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+  Quota.Gate(kind string) func(http.Handler) http.Handler
+  RateLimiter.Limit(perMinute float64, burst int) func(http.Handler) http.Handler
+  RoleTemplate.Code string
+  RoleTemplate.Description string
+  RoleTemplate.Name string
+  RoleTemplate.Permissions []string
+  RoleTemplates.RoleTemplates() []RoleTemplate
+  RouteAccess.Gate string
+  RouteAccess.MembersOnly bool
+  RouteAccess.Permissions []string
+  RouteAccess.Public bool
+  SSOClient.ClientID string
+  SSOClient.ClientName string
+  SSOClient.ClientType string
+  SSOClient.ClientURI string
+  SSOClient.CreatedAt time.Time
+  SSOClient.Disabled bool
+  SSOClient.GrantTypes []string
+  SSOClient.ID string
+  SSOClient.LastUsedAt *time.Time
+  SSOClient.LogoURI string
+  SSOClient.PostLogoutRedirectURIs []string
+  SSOClient.RedirectURIs []string
+  SSOClient.Scopes []string
+  SSOClient.Secret string
+  SSOClient.SecretRotatedAt *time.Time
+  SSOClient.UpdatedAt time.Time
+  SSOClient.WorkspaceID string
+  SSOClientActivity.ActiveAccess int
+  SSOClientActivity.ActiveRefresh int
+  SSOClientActivity.ClientID string
+  SSOClientActivity.ClientName string
+  SSOClientActivity.ClientType string
+  SSOClientActivity.ConsentedUsers int
+  SSOClientActivity.Disabled bool
+  SSOClientActivity.LastUsedAt *time.Time
+  SSOClientRegistry.AllowedRedirect(raw string) error
+  SSOClientRegistry.ClientActivity(ctx context.Context, workspaceID string) ([]SSOClientActivity, error)
+  SSOClientRegistry.Consents(ctx context.Context, workspaceID string, limit int) ([]SSOConsent, error)
+  SSOClientRegistry.CreateClient(ctx context.Context, workspaceID string, c SSOClient, secret, createdBy string) (SSOClient, error)
+  SSOClientRegistry.DeleteClient(ctx context.Context, workspaceID, clientID string) error
+  SSOClientRegistry.GetClient(ctx context.Context, workspaceID, clientID string) (SSOClient, error)
+  SSOClientRegistry.IsSupportedScope(name string) bool
+  SSOClientRegistry.Issuer() string
+  SSOClientRegistry.ListClients(ctx context.Context, workspaceID string) ([]SSOClient, error)
+  SSOClientRegistry.NewIdentifier(n int) string
+  SSOClientRegistry.RevokeClientTokens(ctx context.Context, workspaceID, clientID string) (int64, error)
+  SSOClientRegistry.RotateClientSecret(ctx context.Context, workspaceID, clientID, secret string) error
+  SSOClientRegistry.SigningKeys(ctx context.Context) ([]SSOSigningKey, error)
+  SSOClientRegistry.SupportedGrantTypes() []string
+  SSOClientRegistry.SupportedScopes() []SSOScope
+  SSOClientRegistry.UpdateClient(ctx context.Context, workspaceID string, c SSOClient) (SSOClient, error)
+  SSOClientRegistry.WithdrawConsent(ctx context.Context, workspaceID, clientID, userID string) error
+  SSOConsent.ClientID string
+  SSOConsent.ClientName string
+  SSOConsent.GrantedAt time.Time
+  SSOConsent.Scopes []string
+  SSOConsent.UserEmail string
+  SSOConsent.UserID string
+  SSOConsent.UserName string
+  SSOScope.Description string
+  SSOScope.DescriptionMN string
+  SSOScope.Name string
+  SSOScope.Sensitive bool
+  SSOSigningKey.Active bool
+  SSOSigningKey.Algorithm string
+  SSOSigningKey.CreatedAt time.Time
+  SSOSigningKey.KID string
+  SSOSigningKey.RetiredAt *time.Time
+  SecretSealer.Configured() bool
+  SecretSealer.Open(ciphertext []byte) ([]byte, error)
+  SecretSealer.Seal(plaintext []byte) ([]byte, error)
+  SignInButton.Enabled func() bool
+  SignInButton.Hidden bool
+  SignInButton.Issuer string
+  SignInButton.Key string
+  SignInButton.Name string
+  SignInButton.StartURL string
+  SignatureCeremony.DeviceLinkURL string
+  SignatureCeremony.ExpiresAt string
+  SignatureCeremony.SessionID string
+  SignatureCeremony.VerificationCode string
+  SignatureCounter.Signed(rail string, ok bool)
+  SignerIdentity.BirthDate string
+  SignerIdentity.CertificateIssuer string
+  SignerIdentity.CertificateSerial string
+  SignerIdentity.CivilID string
+  SignerIdentity.FamilyName string
+  SignerIdentity.FirstName string
+  SignerIdentity.FirstNameEn string
+  SignerIdentity.Gender string
+  SignerIdentity.LastName string
+  SignerIdentity.LastNameEn string
+  SignerIdentity.RegNumber string
+  StateRail.Endpoint string
+  StateRail.ID string
+  StateRail.Mode string
+  StateRail.Name string
+  UploadRoutes.UploadPrefix() string
+  UserApp.RegisterUserRoutes(r chi.Router, userGate func(http.Handler) http.Handler)
+  UserClaims.AllowedWorkspaceIDs []string
+  UserClaims.Email string
+  UserClaims.IsAdmin bool
+  UserClaims.Name string
+  UserClaims.UserID string
+  UserClaims.WorkspaceID string
+  UserFeed.Publish(ctx context.Context, geID int64, item UserItem) error
+  UserFeed.PublishTo(ctx context.Context, accountID string, item UserItem) error
+  UserIdentities.UserOf(ctx context.Context) (UserIdentity, error)
+  UserIdentity.GivenName string
+  UserIdentity.RegNumber string
+  UserIdentity.Surname string
+  UserIdentity.UserID string
+  UserItem.Answer string
+  UserItem.Code string
+  UserItem.Decide string
+  UserItem.ProviderWorkspaceID string
+  UserItem.Screen string
+  UserItem.SourceApp string
+  UserItem.SourceRef string
+  UserItem.Status string
+  UserPageServer.RegisterUserPages(r chi.Router, userGate func(http.Handler) http.Handler)
+  Workspace.ID string
+  Workspace.Name string
+  Workspace.Slug string
+  Workspaces.ByID(ctx context.Context, id string) (Workspace, error)
+  Workspaces.Find(ctx context.Context, slug string) (Workspace, error)
+  Workspaces.Search(ctx context.Context, q string, limit int) ([]Workspace, error)
+const DefaultRoleManager
+const DefaultRoleUser
+const DefaultTimezone
+const DirectoryPeopleLimit
+const FreshSignInRequiredCode
+const GateUser
+const GateWorkspace
+const KindAsk
+const MenuGroupModules
+const MenuGroupSettings
+const PlaceInbox
+const PlaceOutbox
+const PlaceServices
+const PlaceSettings
+const PlatformApp
+const PublicRole
+const RequestAccepted
+const RequestCancelled
+const RequestDeclined
+const RequestDone
+const RequestInProgress
+const RequestPending
+const RoleRoot
+func (*EmailRateLimitedError) Error() string
+func (MenuDefinition) LocalizedLabel(locale string) string
+func (MenuDefinition) ValidateBadge() error
+func (MenuDefinition) ValidateFrame(appID string) error
+func (Notification) Validate() error
+func (PermissionDefinition) Validate() error
+func (RouteAccess) Gap(routePermissionPrefix string) string
+func AllowedWorkspaces(ctx context.Context) []string
+func AppID(ctx context.Context) string
+func AppSlug(appID string) string
+func AppsOf(ctx context.Context, workspaceID string) (map[string]bool, error)
+func AssistantToolsByApp() map[string][]AssistantTool
+func AssistantToolset() []AssistantTool
+func Audit(ctx context.Context, workspaceID, userID, action, resource string, details map[string]any)
+func AuditHistory() (AuditReader, error)
+func Capability[T any]() (T, error)
+func ClientIP(r *http.Request) netip.Addr
+func EID() (EIDSigner, error)
+func EIDClientCertFiles() (certFile, keyFile string)
+func EIDTransport() http.RoundTripper
+func EmailVerifications() (EmailVerifier, error)
+func Error(w http.ResponseWriter, status int, message string)
+func Files() (FileStore, error)
+func FreshSignIn(ctx context.Context, within time.Duration) (at time.Time, ok bool, err error)
+func GateHandler(gate string, h http.Handler) http.Handler
+func Get(id string) (Module, bool)
+func IsRootOnly(code string) bool
+func IsUserScoped(ctx context.Context) bool
+func JSON(w http.ResponseWriter, status int, value any)
+func List() []Module
+func LocaleFromRequest(r *http.Request) string
+func Location() *time.Location
+func Members() (MemberCheck, error)
+func MembersOnly() func(http.Handler) http.Handler
+func MenuPermissionOf(m Module) string
+func Migrations(moduleID string, fsys fs.FS)
+func MigrationsOf(moduleID string) (fs.FS, bool)
+func NewPlatform(db DB, permissions PermissionStore) Platform
+func Notify(ctx context.Context, n Notification) error
+func Now() time.Time
+func Orgs() (Workspaces, error)
+func People() (Directory, error)
+func ProvideAssistant(moduleID string, source AssistantSource)
+func Provide[T any](impl T)
+func Public() func(http.Handler) http.Handler
+func PublicRead(ctx context.Context, db DB, fn func(q PublicQuerier) error) error
+func QuotaGate(kind string) func(http.Handler) http.Handler
+func RateLimit(perMinute float64, burst int) func(http.Handler) http.Handler
+func RecordSigned(rail string, ok bool)
+func Register(m Module)
+func RequireFreshSignIn(within time.Duration) func(http.Handler) http.Handler
+func RequirePermission(store PermissionStore, permissionCode string) func(http.Handler) http.Handler
+func RequireWorkspace(w http.ResponseWriter, r *http.Request) (string, bool)
+func RoleTemplatesOf(m any) []RoleTemplate
+func RouteAccessOf(middlewares ...func(http.Handler) http.Handler) RouteAccess
+func RoutePermissionPrefixOf(m Module) string
+func Secrets() (SecretSealer, error)
+func SignIns() (FederatedSignIn, error)
+func TimezoneName() string
+func Today() time.Time
+func UseAuditSink(sink AuditSink)
+func UserFromContext(ctx context.Context) (UserClaims, error)
+func UserOf(ctx context.Context) (UserIdentity, error)
+func ValidateNotificationLink(link string) error
+func ValidateRoleTemplates(templates []RoleTemplate, permissions []PermissionDefinition) error
+func VerifyModuleExists(id string) error
+func WithAllowedWorkspaces(ctx context.Context, workspaceIDs []string) context.Context
+func WithAppID(ctx context.Context, appID string) context.Context
+func WithSessionToken(ctx context.Context, token string) context.Context
+func WithUser(ctx context.Context, claims UserClaims) context.Context
+func WithUserScope(ctx context.Context) context.Context
+func WithWorkspaceID(ctx context.Context, workspaceID string) context.Context
+func WithoutWorkspace(ctx context.Context) context.Context
+func WorkspaceID(ctx context.Context) (string, error)
+func WorkspaceOf(ctx context.Context) string
+type AccessPolicy interface
+type AssistantSource interface
+type AssistantTool struct
+type AuditEntry struct
+type AuditReader interface
+type AuditSink func(ctx context.Context, workspaceID, userID, action, resource string, details map[string]any)
+type CeremonyState struct
+type ClientAddresses interface
+type DB interface
+type Dependency struct
+type Directory interface
+type DirectoryMember struct
+type DirectoryUser struct
+type EIDSigner interface
+type EmailRateLimitedError struct
+type EmailVerification struct
+type EmailVerificationRequest struct
+type EmailVerifier interface
+type FederatedIdentity struct
+type FederatedSignIn interface
+type FileRef struct
+type FileScanner interface
+type FileStore interface
+type FreshSignInChecker interface
+type InstalledApps func(ctx context.Context, workspaceID string) (map[string]bool, error)
+type Job struct
+type JobRunner interface
+type ListPage struct
+type MemberCheck interface
+type MenuDefinition struct
+type Module interface
+type Notification struct
+type Notifier interface
+type PageServer interface
+type PermissionDefinition struct
+type PermissionStore interface
+type Platform interface
+type PublicQuerier interface
+type Quota interface
+type RateLimiter interface
+type RoleTemplate struct
+type RoleTemplates interface
+type RouteAccess struct
+type SSOClient struct
+type SSOClientActivity struct
+type SSOClientRegistry interface
+type SSOConsent struct
+type SSOScope struct
+type SSOSigningKey struct
+type SecretSealer interface
+type SignInButton struct
+type SignatureCeremony struct
+type SignatureCounter interface
+type SignerIdentity struct
+type StateRail struct
+type StateRails func() []StateRail
+type UploadRoutes interface
+type UserApp interface
+type UserClaims struct
+type UserFeed interface
+type UserIdentities interface
+type UserIdentity struct
+type UserItem struct
+type UserPageServer interface
+type Workspace struct
+type Workspaces interface
+var ErrEmailCodeSpent
+var ErrEmailCodeWrong
+var ErrEmailInvalid
+var ErrEmailVerificationUnavailable
+var ErrFileNotFound
+var ErrFileTooLarge
+var ErrFileType
+var ErrForbidden
+var ErrListedWorkspaceNotFound
+var ErrNoEID
+var ErrNoFileStore
+var ErrNoSecretKey
+var ErrNotificationInvalid
+var ErrSSOClientNotFound
+var ErrUnauthenticated
+var ErrWorkspaceMissing
+var SupportedLocales

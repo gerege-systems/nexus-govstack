@@ -1,0 +1,11 @@
+# TLS 1.3 only (govstack-cfr-security#req-1). Caddy obtains and renews the
+# certificate for SITE_ADDRESS itself, and redirects http:// to https://.
+{$SITE_ADDRESS} {
+	tls {
+		protocols tls1.3
+	}
+	reverse_proxy backend:8080 {
+		# Server-sent events are written as they happen.
+		flush_interval -1
+	}
+}

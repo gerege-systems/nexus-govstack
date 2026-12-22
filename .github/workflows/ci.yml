@@ -1,0 +1,157 @@
+name: CI
+
+# What a change has to pass. Pushes run it on every branch; a pull request runs
+# it when it comes from a fork, whose pushes are not seen here.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "23 1 * * 1" # new vulnerabilities turn up in code nobody touched
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TEST_DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/nexus_platform_test?sslmode=disable
+
+jobs:
+  backend:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgrespassword
+          POSTGRES_DB: nexus_platform_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Migrate
+        run: go run ./cmd/migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          MIGRATIONS_DIR: db/migrations
+      # One package at a time: they share the database, and some register a
+      # permission for a moment that another's new workspace would then refer to.
+      - name: Test
+        run: go test -p 1 ./...
+        env:
+          ENVIRONMENT: test
+          TEST_DATABASE_REQUIRED: "1"
+      - name: Test the example app
+        working-directory: apps/notes
+        run: go vet ./... && go test ./...
+
+      # The backup is only worth what its restore is: made from the database the
+      # tests ran on, restored beside it, and held to the schema's own tests.
+      - name: Back up and restore
+        env:
+          ENVIRONMENT: test
+          TEST_DATABASE_REQUIRED: "1"
+        run: |
+          set -euo pipefail
+          tools() { docker run --rm --network host -v "$GITHUB_WORKSPACE/deploy:/deploy:ro" -v "$RUNNER_TEMP:/backups" "$@"; }
+          tools -e DATABASE_URL="$TEST_DATABASE_URL" postgres:18-alpine /deploy/backup.sh /backups
+          sudo chmod -R a+rX "$RUNNER_TEMP"
+          dump=$(basename "$(ls "$RUNNER_TEMP"/nexus-*.dump)")
+          tools -e ADMIN_URL="${TEST_DATABASE_URL/nexus_platform_test/postgres}" postgres:18-alpine \
+            /deploy/restore.sh "/backups/$dump" nexus_restored
+          TEST_DATABASE_URL="${TEST_DATABASE_URL/nexus_platform_test/nexus_restored}" go test -count=1 ./db/migrations
+
+  web:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm test
+      - run: npm run build
+
+  checks:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.14.0
+          working-directory: backend
+      - name: Known vulnerabilities, Go
+        if: always()
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          (cd backend && govulncheck ./...)
+          (cd apps/notes && govulncheck ./...)
+      - name: Known vulnerabilities, web
+        if: always()
+        working-directory: web
+        run: npm audit --audit-level=high
+
+  # The example deployment, from the image to the checks of docs/DEPLOYMENT.md.
+  deployment:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings
+        run: |
+          secret() { openssl rand -hex 32; }
+          sed -e "s/^\(POSTGRES_PASSWORD\|API_DB_PASSWORD\|SSO_DEFAULT_CLIENT_SECRET\|INTEGRATION_ENCRYPTION_KEY\|METRICS_TOKEN\)=$/\1=$(secret)/" \
+              -e 's/nexus.example.org/localhost/' .env.example > deploy/.env
+          # Something on a hosted runner may already hold 443.
+          printf 'HTTP_PORT=8080\nHTTPS_PORT=8443\n' >> deploy/.env
+      - name: Start
+        run: docker compose -f deploy/docker-compose.yml up -d --build
+      - name: Verify
+        run: |
+          set -euo pipefail
+          compose="docker compose -f deploy/docker-compose.yml"
+          site() { curl --connect-to localhost:443:localhost:8443 --cacert root.crt "$@"; }
+          for _ in $(seq 20); do
+            $compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > root.crt 2>/dev/null && break
+            sleep 1
+          done
+          site -fsS --retry 10 --retry-all-errors https://localhost/ready
+          site -fsS https://localhost/.well-known/openid-configuration | jq -e '.issuer == "https://localhost"'
+          test "$(site -s -o /dev/null -w '%{http_code}' https://localhost/metrics)" = 401
+          if site -s --tls-max 1.2 -o /dev/null https://localhost/health; then
+            echo "::error::TLS 1.2 was accepted"; exit 1
+          fi
+      - name: Logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs --tail 100

@@ -1,0 +1,557 @@
+[
+ {
+  "title": "Gerege Nexus",
+  "content": "A platform for digital public services: one sign-in, workspaces for people and\norganisations, an app registry with OAuth 2.0 / OpenID Connect, consent, an\nassistant that works through the apps a person let in, files, notifications and\nan audit trail. Go and PostgreSQL behind a React application, in one container.\n\nIt is being built towards the [GovStack](https://govstack.global) building block\nspecifications. [docs/GOVSTACK.md](docs/GOVSTACK.md) says which requirements are\nmet, with the evidence, and which are not yet. It has not been assessed by\nGovStack.",
+  "source": "README.md"
+ },
+ {
+  "title": "Gerege Nexus › Try it",
+  "content": "You need Docker with Compose, and `openssl`.\n\n```sh\ncp .env.example deploy/.env          # set the four secrets and the address\ndocker compose -f deploy/docker-compose.yml up -d --build\n```\n\n[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has every step, setting and check.",
+  "source": "README.md"
+ },
+ {
+  "title": "Gerege Nexus › Develop",
+  "content": "You need Go 1.26, Node.js 24 and PostgreSQL 18.\n\n```sh\ncreatedb nexus_platform_test\ncd backend\nexport TEST_DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/nexus_platform_test?sslmode=disable'\nDATABASE_URL=$TEST_DATABASE_URL MIGRATIONS_DIR=db/migrations go run ./cmd/migrate\nmake test\n\ncd ../web\nnpm ci \u0026\u0026 npm test \u0026\u0026 npm run build\n```",
+  "source": "README.md"
+ },
+ {
+  "title": "Gerege Nexus › Where things are",
+  "content": "| Path | What |\n| --- | --- |\n| `backend/internal/domain` | What the platform does, a package for each area |\n| `backend/internal/platform` | What every area uses: database guard, security, telemetry |\n| `backend/pkg` | The public Go API for apps and distributions |\n| `backend/db/migrations` | The schema and the tests of its guarantees |\n| `web` | The React application |\n| `apps/notes` | An example app on the same terms as anyone's |\n| `deploy` | Compose file, TLS proxy, backup and restore |",
+  "source": "README.md"
+ },
+ {
+  "title": "Gerege Nexus › Documentation",
+  "content": "| Document | About |\n| --- | --- |\n| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, configuring, upgrading, rolling back |\n| [OPERATIONS.md](docs/OPERATIONS.md) | Backups, restoring, keys, logs, monitoring |\n| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |\n| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack requirements and evidence |\n| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests, reporting a vulnerability |\n| [SECURITY.md](docs/SECURITY.md), [APPS.md](docs/APPS.md), [NAMING.md](docs/NAMING.md) | Threat model, apps, naming (in Mongolian) |",
+  "source": "README.md"
+ },
+ {
+  "title": "Gerege Nexus › Licence",
+  "content": "[Apache License 2.0](LICENSE). Copyright 2026 Gerege Systems Development Team and\nGerege Nomadica Foundation.",
+  "source": "README.md"
+ },
+ {
+  "title": "App-ууд",
+  "content": "Платформд **app** гэсэн ганц л ойлголт бий. App гэдэг нь бүртгэгдсэн identity (`client_id`),\nmanifest болон хүссэн scope-ууд юм. App-ыг хаана ч host хийж болно. Платформ зөвхөн\nбүртгэл, эрх, зөвшөөрлийг хадгалдаг; app-ын кодыг ажиллуулдаггүй. Энэ нь Microsoft Entra-ийн\napp registration болон Facebook app-ын зарчимтай ижил.\n\nApp хаана харагдахыг гадаргуу (surface) гэж нэрлэнэ. Энэ нь app-ын төрөл биш, тухайн app\nюу хийж чадахыг заана:\n\n| Гадаргуу | Юу вэ | Хаана |\n| --- | --- | --- |\n| tab | Shell дотор, app-ын өөрийн origin дээр sandbox frame-д нээгдэнэ (manifest: `external.embed: \"iframe\"`) | `/apps/{slug}`, `POST /api/v1/tabs/{slug}` |\n| link | App-ын өөрийн сайт шинэ tab-д нээгдэж, «Gerege-ээр нэвтрэх»-ээр орно (`embed: \"new_tab\"`, анхдагч) | `external.launch_url` |\n| sign-in | Зөвхөн OAuth2/OIDC client: «Gerege-ээр нэвтрэх», хэрэглэгчийн зөвшөөрлөөр мэдээлэл унших | `/developer`, `/oauth2/*` |\n| tools | Туслах (chat) app-ын MCP tool-уудыг хэрэглэгчийн нэрийн өмнөөс дуудна (`external.mcp_url`) | `internal/domain/apps/tools.go` |",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Хэрэглэгчид",
+  "content": "- `/apps` хуудсанд гурван хэсэг бий: таны app-ууд, нэмэх боломжтой app-ууд, хандалт өгсөн app-ууд.\n- Хувийн app-ыг (`/me/apps`) хэрэглэгч өөрөө нэмнэ. Багийн workspace-ийн app-ыг (`/workspace/apps`) админ нэмнэ.\n- Зөвшөөрөл нь workspace тус бүрт тусдаа. Хэрэглэгч хандалтаа хүссэн үедээ цуцалж болно:\n  `GET /api/v1/oauth2/grants`, `DELETE /api/v1/oauth2/grants/{client}`. Цуцлахад consent болон\n  тухайн app-ын тухайн хэрэглэгчийн нэр дээрх бүх token нэг statement-ээр хүчингүй болно.\n  Өөр хэрэглэгч эсвэл өөр workspace-ийн зөвшөөрөлд хүрэхгүй.\n- Багийн админ app-д бүх гишүүний өмнөөс нэг удаа зөвшөөрөл өгч болно (Microsoft Entra-ийн\n  «admin consent»): `GET/PUT/DELETE /api/v1/workspace/consents/{client}`. Гишүүнд зөвшөөрлийн\n  дэлгэц гарахгүй. Админ өгсөн scope нь app-ын бүртгэлд байгаа scope-оос хэтрэхгүй. Энэ\n  зөвшөөрөл зөвхөн тухайн workspace-д хүчинтэй, хувийн workspace-д хүрэхгүй. Цуцлахад\n  тухайн workspace дахь тухайн app-ын бүх token хүчингүй болно.",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Хөгжүүлэгчид",
+  "content": "1. `/developer` хуудсанд app бүртгэнэ (`/api/v1/oauth-clients`). Хэрэглэгч бүр хувийн\n   workspace-даа бүртгэж чадна. Багийн workspace-д `sso_clients.manage` эрх хэрэгтэй.\n2. Redirect хаяг HTTPS байх ёстой бөгөөд домэйн нь `oauth.redirect_hosts` тохиргоонд\n   (`/admin` → Тохиргоо, анхдагч нь `OAUTH_REDIRECT_HOSTS` env, түүний анхдагч `open.gerege.mn`)\n   байх ёстой. Хөгжүүлэлтийн үед `localhost` зөвшөөрөгдөнө.\n3. Нэвтрэлт: authorization code + PKCE (S256). Нэвтрээгүй хэрэглэгч `/login?next=` руу,\n   зөвшөөрөл өгөөгүй бол `/oauth/consent` руу шилжинэ. Consent дэлгэц хүсэлтийг өөрөө\n   шалгадаггүй: server тайлбарлах, хариулах үед аль алинд нь дахин шалгана.\n4. Сервертэй app (confidential) нууц түлхүүр авна. Түлхүүр зөвхөн үүсгэх болон солих үед нэг удаа харагдана.\n5. Хаягууд: `GET /api/v1/oauth-clients/endpoints` (discovery, JWKS, token, userinfo).",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Tab: SDK ба протокол",
+  "content": "App-ын хуудас `https://\u003cnexus\u003e/app-sdk.js`-ийг ачаална:\n\n```html\n\u003cscript src=\"https://\u003cnexus\u003e/app-sdk.js\"\u003e\u003c/script\u003e\n\u003cscript\u003e\n  const app = window.NexusApp;\n  app.launchToken;            // id_token: \u003cissuer\u003e/.well-known/jwks.json-оор шалгана\n  await app.ready();          // shell ачааллын тэмдгээ нуухад\n  await app.setTitle('Хуанли');\n  await app.openLink('https://example.mn');\n  const token = await app.refreshToken();\n  app.on('theme-changed', ({ scheme }) =\u003e {});\n\u003c/script\u003e\n```\n\nХүсэлт бүр `{ nexus: \"app\", v: 1, id, method, params }` хэлбэртэй postMessage болно.\nv1-ийн аргууд: `ready`, `close`, `setTitle`, `openLink`, `getLaunchToken`, `theme`.\nShell зөвхөн өөрийн нээсэн frame-ээс, түүний origin-оос ирсэн хүсэлтэд хариулна\n(`web/src/apps/protocol.ts`).\n\nАюулгүй байдал:\n- Launch token URL-ийн fragment-д (`#nexus_launch=…\u0026nexus_host=…`) дамжина. Fragment\n  server рүү хэзээ ч илгээгддэггүй. SDK үүнийг хаягийн мөрөөс шууд арилгана.\n- Frame: `sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads\"`,\n  `allow=\"\"`, `referrerPolicy=\"no-referrer\"`. Top navigation болон төхөөрөмжийн эрх олгохгүй.\n- Deployment-ийн өөрийн сайт дээрх app-ыг frame-д нээхгүй (`apps.isolation: enforce`):\n  sandbox-оо өөрөө тайлах боломжтой болохоор. Server (`catalog.ValidateEmbedOrigin`) болон\n  shell (`ownSite`) хоёулаа шалгана.",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Tools: туслах app-ыг дуудах",
+  "content": "Manifest-д `external.mcp_url` зааж өгвөл туслах app-ын tool-уудыг ашиглаж чадна:\n\n```json\n\"external\": {\n  \"launch_url\": \"https://notes.example.mn/\",\n  \"sso_client_id\": \"app_notes\",\n  \"scopes\": [\"openid\", \"profile\"],\n  \"mcp_url\": \"https://notes.example.mn/mcp\"\n}\n```\n\n- `mcp_url` нь HTTPS байх ёстой бөгөөд `launch_url`-тай нэг host дээр байна. Мөн `sso_client_id`\n  заавал байх ёстой (`catalog.ValidateManifest`).\n- Туслах зөвхөн хэрэглэгчид (эсвэл түүний workspace-д) суулгасан, хэрэглэгч эсвэл багийн админ\n  manifest-ийн бүх scope-д зөвшөөрөл өгсөн app-ын tool-ыг харна. Туслах өөрөө зөвшөөрөл\n  хүсдэггүй, зөвшөөрөлгүй app-ыг зүгээр алгасна.\n- Дуудлага бүрд платформ тухайн app-д, тухайн хэрэглэгчийн нэрээр, тухайн workspace-д\n  богино хугацаатай access token олгоно (`SSOProvider.ToolToken`). Refresh token олгохгүй.\n  Зөвшөөрлийг асуулт бүрд дахин шалгадаг тул цуцлагдсан даруйд tool-ууд алга болно.\n- App token-ыг `/oauth2/introspect`-оор өөрийн public client болж шалгана\n  (`appsdk.Verifier.Introspect`). Өөр app-д олгосон token идэвхгүй гэж хариулагдана.\n- `readOnlyHint` тэмдэглээгүй tool (өөрчлөлт хийдэг) дуудагдахаас өмнө туслах хэрэглэгчээс асууна.\n- Хүсэлт `netguard`-аар явна: хувийн болон loopback хаяг руу хандахыг хориглоно. Хугацааны хязгаар\n  20 секунд. Tool-ын жагсаалт 5 минут cache-д хадгалагдана.",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Жишээ app: Notes",
+  "content": "`apps/notes` бол гуравдагч этгээдийн app-д олгодог гэрээн дээр бичигдсэн анхны өөрийн app юм.\nTab (launch token, JWKS), tools (`list_notes`, `add_note`, introspection), өөрийн DB-тэй.\nТэмдэглэл бүр (workspace, хэрэглэгч)-ийнх. [apps/notes/README.md](../apps/notes/README.md)",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Catalog ба App Store",
+  "content": "`catalog/apps.json` зориуд хоосон байна. App бүр distribution-ийн catalog-оос ирнэ\n(`catalog/README.md`). Catalog-д байгаа app-ыг хэрэглэгч шууд суулгаж чадахгүй: deployment-ийн\nадмин `/admin` → App Store-д санал болгосны дараа л суулгана (`GET/PUT/DELETE /api/v1/admin/apps/{id}`,\n`registry.local_apps`, өөрчлөлт бүр audit-д бичигдэж, сүүлийн нэвтрэлт шаардана). Binary-тай хамт\nирдэг app үргэлж санал болгогдоно. Хассан app-ыг суулгасан хүмүүст үлдэнэ, шинээр суулгах боломжгүй.",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "App-ууд › Tool-уудын хамгаалалт",
+  "content": "- App-ын `sso_client_id` нь `oauth2_clients.app_id`-аар тухайн app-д харьяалагдах ёстой. Харьяалагдахгүй бол tab болон туслахын tool token олгогдохгүй.\n- Нэг connector-ын үр дүнг model уншсаны дараа өөр connector-ыг дуудах бүрт (read-only байсан ч) хүнээс зөвшөөрөл асууна. Ингэснээр нэг app-ын өгөгдөл өөр app руу асуулгүйгээр дамжихгүй.",
+  "source": "docs/APPS.md"
+ },
+ {
+  "title": "Deployment",
+  "content": "One image holds the API, the web application and the commands an operator runs.\n`deploy/docker-compose.yml` starts it with PostgreSQL, Redis and a proxy that\nterminates TLS 1.3.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Prerequisites",
+  "content": "| | |\n| --- | --- |\n| Host | Linux, x86-64 or arm64, with 2 CPU cores, 4 GB of memory and 20 GB of disk to begin with |\n| Software | Docker Engine 27 or newer with Compose v2, and `openssl` |\n| Database | PostgreSQL 18; 17 is the oldest that has every setting the schema uses |\n| Redis | 8, optional. Without it rate limits and cache invalidation stay inside each process, so run one replica |\n| Network | Ports 80 and 443 in, and a DNS name that points at the host. Out: HTTPS to e-ID and whatever else you turn on |",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Install",
+  "content": "1. Get the source at a release tag, or set `IMAGE` to a registry that has the image.\n2. Copy the settings and fill them in:\n\n   ```sh\n   cp .env.example deploy/.env\n   chmod 600 deploy/.env\n   openssl rand -hex 32     # once for each of the four secrets\n   ```\n\n3. Start:\n\n   ```sh\n   docker compose -f deploy/docker-compose.yml up -d --build\n   ```\n\n   PostgreSQL starts, the `migrate` container brings the schema up to date and\n   exits with 0, the API starts, and the proxy obtains a certificate.\n\n4. Make the first administrator. The API logs one line with\n   `\"msg\":\"this deployment has no administrator yet…\"` and a `setup` address; open\n   it and sign in with e-ID. Treat that address as a secret until you have used it.\n   To promote somebody who already has an account instead:\n\n   ```sh\n   docker compose -f deploy/docker-compose.yml exec backend /app/bootstrap -email person@example.org\n   ```",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Settings",
+  "content": "Everything is an environment variable; Compose reads `deploy/.env`. A variable is\nplain text unless the table says otherwise: a *list* is separated by commas, a\n*duration* is written `15s` or `12h`, a *flag* is `true` or `false`. An\nadministrator changes the rest under `/admin`, where a value saved there wins\nover the environment.\n\nThe process refuses to start in production without the ones marked **required**.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Settings",
+  "content": "| Variable | Meaning | Default |\n| --- | --- | --- |\n| `ENVIRONMENT` | `production`, `development` or `test`. Anything else, or nothing, is production | production |\n| `DATABASE_URL` | **Required.** PostgreSQL URL of the login role `gerege_nexus_api`. For `migrate`, the owner's | |\n| `PUBLIC_ORIGIN` | **Required.** The address people open: `https://host`, no path | |\n| `ALLOWED_ORIGINS` | **Required.** List of origins a browser may write from | |\n| `SSO_DEFAULT_CLIENT_SECRET` | **Required, secret.** Secret of the built-in client; also protects first setup | |\n| `INTEGRATION_ENCRYPTION_KEY` | **Secret.** 32 bytes in hex or base64. Seals stored credentials and signing keys | storing them is refused |\n| `INTEGRATION_ENCRYPTION_KEY_PREVIOUS` | **Secret.** The former key, during a rotation only | |\n| `PORT` | Port the API listens on | 8080 |\n| `TLS_CERT_FILE`, `TLS_KEY_FILE` | PEM files. Set both to have the API serve TLS 1.3 itself | plain HTTP |\n| `REDIS_URL` | `redis://host:6379/0` | none |\n| `TRUST_PROXY_HEADERS` | Flag. Take the client's address from the proxy's headers | false |\n| `TRUSTED_PROXY_CIDRS` | List of addresses of that proxy, and only it | loopback |\n| `SSO_ISSUER` | Issuer of the tokens, when it is not `PUBLIC_ORIGIN` | `PUBLIC_ORIGIN` |\n| `OAUTH_REDIRECT_HOSTS` | List of domains an app may redirect to | `open.gerege.mn` |\n| `SESSION_IDLE_TIMEOUT`, `SESSION_TTL` | How long a session lasts unused, and at most | set under `/admin` |\n| `PLATFORM_TIMEZONE` | IANA zone that decides which day it is. Timestamps are UTC regardless | Asia/Ulaanbaatar |\n| `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | The e-ID Mongolia relying party. The secret is **secret** | e-ID off |\n| `EID_VERIFY_RESPONSE` | `enforce` is required in production once `EID_RP_UUID` is set | |\n| `E",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Settings",
+  "content": "ID_ACCOUNT_KEY` | **Secret.** Ties an e-ID to an account. Set it before `EID_RP_SECRET` is ever rotated | `EID_RP_SECRET` |\n| `EID_ROOT_CA_FILE` | PEM file with extra roots for e-ID signatures | built in |\n| `METRICS_TOKEN` | **Secret.** Bearer token for `/metrics` | not served in production |\n| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where traces go | off |\n| `SENTRY_DSN`, `RELEASE_VERSION` | Where errors go, and the release they are filed under | off |\n| `DB_MAX_CONNS`, `DB_MIN_CONNS`, `DB_JOB_MAX_CONNS` | Size of the connection pools | built in |\n| `FILES_MAX_MB` | Largest uploaded file in megabytes, 100 at most | 25 |\n| `APP_CATALOG_PATH`, `APP_CATALOG_URL` | The app catalogue: a JSON file, or a registry | the file in the image |\n\nIn Compose, `POSTGRES_PASSWORD` and `API_DB_PASSWORD` are the passwords of the\nowner and of the API's role, `IMAGE` and `IMAGE_TAG` choose the image,\n`HTTP_PORT` and `HTTPS_PORT` the ports, and `PROXY_SUBNET` and `PROXY_ADDRESS` the\nproxy's network.\n\nGive secrets to the container from your secret manager where there is one. They\nare never in the image or the repository.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › TLS",
+  "content": "The proxy in `deploy/` accepts TLS 1.3 only. With another proxy, set the same and\nhave it pass the client's address on. For nginx:\n\n```nginx\nssl_protocols TLSv1.3;\nproxy_set_header X-Forwarded-For $remote_addr;\nproxy_buffering off;             # answers are streamed\nproxy_read_timeout 90s;          # an e-ID approval is waited for\n```\n\nThe API must not be reachable except through the proxy. To encrypt the hop\nbetween them, or do without a proxy, set `TLS_CERT_FILE` and `TLS_KEY_FILE`.\nAcross a network, end `DATABASE_URL` with `sslmode=verify-full` and use\n`rediss://`.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › What a good start looks like",
+  "content": "`docker compose -f deploy/docker-compose.yml logs migrate backend`:\n\n```\nmigrate  | goose: successfully migrated database to version: 1\nmigrate  | Migrations executed successfully!\nbackend  | {\"level\":\"INFO\",\"msg\":\"dbguard: the database login role is unprivileged\",\"role\":\"gerege_nexus_api\"}\nbackend  | {\"level\":\"INFO\",\"msg\":\"dbguard: row-level workspace isolation is active\",\"role\":\"gerege_nexus_workspace\"}\nbackend  | {\"level\":\"INFO\",\"msg\":\"cache invalidation configured\",\"shared\":true}\nbackend  | {\"level\":\"INFO\",\"msg\":\"starting Gerege Nexus API server\",\"port\":\"8080\",\"tls\":false}\n```\n\nA configuration that is refused is one line saying which variable and why, and\nthe process exits.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Verify",
+  "content": "Replace the address with yours.\n\n- [ ] `docker compose -f deploy/docker-compose.yml ps` shows `backend` and `postgres` healthy.\n- [ ] `curl -fsS https://nexus.example.org/health` answers `{\"status\":\"ok\"}`.\n- [ ] `curl -fsS https://nexus.example.org/ready` answers `{\"status\":\"ready\"}`: the database is reachable, the schema is current and workspace isolation is on.\n- [ ] `curl --tls-max 1.2 https://nexus.example.org/health` fails with a protocol version alert.\n- [ ] `curl -fsS https://nexus.example.org/.well-known/openid-configuration` names your address as `issuer`.\n- [ ] `curl -o /dev/null -w '%{http_code}\\n' https://nexus.example.org/metrics` prints 401.\n- [ ] The log has no `ERROR` line, and `/admin` shows no configuration warning.\n- [ ] You can sign in, and the first administrator exists.\n- [ ] A backup has been made and restored once ([OPERATIONS.md](OPERATIONS.md)).",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Upgrade",
+  "content": "1. Make a backup.\n2. Set `IMAGE_TAG` to the new version and run\n   `docker compose -f deploy/docker-compose.yml up -d`. The schema is migrated first;\n   the API then has 60 seconds to finish what it is doing.\n3. Go through the checks above.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "Deployment › Roll back",
+  "content": "Set `IMAGE_TAG` to the version before and run the same command. The schema stays\nwhere it is: a migration keeps working with the release before it, and `/ready`\naccepts a schema newer than the binary. So go back one release at a time.\n\nWhen the data itself is wrong, restore the backup into a new database and point the\nAPI at it ([OPERATIONS.md](OPERATIONS.md)). What was written after the backup is lost.",
+  "source": "docs/DEPLOYMENT.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence",
+  "content": "GovStack measures a product against one version of one building block at a time.\nEvery block also carries the 19 requirements that all of them share, the\ncross-functional ones of the\n[architecture specification 2.1.0](https://specs.govstack.global/architecture),\nand those are what this page is about. It is our own assessment, made on\n2026-12-22; nobody at GovStack has reviewed it.\n\n“Met” means that something in this repository shows it and, where that is\npossible, that a test fails when it stops being true.",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence",
+  "content": "| Requirement | State | Evidence |\n| --- | --- | --- |\n| development 1: version control, documented branching | Met | [CONTRIBUTING.md](../CONTRIBUTING.md) |\n| development 2: English code and comments, documented style | Met | [CONTRIBUTING.md](../CONTRIBUTING.md), `backend/.golangci.yml`. What stays in Mongolian is text people read on screen, and test data |\n| deployment 1: container, versioned image, Compose | Met, first release to come | `Dockerfile`, `deploy/docker-compose.yml`, `.github/workflows/release.yml` tags the image with the semantic version |\n| deployment 2: backup and restore, documented and tested | Met | [OPERATIONS.md](OPERATIONS.md#backups); CI restores a backup and runs the schema's tests on it |\n| deployment 3: deployment guide | Met | [DEPLOYMENT.md](DEPLOYMENT.md); CI follows it from the image to the checks |\n| architecture 1: autonomous | Met | Runs with PostgreSQL alone; e-ID, Redis, the assistant and telemetry are optional |\n| architecture 2: other systems come in through the API only | Met | Besides the API only the statistics exporter logs in to the database; [openapi.json](openapi.json) |\n| architecture 6: TMF630 part 1, nothing personal in URLs | Partly | Routes follow [NAMING.md](NAMING.md); a session is a cookie and searching for a person is a POST. Open: see 1 and 2 below |\n| quality 1: installation, configuration and operation in English | Met | [DEPLOYMENT.md](DEPLOYMENT.md), [OPERATIONS.md](OPERATIONS.md) |\n| quality 2: valid HTML5 and CSS3 | Partly | The Nu validator finds no HTML error in the sign-in and setup pages as rendered. In the CSS it names only `@property`, container queries and `margin-trim`, which are newer than it. Pages behind the sign-in are not checked yet |\n| security 1: TLS 1.3 or newer | Partly | `deploy/Caddyfile`",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence",
+  "content": ", `TLS_CERT_FILE`; CI checks that 1.2 is refused. Open: see 3 below |\n| security 3: OAuth 2.0 and OpenID Connect | Met | `backend/internal/domain/oauthserver` |\n| security 4: configuration from the environment | Met | [DEPLOYMENT.md](DEPLOYMENT.md#settings) |\n| security 5: no secrets in the repository | Met | `.gitignore`; a search for the usual patterns found only values made up for tests |\n| security 7: security events apart, with time and context | Met | `log_type`, `TestTheAuditLineIsTaggedAndNamesNobody`, [OPERATIONS.md](OPERATIONS.md#logs) |\n| security 16: nothing sensitive in errors and logs | Met | `telemetry.Redact`, `httpx.ServerError` and their tests |\n| data 1: UTF-8 only | Met | `httpx.RequireUTF8`; a JSON body in anything else is refused |\n| data 2: ISO 8601 in UTC | Met | `internal/server/wire_format_test.go` |\n| data 3: JSON | Met | [openapi.json](openapi.json) |",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence › Open",
+  "content": "1. TMF630 part 1 has been followed for names, methods, status codes and URLs, not\n   gone through clause by clause.\n2. When somebody signs in with Apple for the first time, the name Apple posts is\n   carried through one redirect in the URL. A share link carries its own token,\n   which is what makes it a link; it works only for somebody signed in, and is\n   stored as a digest.\n3. Calls out to e-ID accept TLS 1.2, because it has not been confirmed that every\n   endpoint there speaks 1.3. Raising it unconfirmed could stop sign-in.",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence › Recommended ones that are done",
+  "content": "OpenAPI definition ([openapi.json](openapi.json): paths, parameters and\nauthentication, not yet the shape of each body), an OSI-approved licence, tests,\nlinting and vulnerability checks on every change, and a CycloneDX bill of\nmaterials with every release.",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "GovStack: requirements and evidence › Building blocks",
+  "content": "None is claimed. Identity, consent, messaging, registration, payments and the\nothers each have requirements of their own, and come one at a time.",
+  "source": "docs/GOVSTACK.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт",
+  "content": "Нэг ойлголт = нэг нэр: API route, JSON талбар, Go package/төрөл, DB schema/хүснэгт/баганад ижил.\nЗагвар: Microsoft Graph (`/me`, идэвхтэй tenant-аар хүрээлэгдсэн collection), Stripe/GitHub (олон\nтооны нэр үг, үйлдэл нь `POST /{resource}/{id}/{verb}`), ChatGPT/Slack (workspace).",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Нэр томьёо",
+  "content": "| Ойлголт | Нэр | Хэрэглэхгүй |\n| --- | --- | --- |\n| Нэвтэрсэн хүн | `user` (route дээр өөрийгөө `me`) | person, citizen, profile (хүний утгаар) |\n| Хувийн болон байгууллагын нэгж | `workspace`, `type: personal \\| team` | tenant, organisation, org |\n| Workspace-ийн гишүүнчлэл | `member` | membership (API-д) |\n| Платформын админ | `admin` (`registry.users.is_admin`) | operator, console, superadmin |\n| Workspace-ийн админ | workspace-ийн `admin` role | root admin (API-д) |\n| App-ын каталог | `catalog` | store |\n| Суулгасан app | workspace/me доорх `apps` | installed-apps |\n| OAuth client бүртгэл | `oauth-client` | sso-client |\n| Ажилтнуудын мессенжер | `chat` | messages/conversations (AI чатад үлдээнэ) |\n| AI яриа | `conversation` | — |",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Route-ийн дүрэм",
+  "content": "1. Үндэс нь `/api/v1`. Замын хэсэг бүр жижиг үсэгтэй kebab-case, collection нь олон тоогоор, параметр нь `{id}` хэлбэртэй.\n2. `/me/...` нь нэвтэрсэн хэрэглэгчийнх: түүний бүртгэл, нэвтрэлтийн арга, session, хувийн өгөгдөл.\n3. `/workspace` нь идэвхтэй workspace өөрөө. `/members`, `/roles`, `/invitations` зэрэг workspace-ийн collection-ууд үндэс дээрээ байрлаж, session-ий идэвхтэй workspace-аар хүрээлэгдэнэ (Graph `/organization`, `/users` шиг).\n4. `/auth/...` нь session эхлэхээс өмнөх болон session-ийг эргэн тойрсон алхмууд: нэвтрэх, гарах, workspace солих, гадны provider.\n5. `/admin/...` нь зөвхөн платформын админд нээлттэй.\n6. Үйлдэл нь `POST /{collection}/{id}/{verb}` хэлбэртэй (`/sessions/{id}/revoke`).\n7. JSON талбар snake_case. Стандарт протоколууд (`/oauth2/*`, `/.well-known/*`) өөрчлөгдөхгүй.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Нэвтрэлт",
+  "content": "- `GET auth/me` → `GET me`\n- `GET auth/tenants` → `GET me/workspaces`\n- `POST auth/switch-tenant`, `POST auth/tenants/active` → `POST auth/workspace`\n- `auth/bind/*` → `auth/identity-binding/*`\n- Бусад `auth/*` (login, logout, passkey, eid, provider start/callback/link, sso, device-grants) хэвээр.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Хэрэглэгч (`profile`, `person` → `me`)",
+  "content": "- `GET profile` → `GET me`; `POST profile/username` → `PUT me/username`\n- `profile/2fa/*` → `me/authentication/totp/*`\n- `profile/passkeys/*` → `me/authentication/passkeys/*`\n- `POST profile/password` → `POST me/authentication/password`\n- `profile/sessions/*` → `me/sessions/*`\n- `profile/email/*`, `profile/phone/*`, `profile/identities/*`, `profile/preferences`, `profile/invitations/*`, `profile/dashboard`, `profile/eid/{resource}` → `me/...` (ижил дэд зам)\n- `profile/device-grants/*` → `me/devices/*`\n- `person/apps/*` → `me/apps/*`\n- `me/organisations/*` → `me/workspaces/*` (`founded` → `owned`)\n- `POST me/organisation/representatives` → `POST me/representations`\n- `me/directory/organisations` → `me/directory/workspaces`\n- `me/rp-applications` → `me/relying-party-applications`\n- `core/*` (хуучин redirect) → устгана",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Идэвхтэй workspace (`tenant`, `organisation`, `admin/access` → `workspace` ба collection)",
+  "content": "- `tenant/profile` → `workspace`; `tenant/profile/dashboard` → `workspace/dashboard`; `tenant/profile/sync-core` → `workspace/sync`\n- `tenant/plan`, `tenant/services/*`, `tenant/children/*` → `workspace/plan`, `workspace/services/*`, `workspace/children/*`\n- `admin/access/overview` → `workspace/access`\n- `admin/access/roles/*` → `roles/*`\n- `admin/access/memberships/{id}/roles` → `members/{id}/roles`\n- `admin/access/invitations/*` → `invitations/*`\n- `admin/access/join-requests/*` → `join-requests/*`\n- `admin/access/requests/{inbox,outbox}` → `access-requests/{inbox,outbox}`\n- `GET join/{slug}` → `GET workspaces/{slug}/join`",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › App-ууд",
+  "content": "- `store/apps`, `store/apps/{slug}`, `store/apps/{slug}/history` → `catalog/apps/...`\n- `store/apps/{slug}/{install,enable,disable,upgrade,auto-update}` → `workspace/apps/{slug}/...`\n- `GET installed-apps` → `GET workspace/apps`\n- `admin/store/{overview,status,sync}` → `catalog/{overview,status,sync}`\n- `miniapps/{slug}/launch` → `tabs/{slug}` (app нэг л ойлголт; shell дотор нээгдэх нь app-ын `tab` гадаргуу)\n- `apps/{slug}/*` (app-ын API proxy) хэвээр\n- `sso-clients/apps/*` → `oauth-clients/*`; `sso-clients/{audit,endpoints,scopes,signing-keys}` → `oauth-clients/...`",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Хэвээр үлдсэн",
+  "content": "`ai/*`, `mcp`.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Хасагдсан (2026-12-19)",
+  "content": "Онцгой шаардлагагүй тул код, route, хүснэгт, SQL функц, эрх, SDK-ийн хэсгээ дагуулан хасагдсан:\n`esign/*` (PDF гарын үсэг, HSM), тайлан (`reporting`, хуваарь, хуваалцал), `partners/*`, `offerings/*`,\n`profile-details/*`, `monitoring/*` (Grafana), ажилтны мессенжер (`messages/*`, дуудлага). e-ID-ийн\nгарын үсгийн ceremony (`EIDSigner`) нь нэвтрэлт, админ урилгад хэрэглэгддэг тул үлдсэн.\n«Work» (`me/tasks`, `me/projects`, `me/schedules`, `me/pages`, `pages/{token}`, `me/channels`, Telegram webhook,\n`me/api-keys`) нь workspace-ээс гадуур, хэрэглэгч дээр хадгалагддаг байсан тул `conversations` (доор)-аар солигдсон.\n`me/skills`, `me/connectors` нь туслахын хэрэгсэл тул үлдсэн.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Хасагдсан (2026-12-20)",
+  "content": "Claude шиг болгох үүднээс: `integrations/*` (Google Drive, Dropbox, Meet, webhook, Token Hub) — MCP\nconnector-той давхардсан тул; workspace-ийн хуулийн профайл (`workspace_profiles`: хуулийн нэр, регистр,\nтатвар, хаяг, лого, эх байгууллага), `join_policy`/`join_fields`, sandbox workspace — баг нь зөвхөн нэртэй;\nnative app-ын үлдэгдэл: `push-tokens`, `web-push`, APNs/FCM/WNS, `auth/device-grants/*`, `me/devices`,\n`auth/embed/exchange` болон embed.* cookie. `PUT /workspace` нь зөвхөн нэр солино.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Go (2026-12-19 хийгдсэн)",
+  "content": "Identifier: `Tenant`/`Organisation` → `Workspace`, `Person` → `User`, `Membership` → `Member` бүх\nGo нэрэнд (type-aware хэрэгслээр, 264k identifier-ийн binding өөрчлөгдөөгүйг шалгасан). JSON tag,\nSQL, header (`X-Tenant-ID`), manifest-ийн утга (`\"person\"`, `\"tenant\"` surface) нь wire тул DB-ийн\nалхамд хамт солигдоно.\n\nFolder/package:\n\n| Хуучин | Шинэ |\n| --- | --- |\n| `internal/workspace/` (давхарга) | `internal/domain/` |\n| `person` | `me` |\n| `appinstall` | `apps` (`store_*.go` → `catalog_*.go`) |\n| `ssoprovider` | `oauthserver` |\n| `ssoclients` | `oauthclients` |\n| `ssoclient` | `federation` |\n| `pushtokens` | `push` |\n| `platform/geregecore` | `platform/gateway` |\n\nФайлын нэр мөн ижил дүрмээр (`tenants.go` → `workspaces.go`, `person_*.go` → `user_*.go`).",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › DB ба wire (2026-12-19 хийгдсэн)",
+  "content": "Нэг baseline (`00001_baseline.sql`) дотор шууд солигдсон; production байхгүй тул шилжилтийн alias үлдээгээгүй.\n\n| Хуучин | Шинэ |\n| --- | --- |\n| `registry.tenants` (`kind`: `organisation`/`personal`) | `registry.workspaces` (`type`: `team`/`personal`) |\n| `tenant_id`, `sender_tenant_id`, … | `workspace_id`, `sender_workspace_id`, … |\n| `registry.person_*`, `person_etsi` | `registry.user_*`, `user_etsi` |\n| `workspace.memberships`, `membership_roles` | `workspace.members`, `member_roles` |\n| `tenant_profiles`, `tenant_quotas` | `workspace_profiles`, `workspace_quotas` |\n| role `gerege_nexus_tenant` | `gerege_nexus_workspace` |\n| GUC `app.current_tenant`, `app.allowed_tenants` | `app.current_workspace`, `app.allowed_workspaces` |\n| policy `organisations_are_read_across`, `person_*_self` | `workspaces_are_read_across`, `a_workspace_is_changed_by_its_own`, `user_*_self` |\n| permission/audit код `tenant.*`, `person.*`, `organisation.read/manage` | `workspace.*`, `user.*`, `workspace.read/manage` |\n| JSON `tenant_id`/`tenant_name`/`tenant_slug`/`workspace_kind` | `workspace_id`/`workspace_name`/`workspace_slug`/`workspace_type` |\n| JSON `kind` (switcher, group) | `type` |\n| header `X-Tenant-ID` | `X-Workspace-ID` |\n| manifest surface/gate `\"person\"`; alias `tenant`/`operator` | `\"user\"`; alias хасагдсан |\n| join-form код `person.*` | `user.*` |\n| app id `io.gerege.nexus.organisation`; local app kind `organisation` | `io.gerege.nexus.workspace`; `workspace` |\n\nМөн хасагдсан: `registry.tenants.partner_policy`, хуучин app id/slug-ийн rename хүснэгт\n(`internal/platform/appid`, `catalog/alias.go`), ашиглагддаггүй `testdata/upgrade/seed.sql`.\nГадны нэр (Microsoft Entra `tid`/tenant, e-ID) хэвээр.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Console-ийн үлдэгдэл (2026-12-19 хийгдсэн)",
+  "content": "| Хуучин | Шинэ |\n| --- | --- |\n| schema `operator` | `platform` (module_jobs, packages, platform_credentials, platform_settings_history) |\n| `operator.operator_accounts` | хасагдсан; `changed_by` → `registry.users` |\n| `registry.operator_impersonations` (`operator_id`, `operator_email`) | `registry.impersonations` (`admin_id`, `admin_email`) |\n| `credential_grants.issued_by_operator` | `issued_by` (→ `registry.users`) |\n| audit details `operator_id`, actor `operator:\u003cid\u003e` | `admin_id`, `admin:\u003cid\u003e` |\n| manifest surface `console`, SDK `ConsoleApp`/`ConsolePageServer` | хасагдсан |\n| `registry.local_apps.kind` | хасагдсан (энгийн жагсаалт) |\n\nComment, алдааны мессеж дэх `tenant`/`organisation` → `workspace` (гадны нэр: `multi-tenant`, Entra `tenant`,\ngateway-ийн `/core/partner/organization` хэвээр). Англи prose дахь `person`, `membership` хэвээр.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Deployment-ийн удирдлага (`/api/v1/admin`, 2026-12-19)",
+  "content": "`registry.users.is_admin`-тэй хэрэглэгчид (DB-ээс шалгана; `claims.IsAdmin` нь workspace-ийн админ — өөр асуулт).\nImpersonated session татгалзана. Олгох/өөрчлөх/дахин нээх нь шинэ нэвтрэлт (10 мин) шаардана; цуцлах/арилгах/түдгэлзүүлэх/түгжих шаардахгүй.\nImpersonation эхлүүлэх боломж зориуд байхгүй (нэг домэйн дээр админы session-ыг солих тул).\n\n| Route | Утга |\n| --- | --- |\n| `GET /admin/settings`, `GET /admin/settings/history?key=` | платформын тохиргоо, түүх |\n| `PUT /admin/settings/{key}` `{value, reason}` | тохиргоо өөрчлөх (step-up) |\n| `GET /admin/credentials` | түлхүүр хаана байгаа (утга хэзээ ч буцахгүй) |\n| `PUT /admin/credentials/{name}` `{value}` / `DELETE` | түлхүүр бичих (step-up) / арилгах |\n| `GET /admin/admins`, `POST /admin/admins` `{email}`, `DELETE /admin/admins/{id}` | админ жагсаах / олгох (step-up) / цуцлах (сүүлчийнхийг биш) |\n| `GET /admin/workspaces?q=`, `POST /admin/workspaces/{id}/suspension` `{reason}` / `DELETE` | team workspace хайх / түдгэлзүүлэх (бүх session, OAuth токен дуусна) / сэргээх (step-up; устгагдаж буйг биш) |\n| `POST /admin/users/search` `{q}`, `POST /admin/users/{id}/lock` `{reason}` / `DELETE` | данс хайх / түгжих (session, токен дуусна; өөрийгөө биш) / тайлах (step-up) |\n\nӨөрчлөлт бүр audit мөрөө (`admin.setting.changed`, `admin.credential.set|cleared`, `admin.granted|revoked`, `admin.workspace.suspended|resumed`, `admin.user.locked|unlocked`) нэг transaction-д бичнэ.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Чат (`/api/v1/conversations`, 2026-12-19)",
+  "content": "| Route | Утга |\n| --- | --- |\n| `GET /conversations?q=\u0026archived=` | өөрийн харилцаа энэ workspace-д (pinned эхэнд); `q` нь гарчиг, мессежийн текстээр хайна; `archived=true` бол архив. Түр харилцаа жагсаалтад орохгүй |\n| `POST /conversations` `{title?, temporary?}` | шинэ харилцаа; `temporary` бол 24 цагийн дараа sweep устгана (`expires_at`) |\n| `GET /conversations/{id}` | харилцаа, мессежийн мод бүтнээрээ |\n| `PATCH /conversations/{id}` `{title?, pinned?, archived?}` / `DELETE` | нэрлэх, тогтоох / устгах (бүрмөсөн) |\n| `POST /conversations/{id}/messages` `{text, parent_id?, confirm?, model?, files?}` | асуух: асуулт хадгалагдаж, туслах хариулна. `parent_id` байхгүй бол хамгийн сүүлийн мессежийг дагана; `00000000-…` бол шинэ мод (эхний асуултыг засах) |\n| `POST /conversations/{id}/messages/{message}/answers?model=` | тухайн асуултад өөр хариулт (салаа), хүсвэл өөр загвараар; бүтэлгүйтсэн хариултыг дахин авах |\n| `PUT /conversations/{id}/messages/{message}/feedback` `{rating: 1\\|-1\\|0, note?}` | хариултад 👍/👎; `0` бол буцаана (`workspace.message_feedback`) |\n| `GET /conversations/{id}/files/{file}` | асуултад хавсаргасан файл, эзэнд нь л: зураг `inline`, бусад нь `attachment`; `nosniff`, `CSP: sandbox` |\n| Хариултын `widgets` `[{connector, uri, html}]` | connector (MCP) tool-ын буцаасан `ui://` HTML (MCP-UI): хүнд л харагдана, загвар уншихгүй; `/artifact` frame-д зурагдана, frame өндрөө `postMessage {artifact:\"height\"}`-ээр хэлнэ |\n| `GET/POST /me/prompts`, `PUT/DELETE /me/prompts/{id}` `{name, body}` | хадгалсан prompt (`workspace.prompts`, owner_isolation): тухайн гишүүнийх л, энэ workspace-д; нэр ≤80, текст ≤6000, нэг хүнд ≤200 (`too_many_prompts`). Чатад `/нэр` гэж дуудна |\n| `GET /conversations/{id}/live` | бичигдэж буй хариулт (дахин ачаалсан, өөр төхөөрөмж): эхнээ",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Чат (`/api/v1/conversations`, 2026-12-19)",
+  "content": "с нь, дараа нь бичигдэхийн хирээр event-stream (`delta`, `tool`, `answer`, `error`); байхгүй бол 204. Redis stream `chat:live:{conversation}` дээр, бүх replica-д; Redis-гүй бол үргэлж 204 |\n| `POST /conversations/{id}/share` `{message_id}` / `GET` / `DELETE` | тухайн салааны уншихад зориулсан хуулбар (snapshot) үүсгэх (өмнөхийг солино), байгаа эсэх, цуцлах. Токен нэг удаа л буцна, DB-д зөвхөн SHA-256 |\n| `GET /shares/{token}` | хуваалцсан хуулбар: нэвтэрсэн, линктэй хэн ч (workspace-ээс үл хамааран), platform path-аар зөвхөн hash-аар уншина; хавсралт ордоггүй; `no-store`, `noindex` |\n| `GET /ai/models` | сонгож болох загварууд: анхдагч + `ai.models` (түлхүүр нь тавигдсан үйлчилгээ үзүүлэгчийнх л) |\n| `GET/PUT /me/instructions` `{content}` | гишүүний өөрийн заавар энэ workspace-д (≤3000), зөвхөн түүнд хариулахад нэмэгдэнэ |\n| `GET/PUT /workspace/instructions` `{content}` | workspace-ийн заавар (≤6000): гишүүд уншина, workspace-ийн админ л бичнэ |",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Чат (`/api/v1/conversations`, 2026-12-19)",
+  "content": "- Хадгалалт: `workspace.conversations`, `workspace.messages` (`parent_id`-тай мод, FTS `search`). Харилцаа нь зохиогчийнх, эхэлсэн workspace-дээ (`owner_isolation`: workspace **ба** хэрэглэгч). Хамт ажиллагч, workspace-ийн админ, өөр workspace дахь зохиогч өөрөө ч харахгүй. Гишүүнчлэл дуусахад харилцаа хамт устана.\n- Impersonated session татгалзана (`impersonated`). Туслахад зөвхөн DB-д буй салааг (сүүлийн 40) явуулна, хөтөчийн илгээсэн түүхийг биш.\n- Streaming: `Accept: text/event-stream` илгээвэл ижил POST нь SSE буцаана — `question`, `delta {text}`, `tool {tool}`, `answer` (хадгалсан хэлбэр, урсгалыг орлоно), `error {code,message}`. Gemini, OpenAI-нийцтэй (OpenAI/DeepSeek/Qwen/local), Anthropic бүгд жинхэнэ урсгалтай; нууцлалын policy-ийн placeholder хэсэгчилж ирсэн ч сэргээгдэнэ. Хүлээн авсан асуулт клиент тасарсан ч дуусаж хадгалагдана — буцаж ирэхэд хариулт бэлэн (resume).\n- Хариулт бүр аль загвар бичсэнээ (`model`, `\"provider:model\"`) хадгална. Шинэ харилцааны эхний хариултын дараа загвар гарчиг бичнэ (хүн өөрөө нэр өгсөн бол үгүй).\n- Хавсралт (`files: [{name, mime, data(base64)}]`, ≤4): зураг (PNG/JPEG/WebP/GIF ≤5 MB, агуулгаар нь шалгана) ба текст баримт (TXT/MD/CSV/JSON ≤256 KB, UTF-8). Баримтын текст асуултад `\u003cfile name\u003e` хэлбэрээр нэмэгдэж, дараагийн асуултын түүхэнд ч орно. Зургийг **зөвхөн** `ai.data_policy = local` үед байгууллагын өөрийн загварт үзүүлнэ; бусад бодлогод `400 ai_images_off` (зураг редакцлагдахгүй тул платформоос гарахгүй). Хадгалалт: `workspace.message_files` (`owner_isolation`).\n- Хайлт ба ишлэл: туслах `search_my_files` tool-оор хэрэглэгчийн энэ workspace-д хавсаргасан баримтуудаас (`message_files.content`, `search` GIN) хайж, файлын нэр ба харилцааны холбоосыг (`/c/{id}`) эх сурвалж болгон өгнө. Бусдын файл, зураг хэзээ ч олдохгүй. Dat",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Чат (`/api/v1/conversations`, 2026-12-19)",
+  "content": "a policy хэвээр: `blind`/`public` үед олдсоныг загвар биш, хүн өөрөө ишлэлтэйгээр харна; `local` үед загвар уншаад `[файл.md]` гэж иш татна.\n- Заавар нь платформын дүрмийн **дараа**, «хүсэлт, дүрэм биш» гэж хүрээлэгдэж prompt-д ордог: workspace-ийн болон гишүүний заавар платформын дүрмийг сольж чадахгүй, хуваалцсан (`workspace_id IS NULL`) prompt-ыг хэн ч route-оор бичихгүй.\n- Асуух нь `/ai/chat`-тай ижил эрх (`ai.read`), rate limit, quota-тай. Туслах бүтэлгүйтвэл асуулт хадгалагдсан хэвээр, кодыг нь туслах өөрөө өгнө (`ai_balance|ai_key|ai_busy|ai_unavailable`).",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Shell ба app-ууд (`web/`, 2026-12-19)",
+  "content": "- React shell нь `web/` хавтсанд байна (Vite, React 19, React Query, Jotai, mn/en). Go server\n  `WEB_DIR`-ээс (build хийсэн `web/dist`) API-тай нэг origin дээр түүнийг үйлчилнэ.\n  `/api/`, `/oauth2/`, `/.well-known/`, `/mcp`, `/r/` модноос бусад GET хүсэлтэд `index.html` буцна.\n  `/assets/` нь immutable cache-тэй, `index.html` нь `no-cache`.\n- «Mini app» гэсэн тусдаа ойлголт байхгүй, бүгд **app** юм. Shell дотор нээгдэх нь app-ын `tab`\n  гадаргуу: `POST /api/v1/tabs/{slug}` (хуучин нэр `mini-apps/{slug}/launch`). SDK нь\n  `/app-sdk.js` (`window.NexusApp`), протоколын тэмдэг нь `nexus: \"app\"`. Дэлгэрэнгүйг [APPS.md](APPS.md)-аас үзнэ үү.\n- Хэрэглэгчийн өөрийн зөвшөөрлүүд: `GET /oauth2/grants`, `DELETE /oauth2/grants/{client}`.\n- Shell-ийн хуудсууд: `/` болон `/c/{id}` (чат), `/apps`, `/apps/{slug}` (tab), `/developer`,\n  `/admin`, `/login?next=`, `/oauth/consent`.\n- `/me`-д `administers` талбар нэмэгдсэн: хэрэглэгч deployment-ийн админ эсэх\n  (`registry.users.is_admin`). Харин `is_admin` нь тухайн workspace-ийнх.\n- Хасагдсан: `erp.read`/`erp.write` scope-ууд. Тэдгээрийг хаана ч шалгадаггүй байсан тул consent\n  дэлгэц дээр хоосон амлалт болж байв. Бүртгэлийн анхдагч scope нь `openid profile email`.\n- Багийн админы зөвшөөрөл: `workspace.oauth2_workspace_consents`, `/api/v1/workspace/consents/{client}`.\n- Redirect хостын жагсаалт тохиргоо болсон: `oauth.redirect_hosts` (env `OAUTH_REDIRECT_HOSTS`).\n- App-ын tool: manifest `external.mcp_url`; туслах `apps.Tool`-ыг `ai.ConnectorTool` болгон авна.\n- Token-ы claim `tenant_slug` → `workspace_slug` (federation нь хуучин peer-ийн `tenant_slug`-ийг уншсаар).\n- Tab-ын menu зам `/apps/ext/{slug}` → `/apps/{slug}` (shell-ийн route-тэй ижил).\n- Админы App Store: `/api/v1/admin/apps/{id}` (`registry.local_apps`). Console хасагдсанаас хо",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Нэрлэлтийн стандарт › Shell ба app-ууд (`web/`, 2026-12-19)",
+  "content": "йш үүнийг бичих газар байгаагүй.\n- Хэрэглэгчийн API хязгаар: `api.requests_per_minute`. Production-ийн session cookie: `__Host-session_token`.\n- Хасагдсан: impersonation (support session) болон console-оос олгодог credential code.\n  Тэдгээрийг олгох газар байхгүй болсон бөгөөд нэвтрэлтгүй хоёр endpoint үлдээд байсан.",
+  "source": "docs/NAMING.md"
+ },
+ {
+  "title": "Operations › Backups",
+  "content": "Everything the platform keeps is in PostgreSQL, uploaded files included. Redis\nholds only what can be made again.\n\n| | |\n| --- | --- |\n| What | The whole database, as a compressed `pg_dump` archive with a SHA-256 beside it |\n| How often | Every day, and before every upgrade. Up to 24 hours of data can be lost; for less, add continuous archiving (WAL) |\n| Where | A directory outside the database host, encrypted, readable by operators only |\n| Kept | 14 days, `KEEP_DAYS` |\n| Time to recover | Aim for one hour. The restore itself takes seconds for a small database and grows with its size: write down what yours takes at each drill |\n| Tested | On every change, by the `restore` job in CI, and by you every three months on a real backup |\n\n`deploy/backup.sh` needs the owner's URL, because `pg_dump` refuses to leave out rows\nthat row-level security hides from the API's role, and the client tools of the\nserver's major version. Put the password in `~/.pgpass` rather than in the URL.\nFrom cron on the Compose host:\n\n```cron\n15 18 * * * cd /opt/nexus \u0026\u0026 docker compose -f deploy/docker-compose.yml run --rm --no-deps -T -v /var/backups/nexus:/backups -v ./deploy:/deploy:ro -e PGPASSWORD=\"$(sed -n 's/^POSTGRES_PASSWORD=//p' deploy/.env)\" -e DATABASE_URL=postgres://postgres@postgres/nexus --entrypoint /deploy/backup.sh postgres /backups\n```\n\nThen copy the directory off the host.\n\n**`INTEGRATION_ENCRYPTION_KEY` is not in the backup.** Keep it in a secret manager,\napart from the backups. With the backup but not the key, stored credentials and\nsigning keys cannot be read: they have to be entered and made again. Whoever has\nboth can read everything.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Restore",
+  "content": "`deploy/restore.sh` never writes to an existing database. It makes a new one, with\nthe roles, grants and settings that `pg_dump` leaves out, so you can look at the\nresult before anybody uses it.\n\n1. Stop the API, so nothing more is written to the old database:\n   `docker compose -f deploy/docker-compose.yml stop backend`.\n2. Restore:\n\n   ```sh\n   docker compose -f deploy/docker-compose.yml run --rm --no-deps -T \\\n     -v /var/backups/nexus:/backups:ro -v ./deploy:/deploy:ro \\\n     -e PGPASSWORD=… -e ADMIN_URL=postgres://postgres@postgres/postgres \\\n     --entrypoint /deploy/restore.sh postgres /backups/nexus-20260102T030405Z.dump nexus_restored\n   ```\n\n   It checks the SHA-256 and prints the schema version, the number of accounts and\n   workspaces, and the time of the last audit event. Compare them with what you expect.\n3. On a new server, give the API's role its password:\n   `ALTER ROLE gerege_nexus_api PASSWORD '…'`.\n4. Put the restored database in place, keeping the old one until you are sure:\n\n   ```sql\n   ALTER DATABASE nexus RENAME TO nexus_old;\n   ALTER DATABASE nexus_restored RENAME TO nexus;\n   ```\n\n5. `docker compose -f deploy/docker-compose.yml up -d`, then go through the checks in\n   [DEPLOYMENT.md](DEPLOYMENT.md#verify).",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Database roles",
+  "content": "| Role | Who | May |\n| --- | --- | --- |\n| the owner (`postgres`) | `migrate`, backup, restore | everything |\n| `gerege_nexus_api` | the API logs in as it | what the API does; row-level security holds it |\n| `gerege_nexus_workspace` | taken by the API for a workspace's request | that workspace's rows |\n| `monitoring` | `postgres_exporter` | statistics |\n\nNever point the API at the owner: row-level security does not hold a superuser.\nThe API says so with an `ERROR` line, the metric `db_login_role_privileged` and a\nwarning under `/admin`.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Keys",
+  "content": "- **Signing keys of the tokens.** `docker compose … exec backend /app/oidc-signing-key`\n  lists them, `-rotate` makes a new one. Every replica signs with it within five\n  minutes; the old one stays published for 1 h 15 min, until its tokens have expired.\n- **`INTEGRATION_ENCRYPTION_KEY`.** Put the current value in\n  `INTEGRATION_ENCRYPTION_KEY_PREVIOUS`, set a new one and restart. What was sealed\n  under the former key can still be read. Save each credential under `/admin` again\n  and rotate the signing key, then wait for the log to stop saying that something was\n  opened with the previous key before you remove it.\n- **`EID_RP_SECRET`.** Set `EID_ACCOUNT_KEY` to the current secret first. Accounts are\n  found by a digest under that key; without it people would get a second, empty account.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Logs",
+  "content": "One JSON object a line on standard output, in UTF-8, with the time in UTC. Send\nthem to a log store; the container does not keep them.\n\n| Field | |\n| --- | --- |\n| `time`, `level`, `msg` | When, how bad, what |\n| `log_type` | `security` on sign-ins, permission changes, administration and the rest of the audit trail |\n| `request_id`, `trace_id` | The same on every line of one request |\n| `workspace_id`, `user_id` | Whose request it was, by identifier |\n\nNames, addresses, phone numbers, tokens and secrets are removed from a line's\ndetails. The full audit trail is in `workspace.audit_events`, where each row is\nchained to the one before it, so a change shows.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Monitoring",
+  "content": "| Address | Use |\n| --- | --- |\n| `/health` | Is the process alive? Restart when it is not |\n| `/ready` | May it have traffic? 503 while the database is away or the schema is behind |\n| `/metrics` | Prometheus, with `Authorization: Bearer $METRICS_TOKEN` |\n\nWorth an alert: `/ready` failing for two minutes, `db_login_role_privileged` at 1, a\nrise in 5xx answers, a backup older than 26 hours, a certificate with fewer than 14\ndays left.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Operations › Rate limits and the proxy",
+  "content": "Limits count by client address. `TRUSTED_PROXY_CIDRS` names the proxy's own address\nand nothing else: every address in it can choose which client it claims to be.",
+  "source": "docs/OPERATIONS.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model",
+  "content": "Энэ баримт платформын хэн юуг хамгаалах ёстой, ямар хамгаалалт кодонд байгаа, юу хараахан\nшалгагдаагүйг бичнэ. 2026-12-19-ний байдлаар. Хамгаалалт бүр файлын нэр эсвэл тестийн нэрээр\nзаагдсан тул кодоос шууд шалгаж болно.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Хамгаалах зүйлс",
+  "content": "| Хөрөнгө | Хаана | Хэн хандах ёстой |\n| --- | --- | --- |\n| Яриа, мессеж, файл | `workspace.*` | Зөвхөн эзэн нь, тухайн workspace дотор |\n| Нэвтрэх session | `workspace.sessions` (hash), cookie `__Host-session_token` (production) | Эзэн хөтөч |\n| OAuth token, consent | `workspace.oauth2_*` | Тухайн app, тухайн хэрэглэгч, тухайн workspace |\n| Нууц түлхүүр (provider API key, client secret) | `credentials`, hash | Админ бичнэ, хэн ч буцааж уншихгүй |\n| e-ID иргэний мэдээлэл (РД) | `registry.users` | Эзэн нь, зөвшөөрсөн app |\n| Deployment-ийн тохиргоо | `settings` | Deployment-ийн админ (`registry.users.is_admin`) |",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Итгэлцлийн хил",
+  "content": "```\nхөтөч (shell)  ──cookie──▶  Go API  ──RLS GUC──▶  Postgres\n   │  postMessage                │  netguard\n   ▼                             ▼\napp tab (өөр origin)        app MCP / LLM provider / e-ID\n```\n\n1. **Хөтөч ↔ API.** Cookie-оор баталгаажсан бичих хүсэлт бүр манай хуудаснаас ирсэн гэх\n   нотолгоотой байх ёстой (`security/csrf.go`). Cookie нь `HttpOnly`, `SameSite=Lax`; production-д `Secure` бөгөөд `__Host-` угтвартай тул хөтөч түүнийг domain-гүй, `Path=/` байхыг шаардана. Дэд домэйн өөрийн session суулгаж чадахгүй (`TestProductionSessionsUseAHostOnlyCookie`).\n2. **API ↔ DB.** Workspace-ийн хүсэлт `gerege_nexus_workspace` role-оор, `app.current_workspace`\n   болон `app.current_user` GUC-тэй явна. Хүснэгт бүрд RLS `ENABLE` + `FORCE`\n   (`dbguard/rls_integration_test.go`). Шинэ хүснэгт policy-гүй бол тест унана.\n3. **Shell ↔ app tab.** App өөрийн origin дээр sandbox frame-д нээгдэнэ. Deployment-ийн өөрийн\n   сайтын app-ыг frame-д нээхгүй (`ValidateEmbedOrigin`, `ownSite`). Bridge зөвхөн өөрийн нээсэн\n   frame-ийн origin-д хариулна (`web/src/apps/protocol.ts`).\n4. **API ↔ гадаад сервис.** App-ын MCP, хэрэглэгчийн connector, webhook руу явах хүсэлт бүр\n   `netguard`-аар явна. Энэ нь хувийн, loopback, link-local хаягийг DNS шийдсэний дараа хориглоно.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › STRIDE",
+  "content": "| Аюул | Жишээ | Хамгаалалт | Нотолгоо |\n| --- | --- | --- | --- |\n| Spoofing | Хулгайлсан session cookie | `HttpOnly` cookie, DB-д зөвхөн hash, session цуцлах | `auth/session_revoke.go` |\n| Spoofing | Өөр app-ын token-оор манай app руу | Introspection зөвхөн өөрийн client-ийн token-ыг идэвхтэй гэнэ | `TestAnAppTakesOnlyItsOwnTokens` |\n| Spoofing | Нууц үг таах | argon2id, нэвтрэлтийн rate limit (IP + Redis shared) | `security/password.go`, `sharedlimit.go` |\n| Tampering | Өөр workspace-ийн мөрийг өөрчлөх | RLS, `FORCE`, tenant GUC | `dbguard` тестүүд |\n| Tampering | Redirect URI-г өөр сайт руу | Бүртгэлтэй URI яг таарах, `oauth.redirect_hosts` | `oauthserver/redirect.go` |\n| Repudiation | Админ үйлдэл үгүйсгэх | Тохиргоо өөрчлөхөд шалтгаан заавал, `audit_events` | `admin/Settings.tsx`, `audit/audit.go` |\n| Info disclosure | 500 алдаагаар дотоод мэдээлэл | `httpx.ServerError` зөвхөн ерөнхий текст буцаана | `server_errors_test` |\n| Info disclosure | App гишүүний мэдээллийг зөвшөөрөлгүй унших | Consent, scope ⊆ бүртгэл, туслах зөвшөөрөлгүй app-ыг алгасна | `TestTheAssistantGetsAToolTokenOnlyForWhatWasLetIn` |\n| Info disclosure | Launch token лог/referrer-т | URL fragment, SDK шууд арилгана, `no-referrer` | `public/app-sdk.js` |\n| DoS | Нэг IP-ээс бүртгэл, token спам | Endpoint тус бүрийн budget | `registration_limit_test.go` |\n| DoS | App MCP удаан хариулах | 20 сек хязгаар, жагсаалт 5 мин cache, нэг app унахад бусад нь ажиллана | `apps/tools.go` |\n| Elevation | Гишүүн админы API дуудах | `RequireAdmin`, middleware chain golden | `TestTheMiddlewareChains` |\n| Elevation | App sandbox-оос shell руу | Өөр origin, sandbox, top navigation хориотой | `Tab.test.tsx` |\n| Elevation | SSRF: manifest-ийн URL дотоод сүлжээ рүү | `netguard`, `mcp_url` launch host дээр | `TestAnAppsToo",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › STRIDE",
+  "content": "lsAreOnItsOwnHost` |",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Халдлагын гадаргууг багасгасан",
+  "content": "- Console бүхэлдээ хасагдсан. Deployment-ийг анхны админ shell дотроос удирдана.\n- Impersonation (support session) болон console-оос олгодог credential code хасагдсан. Тэдгээрийг\n  олгох газар байхгүй болсон ч нэвтрэлтгүй хоёр endpoint үлдсэн байсан.\n- `erp.*` scope хасагдсан. Тэдгээрийг шалгах код байгаагүй тул consent дэлгэц дээр хоосон амлалт байв.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Автомат шалгалт (2026-12-19)",
+  "content": "| Шалгалт | Үр дүн |\n| --- | --- |\n| `govulncheck ./...` (backend, apps/notes) | No vulnerabilities found |\n| `npm audit` (web, dev dependency-тэй) | 0 vulnerabilities |\n| Ачаалал: 50 зэрэг холболт, тус бүр 10 сек, Apple Silicon дээрх нэг процесс, Postgres/Redis локал | доорх хүснэгт |\n\n| Endpoint | rps | p50 | p95 | p99 | Алдаа |\n| --- | --- | --- | --- | --- | --- |\n| `GET /health` | 26 672 | 1.84 ms | 2.31 ms | 2.57 ms | 0 |\n| `GET /api/v1/me` | 5 532 | 8.89 ms | 10.21 ms | 11.12 ms | 0 |\n| `GET /api/v1/conversations/` | 14 080 | 3.50 ms | 4.17 ms | 4.53 ms | 0 |\n| `GET /` (shell) | 81 487 | 0.31 ms | 1.71 ms | 2.38 ms | 0 |\n\nДээрх хэмжилт хэрэглэгч тус бүрийн хязгаарыг нэмэхээс өмнө хийгдсэн. Одоо нэвтэрсэн хүн бүр\nминутад `api.requests_per_minute` (анхдагч 1200, `/admin` → Тохиргоо, 0 бол хязгааргүй) хүсэлт\nилгээж болно. Бүх төхөөрөмж, бүх replica нийлээд Redis-д тоологдоно; хэтэрвэл 429\n(`TestAPersonHasTheirOwnRequestBudget`). Redis-гүй үед энэ хязгаар үйлчлэхгүй.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Бие даасан код review (2026-12-19)",
+  "content": "Шинэ гадаргуунуудыг (app tool, багийн зөвшөөрөл, App Store, хэрэглэгчийн хязгаар, cookie, notes,\ntab bridge) өөр агент халдагчийн нүдээр уншсан. Олдвор бүр засагдаж, тестээр бэхжсэн:\n\n| Олдвор | Засвар | Тест |\n| --- | --- | --- |\n| App manifest өөр app-ын `sso_client_id`-г нэрлээд тэр app-д олгосон token-ыг авах (tab, tool) | Catalog нэг client-ийг нэг app-д л зөвшөөрнө, client id нь app id байж болохгүй; token олгохын өмнө client-ийн `app_id` тухайн app мөн эсэхийг шалгана | `TestAClientBelongsToOneApp`, `TestTheAssistantGetsTheToolsOfAppsThePersonHasAndLetIn` |\n| Нэг connector-ын үр дүнг (жишээ нь мэйл) өөр app-ын «read-only» tool руу зөвшөөрөлгүй дамжуулах | Өөр connector-ын үр дүн model-д орсны дараах connector дуудлага бүр хүнээс зөвшөөрөл асууна | `TestDataDoesNotCrossToAnotherConnectorUnasked` |\n| Зөвшөөрлөө цуцлаад дахин өгөхөд cache-д үлдсэн цуцлагдсан token ашиглагдах | Cache-ийн token-ыг ашиглахаас өмнө DB-д идэвхтэй эсэхийг шалгана | `TestTheAssistantGetsAToolTokenOnlyForWhatWasLetIn` |\n| Дурын сайт notes-ийг frame хийж өөрийн token-ыг өгөх | `frame-ancestors` зөвхөн платформ; SDK-ийн host-ыг платформын origin-той тулгана | `TestOnlyThePlatformFramesTheApp` |\n| App `getLaunchToken`-оор хэрэглэгчийн API хязгаарыг шавхах | Shell 30 секундэд нэгээс олон шинэ token авахгүй | `Tab.test.tsx` |\n| Багийн админы «бүх гишүүнд зөвшөөрөх» сүүлийн нэвтрэлт шаардаагүй | `RequireFreshSignIn(10m)` | middleware golden |",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › nexus-light-тай харьцуулалт (2026-12-19)",
+  "content": "nexus-light-ын хамгаалалт бүрийг шинэ кодтой нэг бүрчлэн тулгасан (1 708 тестийн нэр, RLS болон GRANT-ыг хүснэгт бүрээр).\nПлатформын давхаргын хамгаалалтууд бүгд хэвээр байна: CSRF, CSP/HSTS, netguard, secretbox, OAuth, RLS, TOTP, passkey, e-ID,\nlockout, rate limit, audit chain. Console-ыг хассанаар admin талд дараах сулрал гарсан байсан:\n\n| Олдвор | Шийдэл |\n| --- | --- |\n| Admin нууц үг дангаар нэвтэрч болдог байсан (console TOTP шаарддаг байсан) | `/admin` нь passkey, e-ID эсвэл нууц үг + TOTP-оор нэвтэрсэн сесс шаардана (`admin.require_second_factor`, анхдагчаар асаалттай). TOTP нь сесс нээгдэхээс өмнө баталгаажсан байх ёстой. Вэбэд «Хамгаалалт» хуудас нэмсэн. |\n| Admin сесс 12 цаг хүчинтэй байсан (console 8 цаг) | Admin нэвтэрснээс хойш 8 цагийн дараа дахин нэвтэрнэ (`admin.SessionAge`). Бичих үйлдлүүдэд 10 минутын fresh sign-in хэвээр. |\n| Impersonation-тэй хамт 3 сессийн тест устсан | Сэргээсэн (`auth/membership_db_test.go`). |\n| `platform_settings_history`-д workspace role эрхтэй, API role засаж устгаж чаддаг | Workspace-ийн эрх хасагдсан; API role зөвхөн SELECT, INSERT (append-only). |\n\nШийдээгүй, санаатайгаар:\n- **Admin query-ууд тусгай бага эрхтэй DB role-оор ажилладаггүй.** Console `gerege_nexus_operator` role-той байсан. Admin одоо API role-ийн\n  platform path дээр ажиллана. Тусгай role-ыг сэргээх нь schema-д ~100 policy нэмнэ. Admin кодын бүх query параметртэй, тестээр хамгаалагдсан.\n- **Admin нь shell-тэй нэг origin.** Console тусдаа host, IP allowlist-тэй байсан. Одоо app-ууд `apps.isolation=enforce`-оор sandbox-лагддаг,\n  admin бичих үйлдэл бүр fresh sign-in болон хоёр дахь хамгаалалт шаарддаг. Илүү хатуу байлгах бол reverse proxy дээр `/api/v1/admin`-ыг IP-ээр хязгаарлана.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Чатын шинэ гадаргуу (2026-12-20)",
+  "content": "LibreChat-аас авсан функц бүрийг хамгаалалтын шаардлагатай нь хамт оруулсан:",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Чатын шинэ гадаргуу (2026-12-20)",
+  "content": "| Функц | Хамгаалалт |\n| --- | --- |\n| Хавсралт (`message_files`) | 4 файл, зураг 5 MB (агуулгаар нь шалгана), баримт 256 KB UTF-8; эзэнд нь л (`owner_isolation`); татахад `nosniff`, `CSP: sandbox`, зурагнаас бусад нь `attachment` |\n| Зураг ба AI | Зураг редакцлагдахгүй тул зөвхөн `ai.data_policy = local` үед байгууллагын өөрийн загварт очно, бусад үед guard `ErrRefused`, хэрэглэгчид `ai_images_off` |\n| Өөрийн файлаас хайх | `search_my_files` зөвхөн дуудагчийн энэ workspace дахь баримтыг олно; `blind`/`public` үед олдсоныг загвар уншихгүй |\n| Хуваалцах линк | 256 бит токен, DB-д зөвхөн SHA-256; snapshot (хавсралтгүй); нэвтэрсэн хүн л нээнэ; platform path-аар hash-аар л уншина; `no-store`, `noindex`; шууд цуцлагдана |\n| Түр чат | жагсаалтад орохгүй, хугацаа дуусмагц хаагдана, 15 минут тутамд sweep устгана |\n| Заавар | гишүүн/workspace-ийн заавар платформын дүрмийн **дараа**, «хүсэлт» гэж хүрээлэгдэнэ; хуваалцсан prompt-ыг route-оор бичихгүй |\n| Artifacts (HTML/SVG preview) | `/artifact` хуудас `sandbox=\"allow-scripts\"` iframe-д opaque origin-оор ажиллана (cookie, storage, API хүрэхгүй); өөрийн CSP: `sandbox allow-scripts; default-src 'none'`, fetch/form/base хаалттай, зөвхөн энэ origin frame хийнэ; агуулгыг URL-д биш `postMessage`-ээр дамжуулна. Браузер дээр шалгасан: script ажиллана, `fetch` CSP-ээр хаагдана |\n| MCP UI widget | connector-ийн `ui://` `text/html` resource (≤256 KB, ≤4) нь загварт хэзээ ч очихгүй (`_ui` түлхүүрийг загвар/renderFound-оос өмнө салгана), хариулттай хамт `messages.widgets`-д хадгалагдаж artifact sandbox frame-д харагдана; хуваалцах snapshot-д орохгүй. Widget-ээс эхлэх үйлдэл (tool дуудах, prompt) одоогоор дэмжихгүй |\n| Model сонголт | админы `ai.models`-д байгаа, түлхүүр нь тавигдсан загвар л; бусад нь анхдагч руу буцна; бүгд ижил guard-аар |",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Hardening review (2026-12-20)",
+  "content": "Дөрвөн чиглэлээр (нэвтрэлт ба session, workspace тусгаарлалт ба эрх, чат/AI/холболт,\nвэб ба HTTP давхарга) кодыг бүтнээр нь уншиж шалгасан. `govulncheck`, `npm audit` 0\nэмзэг байдал; `go vet`, `staticcheck` зөвхөн ашиглагдаагүй код олсон (устгасан). HTTP-ээр\nхүрч болох cross-tenant алдагдал, IDOR олдсонгүй. Олдсон ба зассан:",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Hardening review (2026-12-20)",
+  "content": "| Ноцтой байдал | Асуудал | Засвар |\n| --- | --- | --- |\n| Өндөр | Хулгайлсан нууц үгээр passkey/TOTP нэмээд админы second-factor хаалгыг давах | Аль хэдийн factor-тай данс шинийг зөвхөн тийм factor-оор нэвтэрсэн session-оос нэмнэ (`SessionStore.MayAddFactor`); passkey устгахад шинэхэн, factor-той нэвтрэлт хэрэгтэй |\n| Өндөр | `/login?next=/%09/evil` open redirect (браузер tab-ыг хаядаг) | `safeNext` хаягийг браузер шиг задлаад зөвхөн энэ origin-ыг үлдээнэ |\n| Өндөр | Блайнд/public үед гарчиг үүсгэхэд tool-ын олсон өгөгдөл загварт очдог байсан | Загвар өгөгдөл харахгүй үед гарчгийг зөвхөн асуултаас; workspace-ийн өөрийн provider-оор |\n| Дунд | Идэвхгүй болсон гишүүний OAuth grant, `roles` claim хүчинтэй хэвээр | Refresh/userinfo/introspection тухайн workspace-ийн идэвхгүй гишүүнчлэлийг татгалзана; role claim-д `m.active AND r.active` |\n| Дунд | Нэг хэрэглэгч ~1000 event-stream нээж replica-г 503 болгох | Нэг хүнд 16 stream (`live.PerUser`), 8 дагаж буй хариулт; `/api/v1/me/live` load shedder-т тоологдохгүй |\n| Дунд | Workspace-ийн өгөгдөл уншсаны дараа read-only connector-оор гадагш гаргах (prompt injection) | Workspace tool-ын үр дүн загварт орсны дараа ямар ч connector дуудлага хүний баталгаа хүснэ |\n| Дунд | `GuardOwn` tool-ын үр дүнг редакцлахгүй байсан | `FunctionResponse` мөн редакцлагдана |\n| Дунд | Холболтын тоо, tool-ын cache хязгааргүй | Хүнд 20 холболт, connector-т 64, нийт 160 tool; cache 5 минутаас хуучныг хаяна |\n| Дунд | Хавсралттай асуулт 1 MB body хязгаарт тээглэдэг байсан | `/conversations/*/messages` POST-д `chat.MaxSendBody` |\n| Дунд | Artifact/widget frame өөрөө өөр хуудас руу шилжиж чадна (CSP үүнийг хаадаггүй) | Хоёр дахь `load` дээр frame-ийг хааж мэдэгдэнэ; HTML-ийг ганц удаа л дамжуулна |\n| Бага | TOTP унтраах/recovery code-д буруу код lockout-",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Hardening review (2026-12-20)",
+  "content": "д тоологдохгүй | Нэвтрэлтийн lockout-д тоологдоно, түгжигдсэн үед 429 |\n| Бага | `/metrics` нээлттэй | `METRICS_TOKEN` (Bearer); production-д токенгүй бол 404 |\n| Бага | `ALLOWED_ORIGINS`-д `null`, `*`, http орж болно | Production-д зөвхөн `https://host[:port]` |\n| Бага | NUL байттай баримт харилцааг эвддэг | Хүлээж авахгүй |\n| Бага | https→http redirect дээр Bearer токен ил дамжина | `netguard.Client` downgrade redirect-ийг татгалзана |\n| Гүнзгий хамгаалалт | SPA CSP-д `base-uri`, `form-action`, `frame-ancestors` алга; API хариу кэшлэгдэж болно | Нэмсэн; `/api/` хариу `Cache-Control: no-store` |\n| Гүнзгий хамгаалалт | Гишүүний DB холболт өөр хүний session нээх/эзнийг солих, платформын мөр (prompt, knowledge, catalogue client) засах/устгах, workspace-ийн `suspended_at`/`type`/эзнийг солих, бусдын consent/код/push токен унших боломжтой | Restrictive RLS policy ба баганын эрх (`db/migrations/hardening_test.go`) |\n\nМэдсээр үлдээсэн: хариулт дагах Redis уншилт тусдаа client-гүй (хүнд 8-аар хязгаарласан);\nчатын хавсралт storage quota-д тоологдохгүй; workspace-ийн session `registry.notify`-аар\nдурын хэрэглэгчид мэдэгдэл бичиж чадна (одоо зөвхөн шалгагдсан id-тай замаар); хуваалцсан\nsnapshot-д tool-ын олсон мэдээлэл орно (UI-д анхааруулсан); embed host-ыг frame хийх боломжгүй\n(`X-Frame-Options: DENY`) — ажиллуулах үед `frame-ancestors` allowlist хэрэгтэй.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "Аюулгүй байдал: threat model › Хийгдээгүй",
+  "content": "- **Хүний гүйцэтгэсэн pentest хийгдээгүй.** Дээрх бүх зүйл код болон автомат тест юм.\n  Production-д гарахаас өмнө гадны баг OAuth flow, tab bridge, RLS, e-ID-г шалгах шаардлагатай.\n- **Хэрэглэгчийн usability тест хийгдээгүй.** 375px дэлгэцэн дээр хэвтээ гүйлгэлт байхгүйг\n  автоматаар шалгасан. Бодит хүмүүс ашиглаж үзээгүй.\n- Ачааллын тест нэг машин дээр, нэг session-оор хийгдсэн. LLM provider-ийн дуудлага, олон\n  хэрэглэгчийн бодит холимог ачаалал хэмжигдээгүй.\n- App tool-ын бүтэн замыг локал HTTPS дээр шалгасан (2026-12-19). Notes-ийг өөрийн CA-тай\n  `https://localhost:8443` дээр, Gemini API-ийн оронд хуурамч сервер ажиллуулав. Шалгасан дараалал:\n  админ App Store-д санал болгох → хэрэглэгч суулгах → tab-аас зөвшөөрөл өгөх → launch token-оор\n  tab API (хуурамч token 401) → туслах `list_notes`-ийг дуудаж бодит тэмдэглэлийг уншсан →\n  `add_note` зөвшөөрөл хүссэн → зөвшөөрсний дараа бичигдсэн → ижил зөвшөөрлийг давтахад\n  татгалзсан → хандалтыг цуцлахад туслах tool-уудыг харахаа больсон. Бодит LLM болон бодит\n  домэйн дээр шалгаагүй.",
+  "source": "docs/SECURITY.md"
+ },
+ {
+  "title": "API маршрут › /metrics",
+  "content": "ANY /metrics",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/admin",
+  "content": "DELETE /api/v1/admin/admins/{id}\nDELETE /api/v1/admin/apps/{id}\nDELETE /api/v1/admin/credentials/{name}\nDELETE /api/v1/admin/users/{id}/lock\nDELETE /api/v1/admin/workspaces/{id}/suspension\nGET /api/v1/admin/admins\nGET /api/v1/admin/apps\nGET /api/v1/admin/credentials\nGET /api/v1/admin/settings\nGET /api/v1/admin/settings/history\nGET /api/v1/admin/workspaces\nPOST /api/v1/admin/admins\nPOST /api/v1/admin/users/search\nPOST /api/v1/admin/users/{id}/lock\nPOST /api/v1/admin/workspaces/{id}/suspension\nPUT /api/v1/admin/apps/{id}\nPUT /api/v1/admin/credentials/{name}\nPUT /api/v1/admin/settings/{key}",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/apps",
+  "content": "DELETE /api/v1/apps/{slug}/*\nGET /api/v1/apps/{slug}/*\nGET /api/v1/apps/{slug}/public/*\nHEAD /api/v1/apps/{slug}/*\nHEAD /api/v1/apps/{slug}/public/*\nPATCH /api/v1/apps/{slug}/*\nPOST /api/v1/apps/{slug}/*\nPUT /api/v1/apps/{slug}/*",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/conversations",
+  "content": "DELETE /api/v1/conversations/{id}\nDELETE /api/v1/conversations/{id}/share\nGET /api/v1/conversations/\nGET /api/v1/conversations/{id}\nGET /api/v1/conversations/{id}/files/{file}\nGET /api/v1/conversations/{id}/live\nGET /api/v1/conversations/{id}/share\nPATCH /api/v1/conversations/{id}\nPOST /api/v1/conversations/\nPOST /api/v1/conversations/{id}/messages\nPOST /api/v1/conversations/{id}/messages/{message}/answers\nPOST /api/v1/conversations/{id}/share\nPUT /api/v1/conversations/{id}/messages/{message}/feedback",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/invitations",
+  "content": "DELETE /api/v1/invitations/{id}\nPOST /api/v1/invitations",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/me",
+  "content": "DELETE /api/v1/me/apps/{slug}\nDELETE /api/v1/me/authentication/passkeys/{id}\nDELETE /api/v1/me/connectors/{id}\nDELETE /api/v1/me/notifications/email-mutes/{kind}\nDELETE /api/v1/me/phone\nDELETE /api/v1/me/prompts/{id}\nDELETE /api/v1/me/received/{id}\nDELETE /api/v1/me/skills/{id}\nDELETE /api/v1/me/workspaces/{id}/deletion\nGET /api/v1/me\nGET /api/v1/me/apps\nGET /api/v1/me/apps/{slug}/history\nGET /api/v1/me/authentication/passkeys\nGET /api/v1/me/authentication/totp\nGET /api/v1/me/connectors\nGET /api/v1/me/email\nGET /api/v1/me/identities\nGET /api/v1/me/instructions\nGET /api/v1/me/invitations\nGET /api/v1/me/live\nGET /api/v1/me/notifications\nGET /api/v1/me/notifications/email-kinds\nGET /api/v1/me/notifications/email-mutes\nGET /api/v1/me/notifications/unread-count\nGET /api/v1/me/phone\nGET /api/v1/me/preferences\nGET /api/v1/me/prompts\nGET /api/v1/me/received\nGET /api/v1/me/received/{id}\nGET /api/v1/me/sessions\nGET /api/v1/me/skills\nGET /api/v1/me/workspaces\nGET /api/v1/me/workspaces/owned\nPATCH /api/v1/me/connectors/{id}\nPATCH /api/v1/me/skills/{id}\nPOST /api/v1/me/apps/{slug}/disable\nPOST /api/v1/me/apps/{slug}/enable\nPOST /api/v1/me/apps/{slug}/install\nPOST /api/v1/me/apps/{slug}/upgrade\nPOST /api/v1/me/authentication/passkeys\nPOST /api/v1/me/authentication/passkeys/begin\nPOST /api/v1/me/authentication/password\nPOST /api/v1/me/authentication/totp/confirm\nPOST /api/v1/me/authentication/totp/disable\nPOST /api/v1/me/authentication/totp/recovery-codes\nPOST /api/v1/me/authentication/totp/setup\nPOST /api/v1/me/connectors\nPOST /api/v1/me/connectors/callback\nPOST /api/v1/me/connectors/{id}/connect\nPOST /api/v1/me/deletion\nPOST /api/v1/me/email/confirm\nPOST /api/v1/me/email/start\nPOST /api/v1/me/identities/eid",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/me",
+  "content": "POST /api/v1/me/identities/eid/start\nPOST /api/v1/me/identities/unlink\nPOST /api/v1/me/invitations/{id}\nPOST /api/v1/me/notifications/read-all\nPOST /api/v1/me/notifications/{id}/read\nPOST /api/v1/me/phone/confirm\nPOST /api/v1/me/phone/start\nPOST /api/v1/me/prompts\nPOST /api/v1/me/sessions/{id}/revoke\nPOST /api/v1/me/skills\nPOST /api/v1/me/skills/{id}\nPOST /api/v1/me/workspaces\nPOST /api/v1/me/workspaces/{id}/deletion\nPOST /api/v1/me/workspaces/{id}/leave\nPUT /api/v1/me/instructions\nPUT /api/v1/me/notifications/email-mutes/{kind}\nPUT /api/v1/me/preferences\nPUT /api/v1/me/prompts/{id}\nPUT /api/v1/me/username",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/members",
+  "content": "DELETE /api/v1/members/{id}\nPUT /api/v1/members/{id}/role\nPUT /api/v1/members/{id}/roles",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/oauth-clients",
+  "content": "DELETE /api/v1/oauth-clients/{clientID}\nDELETE /api/v1/oauth-clients/{clientID}/consents/{userID}\nDELETE /api/v1/oauth-clients/{clientID}/tokens\nGET /api/v1/oauth-clients/\nGET /api/v1/oauth-clients/audit\nGET /api/v1/oauth-clients/endpoints\nGET /api/v1/oauth-clients/scopes\nGET /api/v1/oauth-clients/signing-keys\nGET /api/v1/oauth-clients/{clientID}\nPOST /api/v1/oauth-clients/\nPOST /api/v1/oauth-clients/{clientID}/rotate-secret\nPUT /api/v1/oauth-clients/{clientID}",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/oauth2",
+  "content": "DELETE /api/v1/oauth2/grants/{client}\nGET /api/v1/oauth2/client-info\nGET /api/v1/oauth2/consent\nGET /api/v1/oauth2/grants\nPOST /api/v1/oauth2/consent",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/roles",
+  "content": "DELETE /api/v1/roles/{id}\nPOST /api/v1/roles\nPUT /api/v1/roles/{id}\nPUT /api/v1/roles/{id}/permissions",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/workspace",
+  "content": "DELETE /api/v1/workspace/consents/{client}\nGET /api/v1/workspace\nGET /api/v1/workspace/access\nGET /api/v1/workspace/apps\nGET /api/v1/workspace/consents\nGET /api/v1/workspace/instructions\nGET /api/v1/workspace/members\nGET /api/v1/workspace/plan\nPOST /api/v1/workspace/apps/{slug}/auto-update\nPOST /api/v1/workspace/apps/{slug}/disable\nPOST /api/v1/workspace/apps/{slug}/enable\nPOST /api/v1/workspace/apps/{slug}/install\nPOST /api/v1/workspace/apps/{slug}/upgrade\nPUT /api/v1/workspace\nPUT /api/v1/workspace/consents/{client}\nPUT /api/v1/workspace/instructions",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /.well-known/jwks.json",
+  "content": "GET /.well-known/jwks.json",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /.well-known/openid-configuration",
+  "content": "GET /.well-known/openid-configuration",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/ai",
+  "content": "GET /api/v1/ai/models\nPOST /api/v1/ai/stt\nPOST /api/v1/ai/tts",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/auth",
+  "content": "GET /api/v1/auth/apple/callback\nGET /api/v1/auth/apple/link\nGET /api/v1/auth/apple/start\nGET /api/v1/auth/facebook/callback\nGET /api/v1/auth/facebook/link\nGET /api/v1/auth/facebook/start\nGET /api/v1/auth/github/callback\nGET /api/v1/auth/github/link\nGET /api/v1/auth/github/start\nGET /api/v1/auth/google/callback\nGET /api/v1/auth/google/link\nGET /api/v1/auth/google/start\nGET /api/v1/auth/identity-binding/session\nGET /api/v1/auth/sso/callback\nGET /api/v1/auth/sso/config\nGET /api/v1/auth/sso/start\nGET /api/v1/auth/x/callback\nGET /api/v1/auth/x/link\nGET /api/v1/auth/x/start\nPOST /api/v1/auth/apple/callback\nPOST /api/v1/auth/eid/mock-approve\nPOST /api/v1/auth/eid/poll\nPOST /api/v1/auth/eid/qr\nPOST /api/v1/auth/eid/start\nPOST /api/v1/auth/eid/start-id\nPOST /api/v1/auth/identity-binding/consent\nPOST /api/v1/auth/identity-binding/eid/poll\nPOST /api/v1/auth/identity-binding/eid/start\nPOST /api/v1/auth/login\nPOST /api/v1/auth/login/second-factor\nPOST /api/v1/auth/logout\nPOST /api/v1/auth/logout-all\nPOST /api/v1/auth/passkey/begin\nPOST /api/v1/auth/passkey/finish\nPOST /api/v1/auth/workspace",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/catalog",
+  "content": "GET /api/v1/catalog/apps\nGET /api/v1/catalog/apps/{slug}\nGET /api/v1/catalog/apps/{slug}/history\nGET /api/v1/catalog/overview\nGET /api/v1/catalog/status\nPOST /api/v1/catalog/sync",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/mcp",
+  "content": "GET /api/v1/mcp/metadata\nPOST /api/v1/mcp",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/setup",
+  "content": "GET /api/v1/setup\nPOST /api/v1/setup/claim",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/shares",
+  "content": "GET /api/v1/shares/{token}",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /health",
+  "content": "GET /health",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/auth",
+  "content": "GET /oauth2/auth",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/logout",
+  "content": "GET /oauth2/logout\nPOST /oauth2/logout",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/userinfo",
+  "content": "GET /oauth2/userinfo\nPOST /oauth2/userinfo",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /ready",
+  "content": "GET /ready",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /api/v1/tabs",
+  "content": "POST /api/v1/tabs/{slug}",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/introspect",
+  "content": "POST /oauth2/introspect",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/register",
+  "content": "POST /oauth2/register",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/revoke",
+  "content": "POST /oauth2/revoke",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "API маршрут › /oauth2/token",
+  "content": "POST /oauth2/token",
+  "source": "backend/internal/server/testdata/routes.txt"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- admin.require_second_factor (bool, анхдагч \"true\", env ADMIN_REQUIRE_SECOND_FACTOR): Удирдлагын хуудас (/admin) зөвхөн нууц үгээс илүү баталгаатай нэвтэрсэн админд нээгдэнэ: passkey, e-ID, эсвэл нууц үг + баталгаажуулагч app (TOTP). Унтраавал нууц үг дангаараа хангалттай болно. Түгжигдвэл ADMIN_REQUIRE_SECOND_FACTOR=false орчны хувьсагчаар түр унтраана.\n\n- ai.assistant_registration (bool, анхдагч \"true\", env AI_ASSISTANT_REGISTRATION): AI туслах (Claude, ChatGPT, Gemini) өөрийгөө OAuth клиентээр бүртгүүлж болох эсэх (POST /oauth2/register, MCP-ийн холболтын эхний алхам). Унтраавал шинэ туслах холбогдохгүй (403 access_denied), нээлтийн баримтаас registration_endpoint хасагдана; өмнө бүртгүүлсэн туслахууд ажилласаар байна.\n\n- ai.data_policy (enum, анхдагч \"blind\", env AI_DATA_POLICY, сонголт: off, blind, public, local): Платформын өгөгдлөөс юу AI руу гарах вэ. off — юу ч гарахгүй, AI унтарна. blind — зөвхөн асуулт (РД, имэйл, утас/дансны дугаар хасагдсан), заавар, хэрэгслийн тайлбар; хэрэгслийн олсон зүйл загварт биш, хүнд шууд харагдана; орчуулга, дуу унтарна. public — blind дээр платформын нийтийн мэдлэг нэмэгдэнэ. local — бүгд, гэхдээ зөвхөн өөрийн сервер дээрх загвар руу (AI_LOCAL_BASE), сонгосон үйлчилгээ үзүүлэгч рүү биш. Сулруулахад (off → blind → public → local) шалтгаан заавал бичнэ.\n\n- ai.model (string, анхдагч \"\", env GEMINI_MODEL): Сонгосон үйлчилгээ үзүүлэгчийн аль загварыг асуух вэ. Хоосон бол анхдагч: gemini-2.5-flash, gpt-4o-mini, claude-sonnet-5-5, deepseek-chat, qwen-plus. Gemini-ээс өөр үйлчилгээ үзүүлэгчид gemini-гээр эхэлсэн нэр (GEMINI_MODEL) үл тоогдоно.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- ai.models (string, анхдагч \"\", env AI_MODELS): Хэрэглэгч чат бүрт сонгож болох нэмэлт загварууд, таслалаар: provider:model (жишээ нь anthropic:claude-sonnet-5-5, openai:gpt-4o-mini). Түлхүүр нь тавигдаагүй үйлчилгээ үзүүлэгч харагдахгүй. Хоосон бол зөвхөн ai.provider / ai.model.\n\n- ai.provider (enum, анхдагч \"gemini\", env AI_PROVIDER, сонголт: gemini, openai, anthropic, deepseek, qwen): Copilot, орчуулга, бичвэрт буулгалт аль үйлчилгээ үзүүлэгчийн загварыг асуух вэ. Сонгосон үйлчилгээ үзүүлэгчийн API түлхүүр тавигдсан байх ёстой. Дуу хоолой (TTS) болон дуут асуулт зөвхөн Gemini-д ажиллана. Юу явахыг ai.data_policy шийднэ — дуу, орчуулга тэнд унтарч болно.\n\n- ai.tts_model (string, анхдагч \"gemini-2.5-flash-preview-tts\", env GEMINI_TTS_MODEL): Дуут боломжуудын асуудаг Gemini загвар. Preview загвар хаагдвал 404 буцаадаг бөгөөд түүнийг deploy хийхгүйгээр энд солино.\n\n- api.requests_per_minute (int, анхдагч \"1200\", env API_REQUESTS_PER_MINUTE): Нэвтэрсэн хэрэглэгч минутад API-д хэдэн хүсэлт илгээж болох (бүх төхөөрөмж, бүх replica нийлээд). Хэтэрвэл 429. 0 бол хязгааргүй. Redis-гүй үед үйлчлэхгүй.\n\n- apps.isolation (enum, анхдагч \"enforce\", env APPS_ISOLATION, сонголт: warn, enforce): Апп-ыг платформоос тусгаарлах дүрмүүд. warn — дүрэм бүрийг шалгаж, зөрчлийг логт, app_isolation_violations_total-д, тохиргооны анхааруулгад бичнэ, гэхдээ хэрэгжүүлэхгүй (багц, app-ын tab өмнөх шигээ ажиллана). enforce — хэрэгжүүлнэ: багцын контейнер uid 65532, swap-гүй, анхдагч 1 CPU / 512 MB; package.public-д зарлаагүй /public/ зам 404; багцын HTML/SVG/XML sandbox CSP-тэй; суулгацын өөрийн site дээрх app-ын tab нээгдэхгүй. Анхдагч enforce; хуучин багц эвдэрвэл түр warn болгож, анхааруулга алга болмогц буцаана.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- auth.apple_login (bool, анхдагч \"false\", env AUTH_APPLE_LOGIN): Apple-ээр нэвтрэх товч гарах эсэх. Түлхүүрүүд (auth.apple_client_id, auth.apple_team_id, auth.apple_key_id, auth.apple_private_key) бүгд тохируулсан үед л нөлөөтэй. Унтраавал Apple-ээр нэвтрэх, холбох API ч татгалзана.\n\n- auth.eid_login (bool, анхдагч \"true\", env AUTH_EID_LOGIN): Нэвтрэх картанд e-ID-гаар нэвтрэх хэсэг гарах эсэх. Унтраавал e-ID нэвтрэлтийн API ч татгалзана. Хоёр арга хоёулаа унтарсан бол e-ID асаалттай гэж тооцогдоно.\n\n- auth.facebook_login (bool, анхдагч \"false\", env AUTH_FACEBOOK_LOGIN): Facebook-ээр нэвтрэх товч гарах эсэх. Түлхүүрүүд (auth.facebook_client_id, auth.facebook_client_secret) бүгд тохируулсан үед л нөлөөтэй. Унтраавал Facebook-ээр нэвтрэх, холбох API ч татгалзана.\n\n- auth.github_login (bool, анхдагч \"false\", env AUTH_GITHUB_LOGIN): GitHub-ээр нэвтрэх товч гарах эсэх. Түлхүүрүүд (auth.github_client_id, auth.github_client_secret) бүгд тохируулсан үед л нөлөөтэй. Унтраавал GitHub-ээр нэвтрэх, холбох API ч татгалзана.\n\n- auth.google_allowed_domains (string, анхдагч \"\", env GOOGLE_LOGIN_ALLOWED_DOMAINS): Google-ээр нэвтэрч болох и-мэйлийн домэйнууд, таслалаар (жишээ: gerege.mn, dgov.mn). Хоосон бол домэйн шалгахгүй — зөвхөн бүртгэлтэй данс руу нэвтэрнэ.\n\n- auth.google_login (bool, анхдагч \"true\", env AUTH_GOOGLE_LOGIN): Google-ээр нэвтрэх товч гарах эсэх. Түлхүүр auth.google_client_id (эсвэл GOOGLE_LOGIN_CLIENT_ID) тохируулсан үед л нөлөөтэй. Унтраавал Google-ээр нэвтрэх, холбох API ч татгалзана.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- auth.passkey_login (bool, анхдагч \"false\", env AUTH_PASSKEY_LOGIN): Нэвтрэх картанд «Passkey-ээр нэвтрэх» товч гарах эсэх; цөмд анхдагчаар унтраалттай. Унтраалттай үед passkey-ээр нэвтрэх API татгалзана; бүртгэсэн passkey-үүд устахгүй. auth.username_login унтраалттай бол passkey ч унтарна.\n\n- auth.signin_landing (enum, анхдагч \"home\", env AUTH_SIGNIN_LANDING, сонголт: home, team): Нэвтэрсний дараа сесс хаана нээгдэх вэ: home — хүний өөрийн гэр (Хувь хүн); workspace — хамгийн эртний гишүүн байгууллага, аль ч байгууллагад гишүүн биш бол гэр. Байгууллага хоорондын сэлгэгч аль ч тохиолдолд хэвээр.\n\n- auth.username_login (bool, анхдагч \"false\", env AUTH_USERNAME_LOGIN): Нэвтрэх картанд нэвтрэх нэр (эсвэл и-мэйл) ба нууц үгээр нэвтрэх хэсэг гарах эсэх. Цөмд анхдагчаар унтраалттай (e-ID бол нэвтрэх арга); distribution AUTH_USERNAME_LOGIN=true эсвэл админ энд асаана. Унтраалттай үед /auth/login, нууц үг, нэвтрэх нэр, хоёр шатлалт баталгаажуулалт тохируулах API татгалзана.\n\n- auth.x_login (bool, анхдагч \"false\", env AUTH_X_LOGIN): X-ээр нэвтрэх товч гарах эсэх. Түлхүүрүүд (auth.x_client_id, auth.x_client_secret) бүгд тохируулсан үед л нөлөөтэй. Унтраавал X-ээр нэвтрэх, холбох API ч татгалзана.\n\n- brand.name (string, анхдагч \"Gerege Nexus\", env BRAND_NAME): Энэ суулгац өөрийгөө юу гэж нэрлэх вэ. API нь хүний өмнө нэр тавьдаг хоёр газарт үйлчилнэ: e-ID-гийн зөвшөөрлийн цонх, мөн иргэний бүртгэл холбох амжилтгүй болсон үеийн мессеж. Хөтчийн апп өөрийн хуулбарыг уншина (BRAND_NAME).\n\n- catalog.sync_interval (duration, анхдагч \"1h\", env CATALOG_SYNC_INTERVAL): Апп сторын каталогийг хэдэн хугацаа тутам registry-ээс шинэчлэх вэ.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- oauth.redirect_hosts (string, анхдагч \"open.gerege.mn\", env OAUTH_REDIRECT_HOSTS): App-ын нэвтрэлт буцааж болох домэйнууд, таслалаар (жишээ: open.gerege.mn, app.example.mn). Яг таарах нэр; дэд домэйн өвлөхгүй. localhost үргэлж зөвшөөрөгдөнө. Хөгжүүлэгчийн app шинэ домэйн хэрэгтэй бол энд нэмнэ.\n\n- observability.alertmanager_url (string, анхдагч \"\", env ALERTMANAGER_URL): Идэвхтэй дохиог (Alertmanager) хаанаас уншихыг заана. Хоосон бол тохируулаагүй.\n\n- observability.grafana_url (string, анхдагч \"\", env GRAFANA_URL): Хяналтын самбар (Grafana) руу чиглэсэн холбоос хаашаа заахыг тодорхойлно. Хоосон бол холбоос гарахгүй.\n\n- observability.prometheus_url (string, анхдагч \"\", env PROMETHEUS_URL): Энэ суулгацын хэмжүүрийг (Prometheus) хаанаас уншихыг заана. Хоосон бол тохируулаагүй гэсэн үг.\n\n- platform.access_mode (enum, анхдагч \"public\", env PLATFORM_ACCESS_MODE, сонголт: private, public): Хаалттай (private) горимд зөвхөн урьдчилан бүртгэгдсэн хүн нэвтэрнэ: e-ID, SSO-гоор баталгаажсан ч бүртгэлгүй хүнд шинэ данс үүсэхгүй. Нээлттэй (public) горимд анх удаа нэвтэрсэн хүнд данс автоматаар үүснэ.\n\n- platform.edge_views (bool, анхдагч \"false\"): Ажлын орчны зүүн самбарт edge харагдацын (desktop, mobile, kiosk) товч гаргах эсэх. Асаавал гэрэл/харанхуй горимын товчны оронд платформын цонхны дүрс гарч, дарахад харагдац бүр карт болж, картаа дарахад бүтэн дэлгэцээр нээгдэнэ.\n\n- platform.launched (bool, анхдагч \"true\"): Нийтийн сайт нээлттэй эсэх. Анхны тохиргоо үүнийг хаадаг; админ энд нээнэ. Хаалттай үед хэн ч нэвтэрч чадахгүй, сайт «Тохиргоо хийгдэж байна» гэж харуулна.\n\n- platform.maintenance (bool, анхдагч \"false\"): Платформ даяар зөвхөн унших горим. Хэрэглэгчид нэвтэрч, харж чадах ч юу ч өөрчилж чадахгүй. Админы хуудас (/admin) үүнд хамаарахгүй.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын тохиргоо (/admin)",
+  "content": "- platform.maintenance_message (string, анхдагч \"\"): Засварын горимд хэрэглэгчдэд харагдах мессеж. Хоосон бол ерөнхий текст.\n\n- session.idle_timeout (duration, анхдагч \"90m\", env SESSION_IDLE_TIMEOUT): Session хэдэн хугацаанд ашиглагдаагүй бол дуусах вэ. 0 нь хугацаагүй.\n\n- session.ttl (duration, анхдагч \"12h\", env SESSION_TTL): Нэг нэвтрэлтийн session ашиглагдсан эсэхээс үл хамааран хэдэн хугацааны дараа дуусах вэ. 1h-ээс 2160h (90 хоног) хооронд. Зөвхөн шинээр нэвтрэхэд үйлчилнэ — байгаа session анхны хугацаагаараа дуусна.\n\n- signing.personal_named_signer (bool, анхдагч \"false\", env SIGNING_PERSONAL_NAMED_SIGNER): e-ID холбоогүй бүртгэл өөрийн гэртээ (Хувь хүн) гарын үсэг зурахдаа регистрийн дугаар (signer_id) бичиж болох эсэх. Унтраалттай үед гэрт зөвхөн бүртгэлд холбогдсон e-ID-ээрээ зурна — өөр хүний утас руу PIN2 хүсэлт явуулах боломжгүй. Асаавал өөр Nexus бүртгэлд холбогдсон дугаар хэвээр татгалзагдана.",
+  "source": "backend/internal/platform/settings"
+ },
+ {
+  "title": "Платформын нууц түлхүүрүүд (credentials, /admin)",
+  "content": "- ai.anthropic_api_key (env ANTHROPIC_API_KEY): Anthropic (Claude)-ийн түлхүүр. AI үйлчилгээ үзүүлэгч anthropic үед Copilot, орчуулга үүгээр ажиллана.\n\n- ai.deepseek_api_key (env DEEPSEEK_API_KEY): DeepSeek-ийн түлхүүр. AI үйлчилгээ үзүүлэгч deepseek үед Copilot, орчуулга үүгээр ажиллана.\n\n- ai.gemini_api_key (env GEMINI_API_KEY): Google AI Studio-гийн түлхүүр. Байхгүй бол Copilot, дуу, орчуулга унтарна.\n\n- ai.openai_api_key (env OPENAI_API_KEY): OpenAI (GPT)-ийн түлхүүр. AI үйлчилгээ үзүүлэгч openai үед Copilot, орчуулга үүгээр ажиллана.\n\n- ai.qwen_api_key (env DASHSCOPE_API_KEY): Alibaba DashScope (Qwen)-ийн олон улсын түлхүүр. AI үйлчилгээ үзүүлэгч qwen үед Copilot, орчуулга үүгээр ажиллана.\n\n- auth.apple_client_id (env APPLE_LOGIN_CLIENT_ID): Apple-ийн Services ID (жишээ: mn.gerege.login). Байхгүй бол Apple-ээр нэвтрэх товч гарахгүй.\n\n- auth.apple_key_id (env APPLE_LOGIN_KEY_ID): Sign in with Apple түлхүүрийн Key ID (10 тэмдэгт).\n\n- auth.apple_private_key (env APPLE_LOGIN_PRIVATE_KEY): Sign in with Apple-ийн .p8 түлхүүрийн агуулга (PEM). Мөр шилжилтгүй буулгасан ч болно.\n\n- auth.apple_team_id (env APPLE_LOGIN_TEAM_ID): Apple Developer багийн ID (10 тэмдэгт). Apple-ийн client secret JWT-г үүгээр гаргана.\n\n- auth.facebook_client_id (env FACEBOOK_LOGIN_CLIENT_ID): Facebook аппын App ID. Байхгүй бол Facebook-ээр нэвтрэх товч гарахгүй.\n\n- auth.facebook_client_secret (env FACEBOOK_LOGIN_CLIENT_SECRET): Facebook аппын App Secret.\n\n- auth.github_client_id (env GITHUB_LOGIN_CLIENT_ID): GitHub OAuth аппын Client ID. Байхгүй бол GitHub-ээр нэвтрэх товч гарахгүй.\n\n- auth.github_client_secret (env GITHUB_LOGIN_CLIENT_SECRET): GitHub OAuth аппын Client Secret.",
+  "source": "backend/internal/platform/credentials"
+ },
+ {
+  "title": "Платформын нууц түлхүүрүүд (credentials, /admin)",
+  "content": "- auth.google_client_id (env GOOGLE_LOGIN_CLIENT_ID): Google-ээр нэвтрэх товчны OAuth Client ID (Drive, Meet холбогчийн client-оос тусдаа). Буцах хаяг (Authorized redirect URI): суулгацын хаяг + /api/v1/auth/google/callback. Байхгүй бол Google-ээр нэвтрэх товч гарахгүй.\n\n- auth.google_client_secret (env GOOGLE_LOGIN_CLIENT_SECRET): Google-ээр нэвтрэх товчны OAuth Client Secret.\n\n- auth.x_client_id (env X_LOGIN_CLIENT_ID): X (Twitter) аппын OAuth 2.0 Client ID. Байхгүй бол X-ээр нэвтрэх товч гарахгүй.\n\n- auth.x_client_secret (env X_LOGIN_CLIENT_SECRET): X аппын OAuth 2.0 Client Secret (confidential client).\n\n- eid.rp_secret (env EID_RP_SECRET): Relying party-ийн API нууц. EID_ACCOUNT_KEY тавиагүй суулгацад e-ID дансны түлхүүр болдог тул солихоос өмнө EID_ACCOUNT_KEY-г одоогийн утгаар тавина.\n\n- eid.rp_uuid (env EID_RP_UUID): e-ID Mongolia-д бүртгүүлсэн relying party-ийн UUID. Байхгүй бол e-ID-ээр нэвтрэх, гарын үсэг зурах унтарна.\n\n- email.verify_api_key (env EMAIL_VERIFY_API_KEY): И-мэйл баталгаажуулах үйлчилгээний түлхүүр. Урилга, нууц үг сэргээх, и-мэйл баталгаажуулалт үүгээр илгээгдэнэ; байхгүй бол юу ч илгээгдэхгүй.\n\n- gerege.api_key (env GEREGE_API_KEY): Gerege API Gateway (api.gerege.mn)-ийн түлхүүр. Байгууллагыг регистрээр бүртгэх, админыг хайх, платформын и-мэйл, утас баталгаажуулах SMS үүгээр явна; байхгүй бол байгууллага нээгдэхгүй, и-мэйл, SMS илгээгдэхгүй.\n\n- gerege.email_sender_id (env GEREGE_EMAIL_SENDER_ID): Gerege API Gateway-ийн и-мэйл илгээгчийн дугаар (sender_id). Байхгүй бол тайлан, мэдэгдэл, и-мэйл солих код илгээгдэхгүй.",
+  "source": "backend/internal/platform/credentials"
+ }
+]

@@ -1,0 +1,47 @@
+import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router';
+import { request } from '../lib/api';
+import { useT } from '../lib/i18n';
+import { Markdown } from '../chat/Markdown';
+import { stamp } from '../lib/date';
+import { Failure, Loading } from '../ui';
+
+type Shared = { title: string; created_at: string; messages: { role: 'user' | 'assistant'; content: string }[] };
+
+/** Shared is a conversation someone shared: a read-only snapshot of one branch. */
+export function Shared() {
+  const t = useT();
+  const { token = '' } = useParams();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['share', token],
+    queryFn: () => request<Shared>('GET', `/shares/${encodeURIComponent(token)}`),
+    retry: false,
+  });
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+        {isLoading && <Loading className="" />}
+        <Failure error={error} className="" />
+        {data && (
+          <>
+            <header>
+              <h1 className="text-2xl font-bold">{data.title || t('shell.new')}</h1>
+              <p className="text-sm text-ink-muted">{t('share.snapshot', { date: stamp(data.created_at) })}</p>
+            </header>
+            {data.messages.map((m, i) =>
+              m.role === 'user' ? (
+                <article key={i} className="flex justify-end">
+                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-accent px-5 py-3">{m.content}</div>
+                </article>
+              ) : (
+                <article key={i} className="rounded-3xl bg-bubble px-5 py-4 md:px-6">
+                  <Markdown text={m.content} />
+                </article>
+              ),
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

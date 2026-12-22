@@ -1,0 +1,35 @@
+{
+  "id": "mn.gerege.notes",
+  "type": "external",
+  "name": "Notes",
+  "version": "1.0.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": ["user", "workspace"],
+  "external": {
+    "launch_url": "https://notes.gerege.mn/",
+    "sso_client_id": "app_gerege_notes",
+    "scopes": ["openid", "profile"],
+    "redirect_uris": ["https://notes.gerege.mn/callback"],
+    "embed": "iframe",
+    "health_url": "https://notes.gerege.mn/healthz",
+    "mcp_url": "https://notes.gerege.mn/mcp"
+  },
+  "permissions": [
+    {
+      "code": "notes.read",
+      "name": "Open Notes",
+      "description": "Allows opening Notes and letting the assistant read and write a person's own notes"
+    }
+  ],
+  "menus": [
+    {
+      "id": "notes_home",
+      "label": "Notes",
+      "labels": { "mn": "Тэмдэглэл" },
+      "external_url": "https://notes.gerege.mn/",
+      "icon": "notebook-pen",
+      "order": 20
+    }
+  ]
+}

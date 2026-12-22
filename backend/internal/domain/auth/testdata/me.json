@@ -1,0 +1,22 @@
+{
+  "id": "5c0f6f0e-3b1a-4d52-9a7e-2f4b8c1d9e10",
+  "workspace_id": "9d2e4a71-0c5b-4f3a-8b6d-7e1f2a3c4b5d",
+  "workspace_name": "Батболд",
+  "workspace_slug": "home-5c0f6f0e3b1a4d529a7e2f4b8c1d9e10",
+  "workspace_type": "personal",
+  "name": "Батболд",
+  "email": "batbold@example.mn",
+  "username": "",
+  "has_password": false,
+  "created_at": "2026-12-01T09:00:00Z",
+  "is_admin": false,
+  "is_root": false,
+  "administers": false,
+  "permissions": [],
+  "notices": [
+    { "kind": "maintenance", "title": "Засвар 22:00 цаг хүртэл: одоогоор зөвхөн унших боломжтой.", "body": "" },
+    { "kind": "warning", "title": "Баасан гарагт шинэчлэл хийнэ", "body": "20:00–21:00 цагт удаан байж магадгүй." },
+    { "kind": "info", "title": "Шинэ хувилбар гарлаа", "body": "" }
+  ],
+  "edge_views": false
+}

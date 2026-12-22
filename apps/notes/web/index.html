@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тэмдэглэл</title>
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<main>
+  <h1>Тэмдэглэл</h1>
+  <p id="status" role="status">Ачаалж байна…</p>
+  <form id="add" hidden>
+    <label for="body">Шинэ тэмдэглэл</label>
+    <textarea id="body" maxlength="4000" rows="3" required></textarea>
+    <button type="submit">Хадгалах</button>
+  </form>
+  <ul id="notes" aria-label="Тэмдэглэлүүд"></ul>
+</main>
+<script src="notes.js" type="module"></script>
+</body>
+</html>

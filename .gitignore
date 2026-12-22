@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.test
+*.out
+coverage.*
+/backend/bin/
+/apps/notes/notes
