@@ -44,10 +44,11 @@ func EIDTransport() http.RoundTripper {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if transport.TLSClientConfig == nil {
-		// The platform sets the floor on the default transport; a program that
-		// has not gets the same one here.
-		transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS13}
+		transport.TLSClientConfig = &tls.Config{}
 	}
+	// The CA takes mutual TLS over 1.3 only, so a deployment that lowers the
+	// floor for some other system (OUTBOUND_TLS_MIN_VERSION) does not lower it here.
+	transport.TLSClientConfig.MinVersion = tls.VersionTLS13
 	transport.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		pair, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {

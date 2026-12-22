@@ -1,70 +1,113 @@
 # Gerege Nexus
 
+**Монгол** · [English](README.en.md)
+
 [![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)
-[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
+[![Лиценз: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
 
-A platform for digital public services: one sign-in, workspaces for people and
-organisations, an app registry with OAuth 2.0 / OpenID Connect, consent, an
-assistant that works through the apps a person let in, files, notifications and
-an audit trail. Go and PostgreSQL behind a React application, in one container.
+Төрийн болон олон нийтийн цахим үйлчилгээнд зориулсан нээлттэй эхийн платформ.
+Иргэн, байгууллага нэг удаа нэвтрээд бүх үйлчилгээгээ нэг дороос ашиглана.
+Үйлчилгээ хөгжүүлэгч нэвтрэлт, эрх, зөвшөөрөл, бүртгэлийг дахин бичихгүй,
+платформоос авна.
 
-It is being built towards the [GovStack](https://govstack.global) building block
-specifications. [docs/GOVSTACK.md](docs/GOVSTACK.md) says which requirements are
-met, with the evidence, and which are not yet. It has not been assessed by
-GovStack.
+Платформыг [GovStack](https://govstack.global)-ийн building block-ийн шаардлагад
+нийцүүлэн хөгжүүлж байна. Аль шаардлагыг хангасан, юугаар нотлохыг
+[docs/GOVSTACK.md](docs/GOVSTACK.md)-д бичсэн. Энэ нь бидний өөрийн үнэлгээ бөгөөд
+GovStack-ийн баг хянаагүй.
 
-## Try it
+## Юу хийж чадах вэ
 
-You need Docker with Compose, and `openssl`.
+| Чадвар | Тайлбар |
+| --- | --- |
+| Нэвтрэлт | e-ID Mongolia, passkey, нууц үг ба нэг удаагийн код (TOTP), Google, Apple, Facebook, X, GitHub |
+| Workspace | Хүн бүр хувийн, байгууллага бүр багийн орон зайтай. Гишүүн, үүрэг, урилга workspace бүрт тусдаа |
+| App-ын бүртгэл | Гуравдагч этгээдийн app OAuth 2.0 ба OpenID Connect-ээр холбогдоно. App-ыг хаана ч байршуулж болно |
+| Зөвшөөрөл | App ямар мэдээлэл авахыг хүн өөрөө шийднэ, хүссэн үедээ цуцална |
+| Туслах | Хүний зөвшөөрсөн app, холболтоор дамжуулан ажилладаг AI туслах. Загварыг админ сонгоно, дотоод загвар ч болно |
+| Файл, мэдэгдэл | Ярианд файл хавсаргах, хайх, хуваалцах; нээлттэй хуудсанд шууд хүрэх мэдэгдэл |
+| Аудит | Хэн, хэзээ, юу өөрчилснийг гинжилсэн бүртгэлд хадгална |
+
+Go болон PostgreSQL дээр ажиллах API нь React вэб хуудсаа өөрөө үйлчилдэг тул бүх зүйл
+нэг container-т багтана. Бүтцийг [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)-д
+тайлбарласан.
+
+## Туршиж үзэх
+
+Compose-той Docker болон `openssl` хэрэгтэй.
 
 ```sh
-cp .env.example deploy/.env          # set the four secrets and the address
+git clone https://github.com/gerege-systems/nexus-govstack.git
+cd nexus-govstack
+cp .env.example deploy/.env          # дөрвөн нууц утга, хаягаа бөглөнө
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has every step, setting and check.
+Анхны админаа үүсгэх, бүх тохиргоо, шалгах жагсаалтыг
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)-ээс үзнэ үү.
 
-## Develop
+## Хөгжүүлэх
 
-You need Go 1.26, Node.js 24 and PostgreSQL 18.
+Go 1.26, Node.js 24, PostgreSQL 18 хэрэгтэй.
 
 ```sh
+# API ба түүний тестүүд
 createdb nexus_platform_test
 cd backend
 export TEST_DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/nexus_platform_test?sslmode=disable'
 DATABASE_URL=$TEST_DATABASE_URL MIGRATIONS_DIR=db/migrations go run ./cmd/migrate
 make test
 
+# Вэб
 cd ../web
 npm ci && npm test && npm run build
 ```
 
-## Where things are
+API-г өөрийн машин дээр туршилтын өгөгдөлтэй асаах:
 
-| Path | What |
+```sh
+createdb nexus
+cd backend
+export ENVIRONMENT=development SEED_DEMO_DATA=true WEB_DIR=../web/dist \
+  DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/nexus?sslmode=disable'
+MIGRATIONS_DIR=db/migrations go run ./cmd/migrate
+APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8080
+```
+
+`SEED_DEMO_DATA` нь нууц үг нь нийтэд ил туршилтын данс үүсгэдэг
+(`backend/internal/server/seed.go`). Production орчинд үл тоомсорлоно.
+
+## Юу хаана байна
+
+| Зам | Агуулга |
 | --- | --- |
-| `backend/internal/domain` | What the platform does, a package for each area |
-| `backend/internal/platform` | What every area uses: database guard, security, telemetry |
-| `backend/pkg` | The public Go API for apps and distributions |
-| `backend/db/migrations` | The schema and the tests of its guarantees |
-| `web` | The React application |
-| `apps/notes` | An example app on the same terms as anyone's |
-| `deploy` | Compose file, TLS proxy, backup and restore |
+| `backend/internal/domain` | Платформын хийдэг ажил, чиглэл бүр нэг package |
+| `backend/internal/platform` | Бүх чиглэлийн ашигладаг суурь: өгөгдлийн сангийн хамгаалалт, аюулгүй байдал, хэмжилт |
+| `backend/pkg` | App болон distribution бичихэд зориулсан нээлттэй Go API |
+| `backend/db/migrations` | Өгөгдлийн сангийн бүтэц, түүний баталгааг шалгах тестүүд |
+| `web` | React вэб |
+| `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |
+| `catalog` | Дагалдах app-ын каталог |
+| `deploy` | Compose файл, TLS proxy, нөөцлөх ба сэргээх скрипт |
 
-## Documentation
+## Баримт
 
-| Document | About |
+Бүх баримт монгол, англи хоёр хэлтэй. Монгол хувилбар нь `НЭР.md`, англи нь `НЭР.en.md`.
+
+| Баримт | Хэнд, юунд |
 | --- | --- |
-| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, configuring, upgrading, rolling back |
-| [OPERATIONS.md](docs/OPERATIONS.md) | Backups, restoring, keys, logs, monitoring |
-| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |
-| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack requirements and evidence |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests |
-| [Security policy](.github/SECURITY.md) | Reporting a vulnerability |
-| [CHANGELOG.md](CHANGELOG.md) | What changed for operators and callers |
-| [SECURITY.md](docs/SECURITY.md), [APPS.md](docs/APPS.md), [NAMING.md](docs/NAMING.md) | Threat model, apps, naming (in Mongolian) |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Бүтэц, хүсэлтийн зам, өгөгдөл хэрхэн тусгаарлагддаг |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Суулгах, тохируулах, шинэчлэх, буцаах |
+| [OPERATIONS.md](docs/OPERATIONS.md) | Нөөцлөх, сэргээх, түлхүүр, лог, хяналт, гэмтэл засах |
+| [APPS.md](docs/APPS.md) | App бичиж холбох |
+| [openapi.json](docs/openapi.json) | HTTP API, router-ээс үүсгэсэн |
+| [NAMING.md](docs/NAMING.md) | Route, талбар, хүснэгтийн нэрлэлт |
+| [SECURITY.md](docs/SECURITY.md) | Аюулын загвар, хамгаалалт, шалгалтын үр дүн |
+| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack-ийн шаардлага ба нотолгоо |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Салбар, код бичих хэв маяг, тест |
+| [Аюулгүй байдлын бодлого](.github/SECURITY.md) | Эмзэг байдал мэдээлэх |
+| [CHANGELOG.md](CHANGELOG.md) | Хувилбар бүрийн өөрчлөлт |
 
-## Licence
+## Лиценз
 
-[Apache License 2.0](LICENSE). Copyright 2026 Gerege Systems Development Team and
+[Apache License 2.0](LICENSE). Copyright 2026 Gerege Systems Development Team,
 Gerege Nomadica Foundation.

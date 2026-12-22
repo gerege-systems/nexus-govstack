@@ -1,44 +1,58 @@
-# Operations
+# Ажиллуулах
 
-## Backups
+**Монгол** · [English](OPERATIONS.en.md)
 
-Everything the platform keeps is in PostgreSQL, uploaded files included. Redis
-holds only what can be made again.
+Суулгацыг хариуцаж ажиллуулдаг хүнд зориулсан. Суулгах, шинэчлэхийг
+[DEPLOYMENT.md](DEPLOYMENT.md)-ээс үзнэ. Доор `docker compose …` гэснийг
+`docker compose -f deploy/docker-compose.yml` гэж ойлгоно.
+
+## Юуг хэзээ хийх вэ
+
+| Давтамж | Ажил |
+| --- | --- |
+| Өдөр бүр | Шөнийн нөөц хийгдэж, серверээс гадагш хуулагдсаныг шалгах |
+| Долоо хоног бүр | Логийн `ERROR` мөр, `/admin` дэх анхааруулга, дискний сул зайг харах |
+| Сар бүр | Шинэ хувилбар, серверийн шинэчлэлийг суулгах; e-ID-ийн mTLS гэрчилгээний дуусах хугацааг харах; хэн админ болохыг нягтлах |
+| Гурван сар тутам | Нөөцийг сэргээж үзэж, зарцуулсан хугацааг тэмдэглэх |
+| Жил бүр, эсвэл сэжиг гарвал | Түлхүүрүүдийг солих |
+
+## Нөөцлөх
+
+Платформын хадгалдаг бүх зүйл, хавсаргасан файл хүртэл PostgreSQL-д бий. Redis-д зөвхөн
+дахин үүсгэж болох зүйл байна.
 
 | | |
 | --- | --- |
-| What | The whole database, as a compressed `pg_dump` archive with a SHA-256 beside it |
-| How often | Every day, and before every upgrade. Up to 24 hours of data can be lost; for less, add continuous archiving (WAL) |
-| Where | A directory outside the database host, encrypted, readable by operators only |
-| Kept | 14 days, `KEEP_DAYS` |
-| Time to recover | Aim for one hour. The restore itself takes seconds for a small database and grows with its size: write down what yours takes at each drill |
-| Tested | On every change, by the `restore` job in CI, and by you every three months on a real backup |
+| Юуг | Өгөгдлийн санг бүтнээр, шахсан `pg_dump` архиваар, хажууд нь SHA-256 |
+| Хэзээ | Өдөр бүр, шинэчлэхийн өмнө. 24 цаг хүртэлх өгөгдөл алдагдаж болно; үүнийг багасгах бол WAL архивлалт нэмнэ |
+| Хаана | Өгөгдлийн сангийн серверээс гадна, шифрлэсэн, зөвхөн оператор уншдаг хавтас |
+| Хадгалах | 14 хоног, `KEEP_DAYS` |
+| Сэргээх хугацаа | Нэг цагийн дотор гэж зорино. Жижиг сан хэдэн секундэд сэргэдэг, хэмжээг дагаад уртсана. Туршилт бүрт өөрийнхийгөө тэмдэглэ |
+| Туршилт | Өөрчлөлт бүрд CI-ийн `restore` ажил; гурван сар тутам та бодит нөөц дээр |
 
-`deploy/backup.sh` needs the owner's URL, because `pg_dump` refuses to leave out rows
-that row-level security hides from the API's role, and the client tools of the
-server's major version. Put the password in `~/.pgpass` rather than in the URL.
-From cron on the Compose host:
+`deploy/backup.sh`-д эзэмшигчийн хаяг хэрэгтэй. Row-level security API-ийн эрхээс нуудаг
+мөрийг `pg_dump` алгасахгүй, татгалздаг. Мөн сервертэй ижил major хувилбарын client
+хэрэгсэл хэрэгтэй. Нууц үгийг хаягт биш, `~/.pgpass`-д бичнэ. Compose сервер дээр cron-оор:
 
 ```cron
 15 18 * * * cd /opt/nexus && docker compose -f deploy/docker-compose.yml run --rm --no-deps -T -v /var/backups/nexus:/backups -v ./deploy:/deploy:ro -e PGPASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' deploy/.env)" -e DATABASE_URL=postgres://postgres@postgres/nexus --entrypoint /deploy/backup.sh postgres /backups
 ```
 
-Then copy the directory off the host.
+Дараа нь хавтсыг серверээс гадагш хуулна.
 
-**`INTEGRATION_ENCRYPTION_KEY` is not in the backup.** Keep it in a secret manager,
-apart from the backups. With the backup but not the key, stored credentials and
-signing keys cannot be read: they have to be entered and made again. Whoever has
-both can read everything.
+**`INTEGRATION_ENCRYPTION_KEY` нөөцөд ордоггүй.** Нөөцөөс тусад нь secret manager-т
+хадгална. Нөөц байгаа ч түлхүүргүй бол хадгалсан түлхүүр, гарын үсгийн түлхүүрийг унших
+боломжгүй, шинээр оруулж, үүсгэнэ. Хоёуланг нь эзэмшсэн хүн бүгдийг уншиж чадна.
 
-## Restore
+## Сэргээх
 
-`deploy/restore.sh` never writes to an existing database. It makes a new one, with
-the roles, grants and settings that `pg_dump` leaves out, so you can look at the
-result before anybody uses it.
+`deploy/restore.sh` байгаа өгөгдлийн сан руу хэзээ ч бичихгүй. `pg_dump`-ийн орхидог эрх,
+зөвшөөрөл, тохиргоотой нь хамт шинэ сан үүсгэдэг тул хэн нэг нь ашиглахаас өмнө үр дүнг
+шалгаж болно.
 
-1. Stop the API, so nothing more is written to the old database:
+1. Хуучин санд дахин юм бичихгүйн тулд API-г зогсооно:
    `docker compose -f deploy/docker-compose.yml stop backend`.
-2. Restore:
+2. Сэргээнэ:
 
    ```sh
    docker compose -f deploy/docker-compose.yml run --rm --no-deps -T \
@@ -47,75 +61,98 @@ result before anybody uses it.
      --entrypoint /deploy/restore.sh postgres /backups/nexus-20260102T030405Z.dump nexus_restored
    ```
 
-   It checks the SHA-256 and prints the schema version, the number of accounts and
-   workspaces, and the time of the last audit event. Compare them with what you expect.
-3. On a new server, give the API's role its password:
+   SHA-256-г шалгаж, бүтцийн хувилбар, данс ба workspace-ийн тоо, аудитын сүүлийн
+   бүртгэлийн цагийг хэвлэнэ. Хүлээж байсантайгаа тулгана.
+3. Шинэ сервер дээр API-ийн эрхэд нууц үг өгнө:
    `ALTER ROLE gerege_nexus_api PASSWORD '…'`.
-4. Put the restored database in place, keeping the old one until you are sure:
+4. Сэргээсэн санг байранд нь тавина. Итгэлтэй болтлоо хуучныг үлдээнэ:
 
    ```sql
    ALTER DATABASE nexus RENAME TO nexus_old;
    ALTER DATABASE nexus_restored RENAME TO nexus;
    ```
 
-5. `docker compose -f deploy/docker-compose.yml up -d`, then go through the checks in
-   [DEPLOYMENT.md](DEPLOYMENT.md#verify).
+5. `docker compose -f deploy/docker-compose.yml up -d` ажиллуулж,
+   [DEPLOYMENT.md](DEPLOYMENT.md#шалгах)-ийн шалгалтыг хийнэ.
 
-## Database roles
+## Өгөгдлийн сангийн эрхүүд
 
-| Role | Who | May |
+| Эрх | Хэн | Юу хийж чадах |
 | --- | --- | --- |
-| the owner (`postgres`) | `migrate`, backup, restore | everything |
-| `gerege_nexus_api` | the API logs in as it | what the API does; row-level security holds it |
-| `gerege_nexus_workspace` | taken by the API for a workspace's request | that workspace's rows |
-| `monitoring` | `postgres_exporter` | statistics |
+| эзэмшигч (`postgres`) | `migrate`, нөөцлөх, сэргээх | бүгдийг |
+| `gerege_nexus_api` | API ингэж нэвтэрнэ | API-ийн ажлыг; row-level security үйлчилнэ |
+| `gerege_nexus_workspace` | API workspace-ийн хүсэлтэд шилжинэ | тухайн workspace-ийн мөрүүд |
+| `monitoring` | `postgres_exporter` | статистик |
 
-Never point the API at the owner: row-level security does not hold a superuser.
-The API says so with an `ERROR` line, the metric `db_login_role_privileged` and a
-warning under `/admin`.
+API-г эзэмшигчийн эрхээр хэзээ ч холбохгүй: row-level security superuser-т үйлчилдэггүй.
+Тэгвэл API `ERROR` мөр, `db_login_role_privileged` хэмжүүр, `/admin` дэх анхааруулгаар
+мэдэгдэнэ.
 
-## Keys
+## Түлхүүрүүд
 
-- **Signing keys of the tokens.** `docker compose … exec backend /app/oidc-signing-key`
-  lists them, `-rotate` makes a new one. Every replica signs with it within five
-  minutes; the old one stays published for 1 h 15 min, until its tokens have expired.
-- **`INTEGRATION_ENCRYPTION_KEY`.** Put the current value in
-  `INTEGRATION_ENCRYPTION_KEY_PREVIOUS`, set a new one and restart. What was sealed
-  under the former key can still be read. Save each credential under `/admin` again
-  and rotate the signing key, then wait for the log to stop saying that something was
-  opened with the previous key before you remove it.
-- **`EID_RP_SECRET`.** Set `EID_ACCOUNT_KEY` to the current secret first. Accounts are
-  found by a digest under that key; without it people would get a second, empty account.
+- **Token-ы гарын үсгийн түлхүүр.** `docker compose … exec backend /app/oidc-signing-key`
+  жагсаана, `-rotate` шинийг үүсгэнэ. Бүх хувь таван минутын дотор шинээр гарын үсэг зурж
+  эхэлнэ. Хуучин нь token-ууд нь дуустал 1 цаг 15 минут нийтлэгдсэн хэвээр байна.
+- **`INTEGRATION_ENCRYPTION_KEY`.** Одоогийн утгыг `INTEGRATION_ENCRYPTION_KEY_PREVIOUS`-д
+  хийж, шинийг тавиад дахин асаана. Өмнөх түлхүүрээр шифрлэсэн зүйл уншигдсаар байна.
+  `/admin` дахь түлхүүр бүрийг дахин хадгалж, гарын үсгийн түлхүүрийг солино. Өмнөх
+  түлхүүрээр юм нээсэн гэж логт бичихээ больсны дараа түүнийг хасна.
+- **e-ID-ийн mTLS гэрчилгээ.** Дуусахаас нь өмнө `deploy/certs` дахь файлуудыг солино, дахин
+  асаах шаардлагагүй ([DEPLOYMENT.md](DEPLOYMENT.md#e-id-ийн-mtls)). Хугацааг нь
+  `openssl x509 -enddate -noout -in deploy/certs/rp.crt` харуулна.
+- **`EID_RP_SECRET`.** Эхлээд `EID_ACCOUNT_KEY`-д одоогийн secret-ийг тавина. Дансыг тэр
+  түлхүүрээр гаргасан digest-ээр олдог. Тэгэхгүй бол хүмүүст хоосон хоёр дахь данс үүснэ.
 
-## Logs
+## Лог
 
-One JSON object a line on standard output, in UTF-8, with the time in UTC. Send
-them to a log store; the container does not keep them.
+Стандарт гаралтад мөр бүрд нэг JSON объект, UTF-8, UTC цагтай. Логийн сан руу илгээнэ,
+container хадгалдаггүй.
 
-| Field | |
+| Талбар | |
 | --- | --- |
-| `time`, `level`, `msg` | When, how bad, what |
-| `log_type` | `security` on sign-ins, permission changes, administration and the rest of the audit trail |
-| `request_id`, `trace_id` | The same on every line of one request |
-| `workspace_id`, `user_id` | Whose request it was, by identifier |
+| `time`, `level`, `msg` | Хэзээ, ямар ноцтой, юу |
+| `log_type` | Нэвтрэлт, эрхийн өөрчлөлт, удирдлага болон аудитын бусад бүртгэлд `security` |
+| `request_id`, `trace_id` | Нэг хүсэлтийн бүх мөрөнд ижил |
+| `workspace_id`, `user_id` | Хэний хүсэлт болох, дугаараар |
 
-Names, addresses, phone numbers, tokens and secrets are removed from a line's
-details. The full audit trail is in `workspace.audit_events`, where each row is
-chained to the one before it, so a change shows.
+Мөрийн дэлгэрэнгүйгээс нэр, хаяг, утасны дугаар, token, нууц утгыг хасдаг. Бүрэн аудит
+`workspace.audit_events`-д бий. Мөр бүр өмнөхтэйгээ гинжлэгдсэн тул өөрчилбөл мэдэгдэнэ.
 
-## Monitoring
+## Хяналт
 
-| Address | Use |
+| Хаяг | Хэрэглээ |
 | --- | --- |
-| `/health` | Is the process alive? Restart when it is not |
-| `/ready` | May it have traffic? 503 while the database is away or the schema is behind |
-| `/metrics` | Prometheus, with `Authorization: Bearer $METRICS_TOKEN` |
+| `/health` | Процесс амьд уу? Үгүй бол дахин асаана |
+| `/ready` | Хүсэлт авч болох уу? Өгөгдлийн сан байхгүй эсвэл бүтэц хуучин бол 503 |
+| `/metrics` | Prometheus, `Authorization: Bearer $METRICS_TOKEN` толгойтой |
 
-Worth an alert: `/ready` failing for two minutes, `db_login_role_privileged` at 1, a
-rise in 5xx answers, a backup older than 26 hours, a certificate with fewer than 14
-days left.
+Дохио өгөх ёстой зүйл: `/ready` хоёр минут бүтэлгүйтэх, `db_login_role_privileged` 1 болох,
+5xx хариу огцом нэмэгдэх, нөөц 26 цагаас хуучрах, гэрчилгээ дуусахад 14-өөс цөөн хоног
+үлдэх.
 
-## Rate limits and the proxy
+## Давтамжийн хязгаар ба proxy
 
-Limits count by client address. `TRUSTED_PROXY_CIDRS` names the proxy's own address
-and nothing else: every address in it can choose which client it claims to be.
+Хязгаарыг хэрэглэгчийн хаягаар тоолно. `TRUSTED_PROXY_CIDRS`-д зөвхөн proxy-ийн өөрийн
+хаягийг бичнэ. Тэнд орсон хаяг бүр өөрийгөө дурын хэрэглэгч гэж нэрлэж чадна.
+
+## Түгээмэл ажлууд
+
+| Ажил | Яаж |
+| --- | --- |
+| Хүнийг админ болгох | `/admin` → Администраторууд, эсвэл сервер дээр `docker compose … exec backend /app/bootstrap -email person@example.org` |
+| Данс түгжих | `/admin` → Хэрэглэгчид. Session, token нь тэр даруй дуусна |
+| Байгууллагыг түдгэлзүүлэх | `/admin` → Team workspace-ууд. Буцааж болно, юу ч устахгүй |
+| Тохиргоо өөрчлөх | `/admin` → Тохиргоо, шалтгаантай. Хэн юу өөрчилснийг түүх хадгална |
+| Бүтэлгүйтсэн хүсэлтийг олох | Хариуны `X-Request-Id` толгойг авч, логоос тэр `request_id`-г хайна |
+| Хэн юу хийснийг харах | `workspace.audit_events`, цаг, хүн эсвэл `action`-аар |
+
+## Зөрчил гарвал
+
+1. **Тархахыг зогсооно.** Дансыг түгжих эсвэл workspace-ийг түдгэлзүүлнэ. Түлхүүр алдагдсан
+   бол олгосон систем дээр нь хүчингүй болгоод, шинийг `/admin`-д оруулна.
+2. **Нотолгоог хадгална.** Юу ч өөрчлөхөөс өмнө логийг хуулж, нөөц хийнэ.
+3. **Хэр хол явсныг тогтооно.** `log_type: security` мөрүүдээс `request_id`, `user_id`-аар
+   аудитын бүртгэл рүү орно.
+4. **Засаж**, [DEPLOYMENT.md](DEPLOYMENT.md#шалгах)-ийн жагсаалтаар шалгана.
+5. **Мэдэгдэнэ.** Холбогдох хүмүүс, хуульд заасан байгууллагад. Алдаа платформд байвал
+   [аюулгүй байдлын бодлогын](../.github/SECURITY.md) дагуу мэдээлнэ.

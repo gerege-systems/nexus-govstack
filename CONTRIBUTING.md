@@ -1,50 +1,61 @@
-# Contributing
+# Хувь нэмэр оруулах
 
-## Branches
+**Монгол** · [English](CONTRIBUTING.en.md)
 
-- `main` is what the next release is made of. It is always deployable.
-- Work happens on a short-lived branch from `main` and comes back through a pull
-  request with green checks and one review.
-- A release is a tag on `main`: `v` and a [semantic version](https://semver.org),
-  equal to `PlatformVersion` in `backend/internal/platform/config/version.go`.
-  The tag builds the image with that version as its tag.
+Issue, pull request-ийг монгол, англи аль ч хэлээр бичиж болно. Том өөрчлөлт хийхээсээ
+өмнө issue нээж ярилцаарай. Ингэвэл авах боломжгүй зүйл дээр цаг үрэхгүй.
 
-## Commits
+1. Repo-г fork хийж, `main`-аас салбар үүсгэнэ.
+2. Өөрчлөлтөө хийж, түүнгүйгээр унадаг тест нэмнэ.
+3. Тестээ ажиллуулж, үүсгэдэг файлуудыг шинэчилнэ (доор бий).
+4. Pull request нээж, загварыг нь бөглөнө.
 
-One change per commit. The subject is an English sentence saying what is
-different now; the body says why. No generated noise, no secrets: `.env` files
-are ignored, and tests use values that are obviously made up.
+## Салбар
 
-## Style
+- `main` нь дараагийн хувилбарын эх. Үргэлж суулгахад бэлэн байна.
+- Ажлыг `main`-аас гаргасан богино настай салбар дээр хийж, pull request-ээр буцааж
+  нийлүүлнэ. Шалгалт бүгд ногоон, нэг хүн хянасан байх ёстой.
+- Хувилбар гэдэг нь `main` дээрх tag: `v` ба [semantic version](https://semver.org).
+  `backend/internal/platform/config/version.go` дахь `PlatformVersion`-той тэнцүү байна.
+  Tag тавихад тухайн хувилбарын нэртэй image үүснэ.
 
-- Code, comments, commit messages and the documents an operator needs are in
-  English. Text a person reads on screen goes through the translations.
-- Go: `gofmt`, [Effective Go](https://go.dev/doc/effective_go), and the linters in
-  `backend/.golangci.yml`. A comment says why, not what.
-- TypeScript: strict mode, formatted by `web/.prettierrc.json`.
-- SQL: every change is a new file in `backend/db/migrations`. A migration that has
-  shipped is never edited, and each one works with the previous release too, so
-  a rollback needs only the old image.
-- Names of routes, fields and tables follow [docs/NAMING.md](docs/NAMING.md).
-- Dates on the wire are ISO 8601 in UTC, bodies are JSON in UTF-8, and nothing
-  personal goes in a URL or a log line.
+## Commit
 
-## Tests
+Нэг commit нэг өөрчлөлттэй. Гарчигт одоо юу өөр болсныг англи өгүүлбэрээр, дотор нь
+яагаад гэдгийг бичнэ. Нууц утга бүү оруул: `.env` файлыг git үл тооно, тестэд зохиомол
+нь илт утга хэрэглэнэ.
 
-`make test` in `backend` needs a migrated PostgreSQL 18 (README). A change to
-the routes or the documents also changes files that are written, not edited:
+## Хэв маяг
+
+- Код, comment, commit англи хэлээр. Баримт хоёр хэлээр: `НЭР.md` монгол, `НЭР.en.md`
+  англи. Нэгийг нь өөрчилбөл нөгөөг нь хамт өөрчилнө. Дэлгэц дээрх бичвэр орчуулгын
+  сангаар дамжина.
+- Go: `gofmt`, [Effective Go](https://go.dev/doc/effective_go), `backend/.golangci.yml`
+  дахь linter. Comment нь юу гэдгийг биш, яагаад гэдгийг хэлнэ.
+- TypeScript: strict горим, `web/.prettierrc.json`-оор форматлана.
+- SQL: өөрчлөлт бүр `backend/db/migrations` дахь шинэ файл. Гарсан migration-ыг засахгүй.
+  Migration бүр өмнөх хувилбартай ч ажиллах ёстой тул буцаахад зөвхөн хуучин image хангалттай.
+- Route, талбар, хүснэгтийн нэр [docs/NAMING.md](docs/NAMING.md)-ийг дагана.
+- API-аар дамжих огноо ISO 8601, UTC; body нь UTF-8 JSON. Хувийн мэдээллийг URL болон
+  логт хэзээ ч бичихгүй.
+
+## Тест
+
+`backend` дахь `make test`-д migration хийсэн PostgreSQL 18 хэрэгтэй
+([README](README.md#хөгжүүлэх)). Route эсвэл баримт өөрчилбөл гараар засдаггүй, үүсгэдэг
+файлууд мөн өөрчлөгдөнө:
 
 ```sh
 cd backend
 ENVIRONMENT=test go test ./internal/server -update   # routes.txt, docs/openapi.json
-go run ./cmd/knowledge-pack                          # what the assistant knows
+go run ./cmd/knowledge-pack                          # туслахын мэддэг зүйл
 ```
 
-## Reporting a vulnerability
+## Эмзэг байдал мэдээлэх
 
-Not in a public issue: see the [security policy](.github/SECURITY.md).
+Нийтэд ил issue-гээр биш, [аюулгүй байдлын бодлогын](.github/SECURITY.md) дагуу мэдээлнэ.
 
-## Conduct
+## Ёс зүй
 
-Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Contributions are
-made under the [Apache License 2.0](LICENSE).
+Энд оролцогч бүр [ёс зүйн дүрмийг](CODE_OF_CONDUCT.md) дагана. Оруулсан хувь нэмэр
+[Apache License 2.0](LICENSE)-оор тараагдана.

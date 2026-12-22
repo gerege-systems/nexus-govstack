@@ -1,33 +1,35 @@
-name: Something does not work
-description: A fault in the platform, its API or its documentation
+name: Алдаа / Something does not work
+description: Платформ, API, баримтын алдаа / A fault in the platform, its API or its documentation
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
+        Эмзэг байдлыг [энд](https://github.com/gerege-systems/nexus-govstack/security/advisories/new) нууцаар мэдээлнэ. Нууц үг, token, хувийн мэдээлэл бүү бич.
+
         For a vulnerability, use [Report a vulnerability](https://github.com/gerege-systems/nexus-govstack/security/advisories/new) instead. Leave out passwords, tokens and personal data.
   - type: textarea
     id: steps
     attributes:
-      label: What did you do?
-      placeholder: The steps, one per line, so that somebody else can repeat them
+      label: Юу хийсэн бэ? / What did you do?
+      placeholder: Өөр хүн давтаж чадахаар алхам бүрийг нэг мөрөнд / The steps, one per line
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: What happened, and what did you expect?
+      label: Юу болсон, юу болох ёстой байсан бэ? / What happened, and what did you expect?
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version or commit
+      label: Хувилбар эсвэл commit / Version or commit
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Log lines
-      description: Lines with the same request_id, without personal data
+      label: Логийн мөр / Log lines
+      description: Ижил request_id-тай мөрүүд, хувийн мэдээлэлгүй / Lines with the same request_id, without personal data
       render: text

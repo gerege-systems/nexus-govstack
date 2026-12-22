@@ -31,7 +31,7 @@ var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 // edits it, and a pack that went stale with each release commit would fail them all.
 func Build(root string) ([]Chunk, error) {
 	var docs []string
-	for _, pattern := range []string{"README.md", "docs/*.md", "docs/systems/*.md", "docs/native/*.md"} {
+	for _, pattern := range []string{"README*.md", "docs/*.md", "docs/systems/*.md", "docs/native/*.md"} {
 		found, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {
 			return nil, err

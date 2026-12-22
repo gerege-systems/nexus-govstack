@@ -65,7 +65,7 @@ func TestEIDTransportPresentsClientCert(t *testing.T) {
 	}))
 	pool := x509.NewCertPool()
 	pool.AddCert(cert)
-	srv.TLS = &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool}
+	srv.TLS = &tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool}
 	srv.StartTLS()
 	defer srv.Close()
 	serverCAs := x509.NewCertPool()
@@ -99,6 +99,13 @@ func TestEIDTransportPresentsClientCert(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
+	}
+
+	if resp.TLS.Version != tls.VersionTLS13 {
+		t.Fatalf("mutual TLS over %s, want 1.3", tls.VersionName(resp.TLS.Version))
+	}
+	if floor := EIDTransport().(*http.Transport).TLSClientConfig.MinVersion; floor != tls.VersionTLS13 {
+		t.Fatalf("the floor is %s, want 1.3 whatever the rest of the platform allows", tls.VersionName(floor))
 	}
 
 	t.Setenv("EID_CLIENT_KEY_FILE", filepath.Join(t.TempDir(), "missing.key"))

@@ -1,0 +1,25 @@
+# Changelog
+
+[Монгол](CHANGELOG.md) · **English**
+
+What changes for people who run the platform or call its API. Versions follow
+[semantic versioning](https://semver.org).
+
+## [Unreleased]
+
+The first open source version, under Apache 2.0.
+
+- API timestamps are ISO 8601 in UTC.
+- A JSON body that is not valid UTF-8 is refused.
+- `POST /api/v1/admin/users/search` replaces `GET /api/v1/admin/users?q=`.
+- The API can serve TLS 1.3 itself: `TLS_CERT_FILE` and `TLS_KEY_FILE`.
+- Calls to other systems need TLS 1.3. `OUTBOUND_TLS_MIN_VERSION=1.2` allows an
+  older one.
+- Mutual TLS with e-ID always uses TLS 1.3. The example deployment takes the certificate from
+  `deploy/certs`.
+- `POST /api/v1/conversations/search` replaces `GET /api/v1/conversations?q=`, and
+  `POST /api/v1/shares/open` replaces `GET /api/v1/shares/{token}`. A share link is
+  now `/s#token`; links made before still open.
+- The documents are in Mongolian and in English.
+- Security events are marked in the log, without personal data.
+- Example deployment, backup and restore scripts, and an OpenAPI document.

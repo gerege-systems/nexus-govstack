@@ -1,20 +1,24 @@
-# Changelog
+# Өөрчлөлтийн түүх
 
-What changes for people who run the platform or call its API. Versions follow
-[semantic versioning](https://semver.org).
+**Монгол** · [English](CHANGELOG.en.md)
+
+Платформыг ажиллуулдаг, API-г нь дууддаг хүнд мэдрэгдэх өөрчлөлтүүд. Хувилбарын дугаар
+[semantic versioning](https://semver.org)-ийг дагана.
 
 ## [Unreleased]
 
-The first open source version, under Apache 2.0.
+Apache 2.0 лицензтэй анхны нээлттэй эхийн хувилбар.
 
-- API timestamps are ISO 8601 in UTC.
-- A JSON body that is not valid UTF-8 is refused.
-- `POST /api/v1/admin/users/search` replaces `GET /api/v1/admin/users?q=`.
-- The API can serve TLS 1.3 itself: `TLS_CERT_FILE` and `TLS_KEY_FILE`.
-- Calls to other systems need TLS 1.3. `OUTBOUND_TLS_MIN_VERSION=1.2` allows an
-  older one.
-- `POST /api/v1/conversations/search` replaces `GET /api/v1/conversations?q=`, and
-  `POST /api/v1/shares/open` replaces `GET /api/v1/shares/{token}`. A share link is
-  now `/s#token`; links made before still open.
-- Security events are marked in the log, without personal data.
-- Example deployment, backup and restore scripts, and an OpenAPI document.
+- API-ийн огноо, цаг ISO 8601 хэлбэртэй, UTC бүсээр.
+- UTF-8 биш JSON body-г хүлээж авахгүй.
+- `GET /api/v1/admin/users?q=`-ийн оронд `POST /api/v1/admin/users/search`.
+- API өөрөө TLS 1.3-аар үйлчилж чадна: `TLS_CERT_FILE`, `TLS_KEY_FILE`.
+- Бусад систем рүү хийх дуудлага TLS 1.3 шаардана. Хуучин хувилбарыг
+  `OUTBOUND_TLS_MIN_VERSION=1.2`-оор зөвшөөрнө.
+- e-ID руу mTLS-ээр ямагт TLS 1.3 дээр холбогдоно. Жишээ суулгац гэрчилгээг `deploy/certs`-ээс уншина.
+- `GET /api/v1/conversations?q=`-ийн оронд `POST /api/v1/conversations/search`,
+  `GET /api/v1/shares/{token}`-ийн оронд `POST /api/v1/shares/open`. Хуваалцах линк
+  `/s#token` хэлбэртэй болсон, өмнөх линкүүд нээгдсээр байна.
+- Баримтууд монгол, англи хоёр хэлтэй.
+- Аюулгүй байдлын үйл явдлыг логт тусад нь тэмдэглэнэ, хувийн мэдээлэл оруулахгүй.
+- Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

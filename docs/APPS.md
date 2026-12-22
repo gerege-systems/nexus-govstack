@@ -1,5 +1,7 @@
 # App-ууд
 
+**Монгол** · [English](APPS.en.md)
+
 Платформд **app** гэсэн ганц л ойлголт бий. App гэдэг нь бүртгэгдсэн identity (`client_id`),
 manifest болон хүссэн scope-ууд юм. App-ыг хаана ч host хийж болно. Платформ зөвхөн
 бүртгэл, эрх, зөвшөөрлийг хадгалдаг; app-ын кодыг ажиллуулдаггүй. Энэ нь Microsoft Entra-ийн
@@ -41,6 +43,36 @@ App хаана харагдахыг гадаргуу (surface) гэж нэрлэ
    шалгадаггүй: server тайлбарлах, хариулах үед аль алинд нь дахин шалгана.
 4. Сервертэй app (confidential) нууц түлхүүр авна. Түлхүүр зөвхөн үүсгэх болон солих үед нэг удаа харагдана.
 5. Хаягууд: `GET /api/v1/oauth-clients/endpoints` (discovery, JWKS, token, userinfo).
+
+### Анхны нэвтрэлт, алхам алхмаар
+
+1. App-аа `/developer` дээр бүртгэж, `client_id` болон redirect хаягаа авна.
+2. Санамсаргүй `code_verifier` үүсгэж, түүний SHA-256-г base64url хэлбэрээр
+   `code_challenge` болгоно. Хэрэглэгчийг хөтчөөр нь илгээнэ:
+
+   ```
+   https://<nexus>/oauth2/auth?response_type=code&client_id=<client_id>
+     &redirect_uri=https%3A%2F%2Fapp.example.mn%2Fcallback
+     &scope=openid%20profile&state=<санамсаргүй>
+     &code_challenge=<challenge>&code_challenge_method=S256
+   ```
+
+3. Хэрэглэгч нэвтэрч, зөвшөөрсний дараа redirect хаяг руу `code`, `state`-тэй буцаж ирнэ.
+   `state` өөрийн илгээснээс өөр бол зогсооно.
+4. `code`-ыг token болгож солино. Сервертэй app өөрийн нууц түлхүүрээ хамт илгээнэ:
+
+   ```sh
+   curl https://<nexus>/oauth2/token \
+     -d grant_type=authorization_code -d client_id=<client_id> \
+     -d redirect_uri=https://app.example.mn/callback \
+     -d code=<code> -d code_verifier=<verifier>
+   ```
+
+5. `id_token`-ы гарын үсгийг `/.well-known/jwks.json`-оор, `iss`, `aud`, `exp`-ийг утгаар нь
+   шалгана. Бусад мэдээллийг `GET /oauth2/userinfo`-оос access token-оор авна.
+
+Бүх хаяг, дэмждэг зүйлсийг `/.well-known/openid-configuration` хэлдэг тул хаягийг кодод
+бичихийн оронд тэндээс уншаарай. Стандарт OIDC сангууд үүнийг өөрсдөө хийдэг.
 
 ## Tab: SDK ба протокол
 

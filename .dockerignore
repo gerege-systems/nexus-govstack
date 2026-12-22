@@ -7,3 +7,4 @@ web/dist
 backend/testdata
 apps
 docs
+deploy/certs

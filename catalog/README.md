@@ -1,38 +1,44 @@
 # Каталог
 
-Энэ бинарийн дагуулж явдаг апп каталог. Сервер ачаалахдаа
-`APP_CATALOG_PATH`-аас (`catalog/apps.json`) уншиж, манифест бүрийг
-`config.PlatformVersion`-той тулгана; `backend/cmd/publish-catalog` мөн тэр кодоор
-(`appcatalog.LoadFile`) уншиж App Store-ийн review дараалалд илгээнэ. Энэ репод түүнийг
-ажиллуулдаг workflow байхгүй (каталог `[]` тул илгээх зүйл ч үгүй): бинарь нь образд багтдаг
-(`/app/publish-catalog`), апп нийтлэгч өөрийн CI-аас түүгээр илгээнэ
-([Багц апп](../docs/PACKAGES.md)).
+**Монгол** · [English](README.en.md)
 
-| Зам | Юу вэ |
+Платформтой хамт ирдэг app-ын каталог. Сервер асахдаа `APP_CATALOG_PATH`-аас
+(`catalog/apps.json`) уншиж, manifest бүрийг `config.PlatformVersion`-той тулгана.
+`backend/cmd/publish-catalog` мөн ижил кодоор (`appcatalog.LoadFile`) уншиж, App Store-ийн
+хяналтын дараалалд илгээнэ. App нийтлэгч түүнийг өөрийн CI-аас ажиллуулна:
+
+```sh
+cd backend
+go run ./cmd/publish-catalog -h      # боломжит тохиргоонууд
+```
+
+| Зам | Агуулга |
 | --- | --- |
-| `apps.json` | Энэ бинарь санал болгох апп-ууд. 2026-10-25-наас `[]` (API гарц хасагдсан); апп бүр distribution-ийн каталогоос ирнэ |
-| `manifests/example-external.json` | Гадаад (SSO-оор нээгддэг) аппын манифестын жишээ. `apps.json` түүнийг нэрлээгүй тул ачаалагдахгүй |
-| `chronicle/<slug>.json` | Аппын хувилбар бүрийн тэмдэглэл; ачаалахад манифестын `release_notes` болно |
+| `apps.json` | Энэ суулгацын санал болгож болох app-ууд. Одоо `[]`, app бүр distribution-ийн каталогоос ирнэ |
+| `manifests/example-external.json` | Гадаад (SSO-оор нээгддэг) app-ын manifest-ийн жишээ. `apps.json` түүнийг нэрлээгүй тул ачаалагдахгүй |
+| `chronicle/<slug>.json` | App-ын хувилбар бүрийн тэмдэглэл. Ачаалахад manifest-ийн `release_notes` болно |
+
+## App нэмэх
+
+1. `manifests/example-external.json`-ийг загвар болгон хуулж, нэр, хаяг, `sso_client_id`,
+   scope-уудаа бичнэ. Талбаруудыг [App-ууд](../docs/APPS.md)-д тайлбарласан, дүрэм нь
+   `backend/pkg/catalog`-д бий.
+2. `apps.json`-д бичлэгийг нэмнэ, эсвэл өөрийн файлыг `APP_CATALOG_PATH`-аар заана.
+3. Серверийг дахин асаана. Буруу manifest-ийг логт шалтгаантай нь хэлнэ.
+4. `/admin` → App Store дээр санал болгоно. Үүний дараа хүмүүс суулгаж чадна.
 
 ## Яагаад `apps.json` хоосон вэ
 
-2026-08-25-нд сүүлчийн апп (`io.gerege.nexus.sso_clients`) App Store руу гарснаар
-цөм нэг ч бизнес аппгүйгээр ачаалдаг болсон — экосистемийн стратегийн шалгуур
-яг тэр ([Архитектур](../docs/ARCHITECTURE.md), [App бичих](../docs/MODULES.md#каталог)).
+Платформ нэг ч бизнес app-гүйгээр ажиллах ёстой ([Бүтэц](../docs/ARCHITECTURE.md)). Сүүлчийн
+app 2026-08-25-нд App Store руу гарсан. 2026-09-21-нээс 10-25 хүртэл ганц бичлэг, API
+гарц байсан. Түүнийг хассанаар `apps.json` дахин `[]` болсон.
 
-2026-09-21-нээс 10-25 хүртэл ганц бичлэг байв: API гарц. Платформын өөрийн суулгац түүнийг
-тээх ёстой бөгөөд хаалттай репогоос хамаарвал distribution бүрийн build тэр
-репог унших эрх шаардана гэдэг үндэслэлээр цөмд орсон. 2026-10-25-нд хасагдаж, `apps.json`
-дахин `[]` болсон.
+Distribution өөрийн `catalog/apps.json`-ийг image барихдаа энэ каталогтой нийлүүлнэ, жишээ
+нь `jq -s 'add | unique_by(.id)'`.
 
-Distribution өөрийн `catalog/apps.json`-ийг образ барихдаа цөмийнхтэй нийлүүлнэ
-(жишээ нь petronet-gerege-nexus-ийн `deploy/Dockerfile`: `jq -s 'add | unique_by(.id)'`) —
-[Distribution](../docs/DISTRIBUTION.md).
+## Идэвхгүй chronicle файлууд
 
-## Chronicle-ийн тэтгэвэрт гарсан файлууд
-
-`chronicle/contacts.json`, `chronicle/ai.json`-ийн аппууд
-энэ каталогт байхгүй. Файлууд **зориуд үлдсэн**: тэр хувилбарууд үнэхээр гарсан
-бөгөөд устгасан түүх түүх биш. Одоо ямар ч код тэднийг уншдаггүй —
-`catalog.LoadChronicleFile` (`backend/pkg/catalog`) зөвхөн `apps.json`-д байгаа slug-ийн файлыг нээнэ.
-Шинэ апп тэдгээрийн slug-ийг авбал хуучин түүх нь дээр нь үргэлжилнэ.
+`chronicle/contacts.json`, `chronicle/ai.json`-ийн app-ууд каталогт байхгүй. Тэр хувилбарууд
+бодитоор гарсан тул түүхийг нь зориуд үлдээсэн. `catalog.LoadChronicleFile`
+(`backend/pkg/catalog`) зөвхөн `apps.json`-д байгаа slug-ийн файлыг нээдэг тул тэднийг юу ч
+уншдаггүй. Шинэ app ижил slug авбал хуучин түүх нь дээр нь үргэлжилнэ.

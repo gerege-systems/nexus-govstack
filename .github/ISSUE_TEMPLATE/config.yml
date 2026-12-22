@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Report a vulnerability
+  - name: Эмзэг байдал мэдээлэх / Report a vulnerability
     url: https://github.com/gerege-systems/nexus-govstack/security/advisories/new
-    about: Privately, to the maintainers only
+    about: Зөвхөн хариуцагчид харна / Privately, to the maintainers only

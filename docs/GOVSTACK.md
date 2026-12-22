@@ -1,84 +1,81 @@
-# GovStack: requirements and evidence
+# GovStack: шаардлага ба нотолгоо
 
-GovStack measures a product against one version of one building block at a time.
-Every block also carries the 19 requirements that all of them share, the
-cross-functional ones of the
-[architecture specification 2.1.0](https://specs.govstack.global/architecture),
-and those are what this page is about. It is our own assessment, made on
-2026-12-22; nobody at GovStack has reviewed it.
+**Монгол** · [English](GOVSTACK.en.md)
 
-“Met” means that something in this repository shows it and, where that is
-possible, that a test fails when it stops being true.
+GovStack бүтээгдэхүүнийг нэг удаад нэг building block-ийн нэг хувилбараар үнэлдэг. Блок
+бүрд нийтлэг 19 шаардлага
+[архитектурын тодорхойлолт 2.1.0](https://specs.govstack.global/architecture)-ийн
+cross-functional requirement-д бий. Энэ хуудас тэдгээрийн тухай. 2026-12-22-ны өдрийн
+бидний өөрийн үнэлгээ бөгөөд GovStack-ийн баг хянаагүй.
 
-| Requirement | State | Evidence |
+«Хангасан» гэдэг нь энэ repo-д нотолгоо нь байгаа, боломжтой газар нь шаардлага зөрчигдвөл
+тест унадаг гэсэн үг.
+
+| Шаардлага | Төлөв | Нотолгоо |
 | --- | --- | --- |
-| development 1: version control, documented branching | Met | [CONTRIBUTING.md](../CONTRIBUTING.md) |
-| development 2: English code and comments, documented style | Met | [CONTRIBUTING.md](../CONTRIBUTING.md), `backend/.golangci.yml`. What stays in Mongolian is text people read on screen, and test data |
-| deployment 1: container, versioned image, Compose | Met, first release to come | `Dockerfile`, `deploy/docker-compose.yml`, `.github/workflows/release.yml` tags the image with the semantic version |
-| deployment 2: backup and restore, documented and tested | Met | [OPERATIONS.md](OPERATIONS.md#backups); CI restores a backup and runs the schema's tests on it |
-| deployment 3: deployment guide | Met | [DEPLOYMENT.md](DEPLOYMENT.md); CI follows it from the image to the checks |
-| architecture 1: autonomous | Met | Runs with PostgreSQL alone; e-ID, Redis, the assistant and telemetry are optional |
-| architecture 2: other systems come in through the API only | Met | Besides the API only the statistics exporter logs in to the database; [openapi.json](openapi.json) |
-| architecture 6: TMF630 part 1, nothing personal in URLs | Met | The principles the specification takes from it, [one by one](#tmf630-part-1). What part 1 adds beyond them is not claimed |
-| quality 1: installation, configuration and operation in English | Met | [DEPLOYMENT.md](DEPLOYMENT.md), [OPERATIONS.md](OPERATIONS.md) |
-| quality 2: valid HTML5 and CSS3 | Met | [How it was checked](#html-and-css): the Nu validator finds no HTML error in any page, before the sign-in or behind it |
-| security 1: TLS 1.3 or newer | Met | In: `deploy/Caddyfile`, `TLS_CERT_FILE`; CI checks that 1.2 is refused. Out: `backend/internal/platform/outbound` and its tests. `OUTBOUND_TLS_MIN_VERSION=1.2` gives it up for a system without 1.3 |
-| security 3: OAuth 2.0 and OpenID Connect | Met | `backend/internal/domain/oauthserver` |
-| security 4: configuration from the environment | Met | [DEPLOYMENT.md](DEPLOYMENT.md#settings) |
-| security 5: no secrets in the repository | Met | `.gitignore`; a search for the usual patterns found only values made up for tests |
-| security 7: security events apart, with time and context | Met | `log_type`, `TestTheAuditLineIsTaggedAndNamesNobody`, [OPERATIONS.md](OPERATIONS.md#logs) |
-| security 16: nothing sensitive in errors and logs | Met | `telemetry.Redact`, `httpx.ServerError` and their tests |
-| data 1: UTF-8 only | Met | `httpx.RequireUTF8`; a JSON body in anything else is refused |
-| data 2: ISO 8601 in UTC | Met | `internal/server/wire_format_test.go` |
-| data 3: JSON | Met | [openapi.json](openapi.json) |
+| development 1: хувилбарын удирдлага, баримтжуулсан салбарлалт | Хангасан | [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| development 2: англи код ба comment, баримтжуулсан хэв маяг | Хангасан | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md), `backend/.golangci.yml`. Монголоор үлдсэн нь дэлгэцийн бичвэр, тестийн өгөгдөл, баримтын монгол хувилбар |
+| deployment 1: container, хувилбартай image, Compose | Хангасан, анхны хувилбар хараахан гараагүй | `Dockerfile`, `deploy/docker-compose.yml`; `.github/workflows/release.yml` image-д semantic version-оор нэр өгнө |
+| deployment 2: баримтжуулж, туршсан нөөцлөлт ба сэргээлт | Хангасан | [OPERATIONS.md](OPERATIONS.md#нөөцлөх); CI нөөцийг сэргээж, дээр нь бүтцийн тестүүдийг ажиллуулна |
+| deployment 3: суулгах заавар | Хангасан | [DEPLOYMENT.md](DEPLOYMENT.md); CI зааврыг image-ээс шалгалт хүртэл дагана |
+| architecture 1: бие даасан | Хангасан | PostgreSQL ганцаараа хангалттай; e-ID, Redis, туслах, хэмжилт заавал биш |
+| architecture 2: бусад систем зөвхөн API-аар хандана | Хангасан | API-аас гадна өгөгдлийн санд зөвхөн статистик цуглуулагч нэвтэрнэ; [openapi.json](openapi.json) |
+| architecture 6: TMF630 1-р хэсэг, URL-д хувийн мэдээлэл байхгүй | Хангасан | Тодорхойлолтод нэрлэсэн зарчим [нэг бүрээр](#tmf630-1-р-хэсэг). 1-р хэсгийн бусад дүрмийг хангасан гэж мэдэгдэхгүй |
+| quality 1: суулгах, тохируулах, ажиллуулах англи баримт | Хангасан | [DEPLOYMENT.en.md](DEPLOYMENT.en.md), [OPERATIONS.en.md](OPERATIONS.en.md) |
+| quality 2: зөв HTML5 ба CSS3 | Хангасан | [Хэрхэн шалгасан](#html-ба-css): нэвтрэхээс өмнөх, дараах аль ч хуудсанд Nu validator HTML алдаа олоогүй |
+| security 1: TLS 1.3 ба түүнээс дээш | Хангасан | Орох: `deploy/Caddyfile`, `TLS_CERT_FILE`; CI 1.2-оос татгалздагийг шалгана. Гарах: `backend/internal/platform/outbound` ба тестүүд; e-ID рүү mTLS, `TestEIDTransportPresentsClientCert`. 1.3 дэмждэггүй системд зориулж `OUTBOUND_TLS_MIN_VERSION=1.2` тавивал энэ шаардлага хангагдахаа болино |
+| security 3: OAuth 2.0 ба OpenID Connect | Хангасан | `backend/internal/domain/oauthserver` |
+| security 4: тохиргоо орчноос | Хангасан | [DEPLOYMENT.md](DEPLOYMENT.md#тохиргоо) |
+| security 5: repo-д нууц утга байхгүй | Хангасан | `.gitignore`; түгээмэл хэв загвараар хайхад зөвхөн тестэд зохиосон утга олдсон |
+| security 7: аюулгүй байдлын үйл явдал тусдаа, цаг ба нөхцөлтэй | Хангасан | `log_type`, `TestTheAuditLineIsTaggedAndNamesNobody`, [OPERATIONS.md](OPERATIONS.md#лог) |
+| security 16: алдаа, логт эмзэг мэдээлэл байхгүй | Хангасан | `telemetry.Redact`, `httpx.ServerError` ба тестүүд |
+| data 1: зөвхөн UTF-8 | Хангасан | `httpx.RequireUTF8`; өөр кодчилолтой JSON body-г хүлээж авахгүй |
+| data 2: ISO 8601, UTC | Хангасан | `internal/server/wire_format_test.go` |
+| data 3: JSON | Хангасан | [openapi.json](openapi.json) |
 
-## TMF630 part 1
+## TMF630 1-р хэсэг
 
-Architecture 6 names the principles below. Part 1 goes further, with rules for
-choosing fields, paging and filtering, and this API does not claim those.
+Architecture 6 доорх зарчмуудыг нэрлэдэг. TMF630-ийн 1-р хэсэгт талбар сонгох, хуудаслах,
+шүүх зэрэг илүү нарийн дүрэм бий. Тэдгээрийг хангасан гэж мэдэгдэхгүй.
 
-| Principle | How the API follows it |
+| Зарчим | API хэрхэн дагадаг вэ |
 | --- | --- |
-| Nothing personal and no session key in a URL | A session is a cookie or an `Authorization` header. Searches among people and conversations are a POST with a body. The name Apple posts at a first sign-in waits in a cookie, and the token of a shared conversation is in the link's fragment, which a browser never sends |
-| Caching | Answers under `/api/` say `no-store`; files with a hash in their name are immutable; discovery documents and keys say how long they last |
-| Retries | GET, PUT and DELETE can be repeated. An answer that turns a caller away for its rate, or for load, has `Retry-After` |
-| A resource has an address apart from its representation | `/api/v1/{collection}/{id}` by identifier or slug: [NAMING.md](NAMING.md) |
-| Changed through its representation | PUT and PATCH take the fields that GET answers with |
-| Messages describe themselves | Every answer has its media type, and an error is JSON with a stable `code` |
+| URL-д хувийн мэдээлэл, session-ы түлхүүр байхгүй | Session нь cookie эсвэл `Authorization` толгой. Хүн болон ярианаас хайх нь body-той POST. Apple анх нэвтрэхэд өгдөг нэр cookie-д хүлээнэ. Хуваалцсан ярианы түлхүүр линкийн fragment-д байдаг бөгөөд хөтөч түүнийг серверт илгээдэггүй |
+| Cache | `/api/`-ийн хариу `no-store`; нэрэндээ hash-тай файл хугацаагүй хадгалагдана; discovery баримт, түлхүүр хэдий хугацаанд хүчинтэйгээ хэлнэ |
+| Давтан илгээх | GET, PUT, DELETE-ийг давтаж болно. Давтамж эсвэл ачааллаас болж татгалзсан хариу `Retry-After`-тай |
+| Нөөцийн хаяг нь дүрслэлээсээ тусдаа | `/api/v1/{collection}/{id}`, дугаар эсвэл slug-аар: [NAMING.md](NAMING.md) |
+| Дүрслэлээр нь дамжуулж өөрчлөх | PUT, PATCH нь GET-ийн буцаадаг талбаруудыг авна |
+| Мессеж өөрийгөө тайлбарладаг | Хариу бүр media type-тай, алдаа нь тогтмол `code`-той JSON |
 
-OAuth 2.0 puts its own values in a redirect (`code`, `state`). The code is worth
-nothing without the verifier its client kept, and works once.
+OAuth 2.0 өөрийн `code`, `state` утгыг redirect-д тавьдаг. `code` нь client-д үлдсэн
+verifier-гүйгээр үнэгүй бөгөөд нэг л удаа ажиллана.
 
-## HTML and CSS
+## HTML ба CSS
 
-On 2026-12-22 the application ran with an account and a conversation in it.
-Chromium opened 26 states of it (home, a conversation with a table, code, a
-formula and a diagram, apps, the nine parts of the settings, the six of the
-administration, a shared conversation, search, consent, open menus, a phone's width), and
-the HTML of each as rendered went through the
-[Nu validator](https://validator.github.io/validator/)
-with no error left. The sign-in and setup pages had passed before.
+2026-12-22-нд платформыг данс, яриатай нь ажиллуулж, Chromium-оор 26 төлөвийг нээсэн: нүүр;
+хүснэгт, код, томьёо, диаграммтай яриа; app-ууд; тохиргооны есөн хэсэг; удирдлагын зургаан
+хэсэг; хуваалцсан яриа; хайлт; зөвшөөрөл; нээлттэй цэсүүд; утасны өргөн. Зурагдсан HTML
+бүрийг [Nu validator](https://validator.github.io/validator/)-оор шалгахад алдаа үлдээгүй.
+Нэвтрэх, анхны тохиргооны хуудас өмнө нь давсан.
 
-In the CSS the validator names three things: `@property`, `container-type` and
-`margin-trim`. They are W3C specifications newer than the validator's grammar,
-and come from Tailwind CSS.
+CSS-д validator гурван зүйлийг нэрлэдэг: `@property`, `container-type`, `margin-trim`.
+Эдгээр нь validator-ын дүрмээс шинэ W3C тодорхойлолт бөгөөд Tailwind CSS-ээс ирдэг.
 
-## What to know
+## Анхаарах зүйл
 
-- Calls to other systems refuse anything below TLS 1.3. If one of yours, a
-  certificate authority for example, does not speak it, the log says so with a
-  protocol version alert. Check with `curl --tlsv1.3 -sv https://host`.
-- A deployment meets security 1 only with TLS in front of it, as `deploy/` has.
-- The assessment covers the platform, not apps that others write for it.
+- Бусад систем рүү хийх дуудлага TLS 1.3-аас доошхоос татгалзана. Танай ашигладаг систем,
+  жишээ нь гэрчилгээжүүлэгч байгууллага дэмждэггүй бол логт protocol version-ий алдаа гарна.
+  `curl --tlsv1.3 -sv https://хаяг` гэж шалгана.
+- Суулгац өмнөө TLS-тэй байж л security 1-ийг хангана. `deploy/` ийм байдлаар бэлдсэн.
+- Үнэлгээ зөвхөн платформд хамаарна. Бусдын бичсэн app-д хамаарахгүй.
 
-## Recommended ones that are done
+## Хангасан зөвлөмжүүд
 
-OpenAPI definition ([openapi.json](openapi.json): paths, parameters and
-authentication, not yet the shape of each body), an OSI-approved licence, tests,
-linting and vulnerability checks on every change, and a CycloneDX bill of
-materials with every release.
+OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, параметр, нэвтрэлт; body бүрийн
+бүтэц хараахан байхгүй), OSI-ийн баталсан лиценз, өөрчлөлт бүрд тест, linter, эмзэг байдлын
+шалгалт, хувилбар бүрд CycloneDX бүрэлдэхүүний жагсаалт.
 
-## Building blocks
+## Building block-ууд
 
-None is claimed. Identity, consent, messaging, registration, payments and the
-others each have requirements of their own, and come one at a time.
+Нэгийг нь ч хангасан гэж мэдэгдээгүй. Identity, consent, messaging, registration, payments
+болон бусад нь тус тусдаа шаардлагатай тул нэг нэгээр нь хийнэ.

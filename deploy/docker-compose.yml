@@ -59,6 +59,8 @@ services:
       POSTGRES_PASSWORD: ""
     volumes:
       - state:/var/lib/nexus
+      # The certificate for e-ID (EID_CLIENT_CERT_FILE=/certs/…).
+      - ./certs:/certs:ro
     networks: [default, front]
     stop_grace_period: 60s
     depends_on:

@@ -1,0 +1,86 @@
+# GovStack: requirements and evidence
+
+[Монгол](GOVSTACK.md) · **English**
+
+GovStack measures a product against one version of one building block at a time.
+Every block also carries the 19 requirements that all of them share, the
+cross-functional ones of the
+[architecture specification 2.1.0](https://specs.govstack.global/architecture),
+and those are what this page is about. It is our own assessment, made on
+2026-12-22; nobody at GovStack has reviewed it.
+
+“Met” means that something in this repository shows it and, where that is
+possible, that a test fails when it stops being true.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| development 1: version control, documented branching | Met | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md) |
+| development 2: English code and comments, documented style | Met | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md), `backend/.golangci.yml`. What stays in Mongolian is text people read on screen, test data and the Mongolian edition of each document |
+| deployment 1: container, versioned image, Compose | Met, first release to come | `Dockerfile`, `deploy/docker-compose.yml`, `.github/workflows/release.yml` tags the image with the semantic version |
+| deployment 2: backup and restore, documented and tested | Met | [OPERATIONS.en.md](OPERATIONS.en.md#backups); CI restores a backup and runs the schema's tests on it |
+| deployment 3: deployment guide | Met | [DEPLOYMENT.en.md](DEPLOYMENT.en.md); CI follows it from the image to the checks |
+| architecture 1: autonomous | Met | Runs with PostgreSQL alone; e-ID, Redis, the assistant and telemetry are optional |
+| architecture 2: other systems come in through the API only | Met | Besides the API only the statistics exporter logs in to the database; [openapi.json](openapi.json) |
+| architecture 6: TMF630 part 1, nothing personal in URLs | Met | The principles the specification takes from it, [one by one](#tmf630-part-1). What part 1 adds beyond them is not claimed |
+| quality 1: installation, configuration and operation in English | Met | [DEPLOYMENT.en.md](DEPLOYMENT.en.md), [OPERATIONS.en.md](OPERATIONS.en.md) |
+| quality 2: valid HTML5 and CSS3 | Met | [How it was checked](#html-and-css): the Nu validator finds no HTML error in any page, before the sign-in or behind it |
+| security 1: TLS 1.3 or newer | Met | In: `deploy/Caddyfile`, `TLS_CERT_FILE`; CI checks that 1.2 is refused. Out: `backend/internal/platform/outbound` and its tests; mutual TLS to e-ID, `TestEIDTransportPresentsClientCert`. `OUTBOUND_TLS_MIN_VERSION=1.2` gives it up for a system without 1.3 |
+| security 3: OAuth 2.0 and OpenID Connect | Met | `backend/internal/domain/oauthserver` |
+| security 4: configuration from the environment | Met | [DEPLOYMENT.en.md](DEPLOYMENT.en.md#settings) |
+| security 5: no secrets in the repository | Met | `.gitignore`; a search for the usual patterns found only values made up for tests |
+| security 7: security events apart, with time and context | Met | `log_type`, `TestTheAuditLineIsTaggedAndNamesNobody`, [OPERATIONS.en.md](OPERATIONS.en.md#logs) |
+| security 16: nothing sensitive in errors and logs | Met | `telemetry.Redact`, `httpx.ServerError` and their tests |
+| data 1: UTF-8 only | Met | `httpx.RequireUTF8`; a JSON body in anything else is refused |
+| data 2: ISO 8601 in UTC | Met | `internal/server/wire_format_test.go` |
+| data 3: JSON | Met | [openapi.json](openapi.json) |
+
+## TMF630 part 1
+
+Architecture 6 names the principles below. Part 1 goes further, with rules for
+choosing fields, paging and filtering, and this API does not claim those.
+
+| Principle | How the API follows it |
+| --- | --- |
+| Nothing personal and no session key in a URL | A session is a cookie or an `Authorization` header. Searches among people and conversations are a POST with a body. The name Apple posts at a first sign-in waits in a cookie, and the token of a shared conversation is in the link's fragment, which a browser never sends |
+| Caching | Answers under `/api/` say `no-store`; files with a hash in their name are immutable; discovery documents and keys say how long they last |
+| Retries | GET, PUT and DELETE can be repeated. An answer that turns a caller away for its rate, or for load, has `Retry-After` |
+| A resource has an address apart from its representation | `/api/v1/{collection}/{id}` by identifier or slug: [NAMING.en.md](NAMING.en.md) |
+| Changed through its representation | PUT and PATCH take the fields that GET answers with |
+| Messages describe themselves | Every answer has its media type, and an error is JSON with a stable `code` |
+
+OAuth 2.0 puts its own values in a redirect (`code`, `state`). The code is worth
+nothing without the verifier its client kept, and works once.
+
+## HTML and CSS
+
+On 2026-12-22 the application ran with an account and a conversation in it.
+Chromium opened 26 states of it (home, a conversation with a table, code, a
+formula and a diagram, apps, the nine parts of the settings, the six of the
+administration, a shared conversation, search, consent, open menus, a phone's width), and
+the HTML of each as rendered went through the
+[Nu validator](https://validator.github.io/validator/)
+with no error left. The sign-in and setup pages had passed before.
+
+In the CSS the validator names three things: `@property`, `container-type` and
+`margin-trim`. They are W3C specifications newer than the validator's grammar,
+and come from Tailwind CSS.
+
+## What to know
+
+- Calls to other systems refuse anything below TLS 1.3. If one of yours, a
+  certificate authority for example, does not speak it, the log says so with a
+  protocol version alert. Check with `curl --tlsv1.3 -sv https://host`.
+- A deployment meets security 1 only with TLS in front of it, as `deploy/` has.
+- The assessment covers the platform, not apps that others write for it.
+
+## Recommended ones that are done
+
+OpenAPI definition ([openapi.json](openapi.json): paths, parameters and
+authentication, not yet the shape of each body), an OSI-approved licence, tests,
+linting and vulnerability checks on every change, and a CycloneDX bill of
+materials with every release.
+
+## Building blocks
+
+None is claimed. Identity, consent, messaging, registration, payments and the
+others each have requirements of their own, and come one at a time.

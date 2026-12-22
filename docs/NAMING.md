@@ -1,5 +1,7 @@
 # Нэрлэлтийн стандарт
 
+**Монгол** · [English](NAMING.en.md)
+
 Нэг ойлголт = нэг нэр: API route, JSON талбар, Go package/төрөл, DB schema/хүснэгт/баганад ижил.
 Загвар: Microsoft Graph (`/me`, идэвхтэй tenant-аар хүрээлэгдсэн collection), Stripe/GitHub (олон
 тооны нэр үг, үйлдэл нь `POST /{resource}/{id}/{verb}`), ChatGPT/Slack (workspace).
@@ -28,8 +30,11 @@
 5. `/admin/...` нь зөвхөн платформын админд нээлттэй.
 6. Үйлдэл нь `POST /{collection}/{id}/{verb}` хэлбэртэй (`/sessions/{id}/revoke`).
 7. JSON талбар snake_case. Стандарт протоколууд (`/oauth2/*`, `/.well-known/*`) өөрчлөгдөхгүй.
+8. URL-д хувийн мэдээлэл, түлхүүр бичихгүй. Хүн, ярианаас хайх нь body-той POST.
 
 ## Route-ийн хүснэгт (хуучин → шинэ, `/api/v1`-гүй)
+
+2026-12-19-өөс өмнөх нэрээр холбогдсон системийг шилжүүлэх хүнд зориулав.
 
 ### Нэвтрэлт
 - `GET auth/me` → `GET me`
@@ -214,8 +219,8 @@ Impersonation эхлүүлэх боломж зориуд байхгүй (нэг 
   гадаргуу: `POST /api/v1/tabs/{slug}` (хуучин нэр `mini-apps/{slug}/launch`). SDK нь
   `/app-sdk.js` (`window.NexusApp`), протоколын тэмдэг нь `nexus: "app"`. Дэлгэрэнгүйг [APPS.md](APPS.md)-аас үзнэ үү.
 - Хэрэглэгчийн өөрийн зөвшөөрлүүд: `GET /oauth2/grants`, `DELETE /oauth2/grants/{client}`.
-- Shell-ийн хуудсууд: `/` болон `/c/{id}` (чат), `/apps`, `/apps/{slug}` (tab), `/developer`,
-  `/admin`, `/login?next=`, `/oauth/consent`.
+- Shell-ийн хуудсууд: `/` болон `/c/{id}` (чат), `/s#<token>` (хуваалцсан яриа), `/apps`, `/apps/{slug}` (tab),
+  `/settings/{part}`, `/admin`, `/login?next=`, `/oauth/consent`.
 - `/me`-д `administers` талбар нэмэгдсэн: хэрэглэгч deployment-ийн админ эсэх
   (`registry.users.is_admin`). Харин `is_admin` нь тухайн workspace-ийнх.
 - Хасагдсан: `erp.read`/`erp.write` scope-ууд. Тэдгээрийг хаана ч шалгадаггүй байсан тул consent

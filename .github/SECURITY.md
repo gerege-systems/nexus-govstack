@@ -1,21 +1,24 @@
-# Security policy
+# Аюулгүй байдлын бодлого
 
-## Reporting a vulnerability
+**Монгол** · [English](SECURITY.en.md)
 
-Please do not open a public issue. Use
+## Эмзэг байдал мэдээлэх
+
+Нийтэд ил issue бүү нээгээрэй.
 [Report a vulnerability](https://github.com/gerege-systems/nexus-govstack/security/advisories/new)
-and say what you did, what happened, what you expected, and which commit or
-version it was. Only the maintainers can see the report.
+маягтаар юу хийсэн, юу болсон, юу болох ёстой байсан, аль commit эсвэл хувилбар дээр
+гарсныг бичнэ үү. Мэдээллийг зөвхөн төслийн хариуцагчид харна. Монгол, англи аль ч
+хэлээр болно.
 
-Test on an installation of your own ([docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)),
-never on one that other people use, and never with another person's data.
+Туршилтаа өөрийн суулгац дээр хийгээрэй ([docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)).
+Бусдын ашиглаж буй суулгац, өөр хүний өгөгдөл дээр хэзээ ч бүү турш.
 
-## Supported versions
+## Дэмждэг хувилбар
 
-Fixes are made on `main` and go out with the next release. Older releases do not
-get their own.
+Засварыг `main` дээр хийж, дараагийн хувилбарт гаргана. Хуучин хувилбарт тусад нь
+засвар гаргахгүй.
 
-## What is protected, and how
+## Юуг, яаж хамгаалдаг вэ
 
-[docs/SECURITY.md](../docs/SECURITY.md) is the threat model (in Mongolian), and
-[docs/OPERATIONS.md](../docs/OPERATIONS.md) covers keys, roles and logs.
+Аюулын загвар [docs/SECURITY.md](../docs/SECURITY.md)-д, түлхүүр, эрх, лог
+[docs/OPERATIONS.md](../docs/OPERATIONS.md)-д бий.
