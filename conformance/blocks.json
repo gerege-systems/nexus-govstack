@@ -201,5 +201,58 @@
       "list-processes.feature:16#1 Unable to retrieve a list of available workflow processes",
       "list-processes.feature:5#1 Another GovStack user wants to see which workflow processes are available"
     ]
+  },
+  "registration": {
+    "repository": "https://github.com/GovStackWorkingGroup/bb-registration",
+    "commit": "f439f802c93a43a6d2083971e973e88552e04a24",
+    "tests": "test/openAPI",
+    "gateway": {
+      "port": 3334
+    },
+    "passing": [
+      "applicant_applications.feature:15#1 Successfully retrieves all application files that match the serviceId provided in optional parameter",
+      "applicant_applications.feature:25#1 Successfully retrieves all application files that match the applicantId provided in optional parameter",
+      "applicant_applications.feature:35#1 Successfully retrieves all application files when provides all optional parameters",
+      "applicant_applications.feature:48#1 Retrieves any application files because provided serviceId was not found",
+      "applicant_applications.feature:5#1 Successfully retrieves all application files smoke type test",
+      "applicant_applications.feature:58#1 Retrieves any application files because provided applicantId was not found",
+      "applicant_applications_file_id.feature:16#1 Could not get an application file because provided fileId was not found",
+      "applicant_applications_file_id.feature:5#1 Successfully get an application file smoke type test",
+      "applicant_complete_task.feature:5#1 Successfully completes the task smoke type test",
+      "applicant_documents.feature:10#1 Successfully uploaded a document smoke type test",
+      "applicant_documents.feature:19#1 Successfully uploaded a document",
+      "applicant_documents.feature:30#1 Could not upload a document because of missing payload",
+      "applicant_services_serviceid_applications.feature:17#1 Successfully created a new application file in the system",
+      "applicant_services_serviceid_applications.feature:17#2 Successfully created a new application file in the system",
+      "applicant_services_serviceid_applications.feature:17#3 Successfully created a new application file in the system",
+      "applicant_services_serviceid_applications.feature:36#1 Could not create a new application because service with provided serviceId was not found",
+      "applicant_services_serviceid_applications.feature:7#1 Successfully created a new application file in the system smoke type test",
+      "applicant_tasks.feature:15#1 Successfully retrieves all tasks tasks that match the fileId provided in optional parameter",
+      "applicant_tasks.feature:25#1 Successfully retrieves all tasks tasks that match the mainTaskId provided in optional parameter",
+      "applicant_tasks.feature:35#1 Successfully retrieves all tasks tasks that match the assigneeId provided in optional parameter",
+      "applicant_tasks.feature:45#1 Successfully retrieves all tasks tasks when provides all optional parameters",
+      "applicant_tasks.feature:5#1 Successfully retrieves all tasks smoke type test",
+      "applicant_tasks.feature:59#1 Retrieves any tasks tasks because provided fileId was not found",
+      "applicant_tasks.feature:69#1 Retrieves any tasks tasks because provided mainTaskId was not found",
+      "applicant_tasks.feature:79#1 Retrieves any tasks tasks because provided assigneeId was not found",
+      "applicant_tasks_taskid.feature:16#1 Could not get task information because provided taskId was not found",
+      "applicant_tasks_taskid.feature:5#1 Successfully get task information smoke type test",
+      "data_statistics.feature:38#1 Unable to retrieve the service statistics because of an invalid header",
+      "data_statistics.feature:38#2 Unable to retrieve the service statistics because of an invalid header",
+      "data_statistics.feature:38#3 Unable to retrieve the service statistics because of an invalid header",
+      "data_statistics.feature:38#4 Unable to retrieve the service statistics because of an invalid header",
+      "data_statistics.feature:55#1 Unable to retrieve the service statistics because of a missing header",
+      "data_statistics.feature:65#1 Unable to retrieve the service statistics because they do not exist",
+      "data_statistics.feature:7#1 Retrieve the service statistics",
+      "operator_applications_update.feature:16#1 Could not update service application file because provided fileId was not found",
+      "operator_applications_update.feature:5#1 Successfully update service application file smoke type test",
+      "services_eforms_eformsid.feature:17#1 Could not get eForm information because provided eFormId was not found",
+      "services_eforms_eformsid.feature:5#1 Successfully get eForm information smoke type test",
+      "services_servicekey_eforms.feature:5#1 Succesfully retrieves the list of all e-service forms with schema related to the given service smoke type test",
+      "services_services.feature:18#1 Retrieve the list of services that match the name provided in optional parameter",
+      "services_services.feature:18#2 Retrieve the list of services that match the name provided in optional parameter",
+      "services_services.feature:18#3 Retrieve the list of services that match the name provided in optional parameter",
+      "services_services.feature:7#1 Retrieve the list of services smoke type test"
+    ]
   }
 }

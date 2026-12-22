@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Identity, Messaging, Consent, E-Signature, Registries, Workflow зургаа бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Identity, Messaging, Consent, E-Signature, Registries, Workflow, Registration долоо бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -91,6 +91,7 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | E-Signature | Нийтлээгүй | PDF, hash дээр e-ID аппаар гарын үсэг зуруулж, шалгаж байна. Тусгай төхөөрөмж дэх нэг удаагийн түлхүүр энд байхгүй: [apps/esignature](../apps/esignature/README.md), [шаардлага тус бүрээр](#e-signature) |
 | Registries | 57 тестээс 48 | Бүртгэл, хувилбар, эрх, түүх, солилцоо ажиллаж байна. Хүмүүсийн үүрэг, бүлэг байхгүй: [apps/registries](../apps/registries/README.md), [шаардлага тус бүрээр, мөн ес яагаад давахгүй нь](#registries) |
 | Workflow | 18 тестээс 6 | Процессыг BPMN-ээр зурж, хүн, өөр систем, мессеж, цагтай нь ажиллуулна. BPMN-ийн ховор зарим элемент байхгүй: [apps/workflow](../apps/workflow/README.md), [шаардлага тус бүрээр, мөн 12 яагаад давах боломжгүй нь](#workflow) |
+| Registration | 49 тестээс 43 | Үйлчилгээг кодгүй зохион бүтээж, порталаар өргөдөл авч, шийдвэрлэж, шалгаж болох гэрчилгээ олгоно: [apps/registration](../apps/registration/README.md), [шаардлага тус бүрээр, мөн зургаа нь яагаад давдаггүй нь](#registration) |
 
 ### Identity
 
@@ -304,3 +305,52 @@ GovStack-ийн 18 тестээс 12 нь юу хариулснаас үл ха�
 - 4 нь хариуны талбаруудыг хэзээ ч ирэхгүй дуудлага хүлээдэг алхмаар шалгадаг тул хугацаа нь дуусдаг.
   Түүний хайдаг бүх талбар хариунд байгаа.
 - 2 нь сая 200 хариу авсан хүсэлтээ дахин илгээгээд 400 хүлээдэг.
+
+### Registration
+
+[Registration тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-registration/blob/main/spec/6-functional-requirements.md) шаардлага, түүний нийтлэг шаардлагууд ба нотолгоо. Тестүүд
+`apps/registration`-д бий. "Портал" нь өргөдөл гаргагчийн, "Блокийн хуудас" нь ажилтан, зохион
+бүтээгчийн хуудас. Хоёуланг нь хөтөч дээр скриптээр туршсан, CI-д ажилладаггүй.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.1 Нэвтэрсэн өргөдөл гаргагчийн самбар | Хангасан | `TestSigningInAtThePortal`. Портал |
+| 6.1 Алхам алхмаар: заавар, маягт, баримт, төлбөр, илгээх | Хангасан | `TestFromTheFormToTheCertificate`. Портал |
+| 6.1 Ноорог: хадгалах, үргэлжлүүлэх, устгах, жагсаах | Хангасан | `TestFromTheFormToTheCertificate`. Портал |
+| 6.1 Аль бүртгэл хамаарах, аль нь заавал болох | Хангасан | `TestTheJudgement` |
+| 6.1 Баримтыг нэг л удаа асуух, оруулах эсвэл аваачих | Хангасан | `TestTheJudgement`, `TestFromTheFormToTheCertificate` |
+| 6.1 Төлбөр: эхэнд, дунд, төгсгөлд, онлайн, бэлнээр, нийт дүн, тус бүрээр | Хэсэгчлэн | `TestPayingOnline`, `TestAFeeBeforeARoleAndOneAtTheEnd`, `TestCashAtTheDesk`, `TestAFeeCanWaitForTheDeskThatTakesCash`. Төлбөрийн системийн дуураймал дээр туршсан, бодитой нь хараахан холбоогүй |
+| 6.1 Илгээх, төлөв, түүх, гэрчилгээг харах, засаад дахин илгээх | Хангасан | `TestFromTheFormToTheCertificate`, `TestSentBackEverybodyBeginsAgain`. Портал |
+| 6.1 QR код, зураасан кодыг талбарт унших (зөвлөмж) | Хангасан | `TestReadingACodeFromAPicture` |
+| 6.2 Үүрэг, байгууллагаар даалгавар харах, өөртөө авах | Хангасан | `TestFromTheFormToTheCertificate`, `TestTwoDecisionsAtOnce`. Блокийн хуудас |
+| 6.2 Өргөдлийг түүхтэй нь, зөвхөн үүрэгт хэрэгтэйг харах | Хангасан | `TestFromTheFormToTheCertificate`. Блокийн хуудас |
+| 6.2 Зөвшөөрөх, татгалзах, бурууг тэмдэглэж буцаах | Хангасан | `TestFromTheFormToTheCertificate`, `TestSentBackEverybodyBeginsAgain` |
+| 6.2 Гэрчилгээ хэвлэх, гарын үсэг зурах, оруулах | Хангасан | `TestFromTheFormToTheCertificate`. Гарын үсэгтэй файлыг оруулна. Блок дотор гарын үсэг зурахгүй |
+| 6.2 Хариултыг засах, өөрчлөлт нь тэмдэгтэй | Хангасан | `TestFromTheFormToTheCertificate`. Блокийн хуудас |
+| 6.2 Ажилтан, өргөдөл гаргагчийн бичилцээ, бусад сувгаар ч | Хангасан | `TestApplicantsAreTold`, `TestFromTheFormToTheCertificate`. Мэдэгдэл Messaging блокоор явна |
+| 6.3.1 Үйлчилгээ, бүртгэл, хэнд хамаарах, үр дүн, баримт, төлбөр, өгөгдөл | Хангасан | `TestTheJudgement`, `TestFaultsOfAService`. Блокийн хуудас |
+| 6.3.1 Нэг үйлчилгээнд хэд хэдэн бүртгэл, давхар асуухгүй | Хангасан | `TestTheJudgement` |
+| 6.3.1 AND, OR-оор холбох шинж, функцууд | Хангасан | `TestFormulas`, `TestTheJudgement` |
+| 6.3.1 Бичвэр, зураг, талбар, QR кодтой загвар, PDF | Хангасан | `TestFromTheFormToTheCertificate`. Блокийн хуудас |
+| 6.3.2 Дэлгэц, талбар, бүлгийг чирж байрлуулах | Хангасан | `TestTheExampleHasNoFaults`. Блокийн хуудас |
+| 6.3.2 Хүн, автомат алхам, дараалал, шийдвэр, зургаар | Хангасан | `TestRolesAtOnceAndOneThatWaits`, `TestABotAsksAnotherSystem`. Блокийн хуудас |
+| 6.3.2 Үйлдэл, томьёо | Хангасан | `TestABotAsksAnotherSystem`, `TestFormulas` |
+| 6.3.2 Урьдчилж харах, турших, гаргах, оруулах | Хангасан | `TestATrialIsNobodys`, `TestTheOldVersionStaysForWhatWasBegun`. Блокийн хуудас |
+| 6.3.2 Бичвэрийг дуугаар унших (зөвлөмж) | Хангасан | Портал, хөтчид байгаа хоолойгоор |
+| 6.3.3 Талбарыг, мөн өөр системээр, бүхлээр нь шалгах | Хангасан | `TestTheJudgement`, `TestABotAsksAnotherSystem` |
+| 5.1.1 Бүх үйлдлийн лог, нэг жил эсвэл тохируулснаар | Хангасан | `TestNothingPersonalIsKeptAsItIs` |
+| 5.1.2 Хэрэглэгч, эрх шинэчлэх | Хангасан | `TestSystemsSeeWhatIsTheirs`. SCIM 2.0 стандартаар |
+| 5.1.3 Хэд хэдэн хэл, хүртээмж | Хэсэгчлэн | Үйлчилгээ ямар ч хэлтэй, портал хоёр хэлтэй, админы хуудас монгол. Хүртээмжийг мэргэжлийн шалгалтаар үзээгүй |
+| 5.1.4 Information Mediator, gateway-гээр дамжих | Хэсэгчлэн | `TestSystemsSeeWhatIsTheirs`. Толгойг нь авч логт бичнэ. Бодит X-Road дээр туршаагүй |
+
+Хангаагүй: дуут хөтөч, энэ нь заавал биш. Ажлын дарааллыг алхмын зургаар харуулдаг ба зөвлөмж болгосон
+BPMN-ээр биш: түүнд Workflow блок бий.
+
+GovStack-ийн 49 тестээс 6 нь давдаггүй:
+
+- `data_statistics`-ийн 4 нь параметрээ хаягт хоёр удаа залгадаг тул `timeframe=day?startDate=…` болдог. Хаяг
+  зөв бол ижил асуултад хариулдаг.
+- `applicant_complete_task:15`-ийн даалгаврын дугаарт `#` байгаа тул хаягийн үлдсэн хэсэг тасардаг. Үлдсэн
+  хаяг нь GovStack-ийн API-д байхгүй үйлдэл.
+- `services_serviceid:5` нь `/services/{serviceId}`-ээс жагсаалт хүлээдэг. GovStack-ийн API баримтад тэнд нэг
+  үйлчилгээ гэж бий.

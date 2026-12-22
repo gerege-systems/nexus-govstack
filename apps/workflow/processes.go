@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -95,7 +96,7 @@ func (g *workflow) published(r request, ref string) (*version, error) {
 }
 
 func (g *workflow) readProcess(r request) (any, error) {
-	v, err := g.published(r, r.param("processId"))
+	v, err := g.published(r, r.Param("processId"))
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +117,7 @@ func modelOf(r request) (*Model, error) {
 		return m, nil
 	}
 	m := &Model{}
-	if err := r.read(m); err != nil {
+	if err := r.Read(m); err != nil {
 		return nil, err
 	}
 	if m.Nodes == nil {
@@ -131,7 +132,7 @@ func modelOf(r request) (*Model, error) {
 // fromDefinition reads GovStack's body: the BPMN is a property of it.
 func fromDefinition(r request) (*Model, error) {
 	var d definition
-	if err := r.readLoose(&d); err != nil {
+	if err := r.ReadLoose(&d); err != nil {
 		return nil, err
 	}
 	for _, p := range d.ProcessBody {
@@ -165,7 +166,7 @@ func (g *workflow) addProcess(r request) (any, error) {
 		return nil, err
 	}
 	var v *version
-	err = g.inTx(r.Context(), func(tx pgx.Tx) error {
+	err = g.InTx(r.Context(), func(tx pgx.Tx) error {
 		if err := g.saveDraft(r, tx, m, true); err != nil {
 			return err
 		}
@@ -175,11 +176,11 @@ func (g *workflow) addProcess(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return status{http.StatusCreated, describe(v, true)}, nil
+	return created(describe(v, true)), nil
 }
 
 func (g *workflow) updateProcess(r request) (any, error) {
-	old, err := g.published(r, r.param("processId"))
+	old, err := g.published(r, r.Param("processId"))
 	if err != nil {
 		return nil, err
 	}
@@ -190,18 +191,18 @@ func (g *workflow) updateProcess(r request) (any, error) {
 	if m.Key != old.Process {
 		return nil, invalid("the BPMN is of the process " + m.Key + " and not of " + old.Process)
 	}
-	err = g.inTx(r.Context(), func(tx pgx.Tx) error {
+	err = g.InTx(r.Context(), func(tx pgx.Tx) error {
 		if err := g.saveDraft(r, tx, m, false); err != nil {
 			return err
 		}
 		_, err := g.publish(r, tx, m)
 		return err
 	})
-	return status{code: http.StatusNoContent}, err
+	return gone(), err
 }
 
 func (g *workflow) deleteByID(r request) (any, error) {
-	v, err := g.published(r, r.param("processId"))
+	v, err := g.published(r, r.Param("processId"))
 	if err != nil {
 		return nil, err
 	}
@@ -232,11 +233,11 @@ func (g *workflow) saveDraft(r request, tx pgx.Tx, m *Model, create bool) error 
 		return missing("process")
 	}
 	_, err := tx.Exec(r.Context(), `INSERT INTO processes (key, name, draft, created_by, changed_by) VALUES ($1, $2, $3, $4, $4)
-		ON CONFLICT (key) DO UPDATE SET name = $2, draft = $3, changed_by = $4, changed_at = now()`, m.Key, m.Name, encode(m), r.by.actor)
+		ON CONFLICT (key) DO UPDATE SET name = $2, draft = $3, changed_by = $4, changed_at = now()`, m.Key, m.Name, encode(m), r.By.Actor)
 	if err != nil {
 		return err
 	}
-	return g.note(r.Context(), tx, r.by, nil, m.Key, "", "process.saved", nil)
+	return g.note(r.Context(), tx, r.By, nil, m.Key, "", "process.saved", nil)
 }
 
 // publish makes a version of a draft, turns the process on, and sets what in
@@ -244,14 +245,14 @@ func (g *workflow) saveDraft(r request, tx pgx.Tx, m *Model, create bool) error 
 func (g *workflow) publish(r request, tx pgx.Tx, m *Model) (*version, error) {
 	ctx := r.Context()
 	if faults := m.check(); len(faults) > 0 {
-		return nil, problem{http.StatusUnprocessableEntity, "FAULTS", "the process cannot be run as it is: " + faults[0].Message, faults}
+		return nil, problem{Status: http.StatusUnprocessableEntity, Code: "FAULTS", Message: "the process cannot be run as it is: " + faults[0].Message, Details: faults}
 	}
 	if _, err := tx.Exec(ctx, `SELECT FROM processes WHERE key = $1 FOR UPDATE`, m.Key); err != nil {
 		return nil, err
 	}
 	v := &version{Process: m.Key, Model: m}
 	if err := tx.QueryRow(ctx, `INSERT INTO versions (process_key, version, model, published_by) SELECT $1, coalesce(max(version), 0) + 1, $2, $3 FROM versions WHERE process_key = $1 RETURNING id, version`,
-		m.Key, encode(m), r.by.actor).Scan(&v.ID, &v.Version); err != nil {
+		m.Key, encode(m), r.By.Actor).Scan(&v.ID, &v.Version); err != nil {
 		return nil, err
 	}
 	if v.Version == 1 {
@@ -278,11 +279,11 @@ func (g *workflow) publish(r request, tx pgx.Tx, m *Model) (*version, error) {
 			}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO triggers (process_key, kind, element, name, spec, next_at, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			m.Key, n.Event.Kind, n.ID, n.Event.Name, spec, next, r.by.actor); err != nil {
+			m.Key, n.Event.Kind, n.ID, n.Event.Name, spec, next, r.By.Actor); err != nil {
 			return nil, err
 		}
 	}
-	return v, g.note(ctx, tx, r.by, nil, m.Key, "", "process.published", map[string]any{"version": v.Version})
+	return v, g.note(ctx, tx, r.By, nil, m.Key, "", "process.published", map[string]any{"version": v.Version})
 }
 
 type processRow struct {
@@ -307,7 +308,7 @@ const processColumns = `SELECT p.key, p.name, p.enabled, p.starters, p.keep_days
 	FROM processes p LEFT JOIN LATERAL (SELECT version, published_at, model FROM versions WHERE process_key = p.key ORDER BY version DESC LIMIT 1) v ON true`
 
 func (g *workflow) listProcesses(r request) (any, error) {
-	rows, err := g.DB().Query(r.Context(), processColumns+` ORDER BY p.name, p.key`)
+	rows, err := g.DB().Query(r.Context(), processColumns+` ORDER BY p.UserName, p.key`)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +317,7 @@ func (g *workflow) listProcesses(r request) (any, error) {
 }
 
 func (g *workflow) showProcess(r request) (any, error) {
-	rows, err := g.DB().Query(r.Context(), processColumns+` WHERE p.key = $1`, r.param("key"))
+	rows, err := g.DB().Query(r.Context(), processColumns+` WHERE p.key = $1`, r.Param("key"))
 	if err != nil {
 		return nil, err
 	}
@@ -355,10 +356,10 @@ func (g *workflow) createProcess(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := g.inTx(r.Context(), func(tx pgx.Tx) error { return g.saveDraft(r, tx, m, true) }); err != nil {
+	if err := g.InTx(r.Context(), func(tx pgx.Tx) error { return g.saveDraft(r, tx, m, true) }); err != nil {
 		return nil, err
 	}
-	return status{http.StatusCreated, map[string]any{"key": m.Key, "faults": m.check()}}, nil
+	return created(map[string]any{"key": m.Key, "faults": m.check()}), nil
 }
 
 func (g *workflow) changeDraft(r request) (any, error) {
@@ -366,10 +367,10 @@ func (g *workflow) changeDraft(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.Key != r.param("key") {
-		return nil, invalid("the process is " + m.Key + " and not " + r.param("key"))
+	if m.Key != r.Param("key") {
+		return nil, invalid("the process is " + m.Key + " and not " + r.Param("key"))
 	}
-	if err := g.inTx(r.Context(), func(tx pgx.Tx) error { return g.saveDraft(r, tx, m, false) }); err != nil {
+	if err := g.InTx(r.Context(), func(tx pgx.Tx) error { return g.saveDraft(r, tx, m, false) }); err != nil {
 		return nil, err
 	}
 	return map[string]any{"key": m.Key, "faults": m.check()}, nil
@@ -377,9 +378,9 @@ func (g *workflow) changeDraft(r request) (any, error) {
 
 func (g *workflow) publishDraft(r request) (any, error) {
 	var v *version
-	err := g.inTx(r.Context(), func(tx pgx.Tx) error {
+	err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 		m := &Model{}
-		err := tx.QueryRow(r.Context(), `SELECT draft FROM processes WHERE key = $1 FOR UPDATE`, r.param("key")).Scan(m)
+		err := tx.QueryRow(r.Context(), `SELECT draft FROM processes WHERE key = $1 FOR UPDATE`, r.Param("key")).Scan(m)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return missing("process")
 		}
@@ -401,7 +402,7 @@ func (g *workflow) configureProcess(r request) (any, error) {
 		Starters []string `json:"starters"`
 		KeepDays int      `json:"keepDays"`
 	}
-	if err := r.read(&body); err != nil {
+	if err := r.Read(&body); err != nil {
 		return nil, err
 	}
 	if body.KeepDays < 0 || body.KeepDays > 36500 || len(body.Starters) > 100 {
@@ -410,19 +411,19 @@ func (g *workflow) configureProcess(r request) (any, error) {
 	if body.Starters == nil {
 		body.Starters = []string{}
 	}
-	err := g.inTx(r.Context(), func(tx pgx.Tx) error {
+	err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 		tag, err := tx.Exec(r.Context(), `UPDATE processes SET enabled = $2, starters = $3, keep_days = $4, changed_by = $5, changed_at = now() WHERE key = $1`,
-			r.param("key"), body.Enabled, body.Starters, body.KeepDays, r.by.actor)
+			r.Param("key"), body.Enabled, body.Starters, body.KeepDays, r.By.Actor)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
 			return missing("process")
 		}
-		if err := g.renew(r.Context(), tx, r.param("key")); err != nil {
+		if err := g.renew(r.Context(), tx, r.Param("key")); err != nil {
 			return err
 		}
-		return g.note(r.Context(), tx, r.by, nil, r.param("key"), "", "process.configured", map[string]any{"enabled": body.Enabled, "starters": body.Starters, "keepDays": body.KeepDays})
+		return g.note(r.Context(), tx, r.By, nil, r.Param("key"), "", "process.configured", map[string]any{"enabled": body.Enabled, "starters": body.Starters, "keepDays": body.KeepDays})
 	})
 	if err != nil {
 		return nil, err
@@ -431,11 +432,11 @@ func (g *workflow) configureProcess(r request) (any, error) {
 }
 
 func (g *workflow) deleteProcess(r request) (any, error) {
-	return status{code: http.StatusNoContent}, g.dropProcess(r, r.param("key"))
+	return gone(), g.dropProcess(r, r.Param("key"))
 }
 
 func (g *workflow) dropProcess(r request, key string) error {
-	return g.inTx(r.Context(), func(tx pgx.Tx) error {
+	return g.InTx(r.Context(), func(tx pgx.Tx) error {
 		var used bool
 		if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM instances WHERE process_key = $1)`, key).Scan(&used); err != nil {
 			return err
@@ -450,13 +451,13 @@ func (g *workflow) dropProcess(r request, key string) error {
 		if tag.RowsAffected() == 0 {
 			return missing("process")
 		}
-		return g.note(r.Context(), tx, r.by, nil, key, "", "process.deleted", nil)
+		return g.note(r.Context(), tx, r.By, nil, key, "", "process.deleted", nil)
 	})
 }
 
 // exportProcess is the draft, or a version, as a BPMN file.
 func (g *workflow) exportProcess(r request) (any, error) {
-	m, name := &Model{}, r.param("key")
+	m, name := &Model{}, r.Param("key")
 	var err error
 	if v := r.URL.Query().Get("version"); v != "" {
 		n, bad := strconv.Atoi(v)
@@ -474,7 +475,7 @@ func (g *workflow) exportProcess(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return raw{"application/xml; charset=utf-8", name + ".bpmn", m.writeBPMN()}, nil
+	return blockapi.File("application/xml; charset=utf-8", name+".bpmn", m.writeBPMN()), nil
 }
 
 // checkModel says what is wrong with a process, and gives it back as the

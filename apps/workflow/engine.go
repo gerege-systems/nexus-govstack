@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"reflect"
@@ -15,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -98,18 +97,16 @@ func jobKind(job any) string {
 	panic("no such job")
 }
 
-// who does something: a system by its key, the person there and where they are
-// from, or the engine itself.
-type who struct{ actor, person, affiliation string }
+type who = blockapi.Who
 
-var engine = who{actor: "engine"}
+var engine = who{Actor: "engine"}
 
 func (g *workflow) note(ctx context.Context, db execer, by who, instance *string, process, element, action string, detail map[string]any) error {
 	if detail == nil {
 		detail = map[string]any{}
 	}
 	_, err := db.Exec(ctx, `INSERT INTO log (instance_id, process_key, element, action, actor, person, affiliation, detail) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		instance, process, element, action, by.actor, by.person, by.affiliation, detail)
+		instance, process, element, action, by.Actor, by.Person, by.Affiliation, detail)
 	return err
 }
 
@@ -200,7 +197,7 @@ func (g *workflow) openState(id string, data []byte) (*state, error) {
 // more, which among several copies of a block is nobody's fault.
 var errGone = errors.New("it is over")
 
-var errTooLarge = problem{status: http.StatusRequestEntityTooLarge, code: "TOO_LARGE", message: "the values of an instance are at most 4 MB"}
+var errTooLarge = problem{Status: http.StatusRequestEntityTooLarge, Code: "TOO_LARGE", Message: "the values of an instance are at most 4 MB"}
 
 func (g *workflow) running(i *instance) *running {
 	return &running{m: i.Version.Model, st: i.st, now: time.Now(), newID: uuid.NewString,
@@ -320,7 +317,7 @@ func (g *workflow) waiting(ctx context.Context, tx pgx.Tx, x *running, had map[s
 			return false, err
 		}
 		values := map[string]any{}
-		if err := g.unseal(body, "message:"+id, &values); err != nil {
+		if err := g.Unseal(body, "message:"+id, &values); err != nil {
 			return false, err
 		}
 		return true, x.happened(w, values)
@@ -330,14 +327,6 @@ func (g *workflow) waiting(ctx context.Context, tx pgx.Tx, x *running, had map[s
 
 func (g *workflow) messageKey(name, key string) []byte {
 	return g.Fingerprint([]byte("message\x00" + name + "\x00" + key))
-}
-
-func (g *workflow) unseal(data []byte, about string, dst any) error {
-	plain, err := g.Open(data, about)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(plain, dst)
 }
 
 func (g *workflow) keepWaits(ctx context.Context, tx pgx.Tx, i *instance, before []wait) error {
@@ -491,15 +480,15 @@ type starting struct {
 }
 
 func (g *workflow) start(ctx context.Context, tx pgx.Tx, s starting) (*instance, error) {
-	i := &instance{ID: s.ID, Process: s.Version.Process, Version: s.Version, Parent: s.Parent, Token: s.Token, Depth: s.Depth, StartedBy: s.By.actor, State: stateRunning, CreatedAt: time.Now(), st: begin(s.Version.Model)}
+	i := &instance{ID: s.ID, Process: s.Version.Process, Version: s.Version, Parent: s.Parent, Token: s.Token, Depth: s.Depth, StartedBy: s.By.Actor, State: stateRunning, CreatedAt: time.Now(), st: begin(s.Version.Model)}
 	if i.ID == "" {
 		i.ID = uuid.NewString()
 	}
-	if s.By.person != "" {
-		i.StartedBy = s.By.person
+	if s.By.Person != "" {
+		i.StartedBy = s.By.Person
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO instances (id, version_id, process_key, parent_id, parent_token, depth, started_by, started_as, data) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '') ON CONFLICT DO NOTHING`,
-		i.ID, s.Version.ID, i.Process, i.Parent, i.Token, i.Depth, s.By.actor, s.By.person)
+		i.ID, s.Version.ID, i.Process, i.Parent, i.Token, i.Depth, s.By.Actor, s.By.Person)
 	if err != nil {
 		return nil, err
 	}
@@ -776,7 +765,7 @@ func (g *workflow) schedule(ctx context.Context) (bool, error) {
 			if err := fill(from.Fields, values); err != nil {
 				return err
 			}
-			_, err = g.start(ctx, tx, starting{Version: v, Node: from, Values: values, By: who{actor: "timer"}})
+			_, err = g.start(ctx, tx, starting{Version: v, Node: from, Values: values, By: who{Actor: "timer"}})
 			return err
 		})
 		said := ""
@@ -850,7 +839,7 @@ func (g *workflow) perform(ctx context.Context, j job) error {
 		}
 		return err
 	}
-	read := func(dst any) error { return g.unseal(j.payload, "job:"+j.id, dst) }
+	read := func(dst any) error { return g.Unseal(j.payload, "job:"+j.id, dst) }
 	switch j.kind {
 	case "call":
 		var c callJob
@@ -940,7 +929,7 @@ func (g *workflow) performStart(ctx context.Context, j job, s startJob, done fun
 		if err := fill(from.Fields, s.Values); err != nil {
 			return thrown{"VALUES", err.Error()}
 		}
-		by := who{actor: "process"}
+		by := who{Actor: "process"}
 		n := starting{Version: v, Node: from, Values: s.Values, Depth: s.Depth, By: by}
 		if s.Parent != "" {
 			n.ID, n.Parent, n.Token = j.id, &s.Parent, j.token
@@ -952,7 +941,7 @@ func (g *workflow) performStart(ctx context.Context, j job, s startJob, done fun
 	})
 	var t thrown
 	if errors.Is(err, errTooLarge) {
-		t = thrown{errTooLarge.code, errTooLarge.message}
+		t = thrown{errTooLarge.Code, errTooLarge.Message}
 	} else if !errors.As(err, &t) {
 		return err
 	}
@@ -987,7 +976,7 @@ func (g *workflow) tell(ctx context.Context, instance, work string, done func(pg
 	}
 	err := try(do)
 	if errors.Is(err, errTooLarge) { // what came back is not kept
-		return try(func(x *running, t *token) error { return x.trouble(t, thrown{errTooLarge.code, errTooLarge.message}) })
+		return try(func(x *running, t *token) error { return x.trouble(t, thrown{errTooLarge.Code, errTooLarge.Message}) })
 	}
 	return err
 }
@@ -1009,65 +998,19 @@ func (g *workflow) performCall(ctx context.Context, j job, c callJob, done func(
 	})
 }
 
-const maxAnswer = 1 << 20
-
 // request calls a connection. The job's id goes along, so that a system which
 // is called twice can tell.
 func (g *workflow) request(ctx context.Context, id string, c callJob) (map[string]any, error) {
-	to, err := g.connection(ctx, c.Connection)
+	code, answer, err := g.Do(ctx, blockapi.Call{Connection: c.Connection, Method: c.Method, Path: c.Path, Headers: c.Headers, Body: c.Body, HasBody: c.HasBody,
+		Timeout: time.Duration(c.Timeout) * time.Second, ID: id})
+	var failed blockapi.CallError
+	if errors.As(err, &failed) {
+		return nil, thrown{failed.Code, failed.Message}
+	}
 	if err != nil {
 		return nil, err
 	}
-	if to == nil {
-		return nil, thrown{"NO_CONNECTION", "there is no connection " + c.Connection}
-	}
-	if !strings.HasPrefix(c.Path, "/") {
-		return nil, thrown{"CALL", "the path does not begin with /"}
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.Timeout)*time.Second)
-	defer cancel()
-	var body io.Reader
-	if c.HasBody {
-		body = bytes.NewReader(encode(c.Body))
-	}
-	req, err := http.NewRequestWithContext(ctx, c.Method, to.URL+c.Path, body)
-	if err != nil {
-		return nil, thrown{"CALL", "the address is not valid"}
-	}
-	for name, v := range c.Headers {
-		req.Header.Set(name, v)
-	}
-	for name, v := range to.Headers { // these are not for a process to change
-		req.Header.Set(name, v)
-	}
-	if c.HasBody {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Idempotency-Key", id)
-	client := *g.HTTP()
-	client.Timeout = 0 // the context has the call's own
-	res, err := client.Do(req)
-	if err != nil {
-		slog.WarnContext(ctx, "a call of a process failed", "connection", c.Connection, "error", err)
-		return nil, thrown{"CALL_FAILED", c.Connection + " does not answer"}
-	}
-	defer func() { _ = res.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
-	if err != nil {
-		return nil, thrown{"CALL_FAILED", c.Connection + " did not finish its answer"}
-	}
-	if len(raw) > maxAnswer {
-		return nil, thrown{"CALL", c.Connection + " answered more than 1 MB"}
-	}
-	var answer any
-	if len(raw) > 0 && json.Unmarshal(raw, &answer) != nil {
-		answer = strings.ToValidUTF8(string(raw), "")
-	}
-	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, thrown{fmt.Sprintf("HTTP_%d", res.StatusCode), fmt.Sprintf("%s answered %d", c.Connection, res.StatusCode)}
-	}
-	return map[string]any{"status": res.StatusCode, "body": answer}, nil
+	return map[string]any{"status": code, "body": answer}, nil
 }
 
 // halt stops an instance, and what it called.
@@ -1115,12 +1058,4 @@ func told(err error) string {
 		return err.Error()
 	}
 	return "it failed inside the block"
-}
-
-func encode(v any) []byte {
-	b, err := json.Marshal(v)
-	if err != nil {
-		panic(err) // everything that is kept was JSON before
-	}
-	return b
 }

@@ -118,11 +118,7 @@ func (i *identity) newKey() (signingKey, error) {
 }
 
 // sign makes a JWT of the claims, signed with the newest key.
-func (i *identity) sign(ctx context.Context, kind string, claims map[string]any) (string, error) {
-	keys, err := i.signingKeys(ctx)
-	if err != nil {
-		return "", err
-	}
+func sign(keys []signingKey, kind string, claims map[string]any) (string, error) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: jose.JSONWebKey{Key: keys[0].key, KeyID: keys[0].id}},
 		(&jose.SignerOptions{}).WithType(jose.ContentType(kind)))
 	if err != nil {
@@ -233,6 +229,12 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Before the transaction, which would wait for a second connection with them.
+	keys, err := i.signingKeys(r.Context())
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
 	code := hashed(f.Get("code"))
 	var g struct {
 		id, person, redirect, nonce, challenge string
@@ -265,7 +267,7 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		}
 		now := time.Now()
 		sub := i.subject(g.person, c.owner, c.party)
-		access, err := i.sign(r.Context(), "at+jwt", map[string]any{"iss": i.issuer, "sub": sub, "aud": i.issuer + "/oidc/userinfo", "client_id": c.id,
+		access, err := sign(keys, "at+jwt", map[string]any{"iss": i.issuer, "sub": sub, "aud": i.issuer + "/oidc/userinfo", "client_id": c.id,
 			"iat": now.Unix(), "exp": now.Add(tokenLife).Unix(), "jti": secret(), "scope": strings.Join(g.scopes, " ")})
 		if err != nil {
 			return err
@@ -276,7 +278,7 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		if g.nonce != "" {
 			claims["nonce"] = g.nonce
 		}
-		id, err := i.sign(r.Context(), "JWT", claims)
+		id, err := sign(keys, "JWT", claims)
 		if err != nil {
 			return err
 		}
@@ -392,7 +394,11 @@ func (i *identity) nested(ctx context.Context, c *client, person string, attribu
 	for name, value := range attributes {
 		claims[name] = value
 	}
-	signed, err := i.sign(ctx, "JWT", claims)
+	keys, err := i.signingKeys(ctx)
+	if err != nil {
+		return "", err
+	}
+	signed, err := sign(keys, "JWT", claims)
 	if err != nil {
 		return "", err
 	}

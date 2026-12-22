@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Identity, Messaging, Consent, E-Signature, Registries and Workflow are there. Each has requirements of its own, and they come one at a time, as
+Identity, Messaging, Consent, E-Signature, Registries, Workflow and Registration are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -96,6 +96,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | E-Signature | None published | PDFs and hashes are signed with the e-ID application, and checked. One-time keys in a hardware module are not here: [apps/esignature](../apps/esignature/README.en.md), [requirement by requirement](#e-signature) |
 | Registries | 48 of 57 scenarios | Databases, versions, rights, history and exchange work. Roles and groups of people are not there: [apps/registries](../apps/registries/README.en.md), [requirement by requirement, and why nine do not pass](#registries) |
 | Workflow | 6 of 18 scenarios | Processes are drawn in BPMN and run, with people, other systems, messages and timers. Some of BPMN's rarer elements are not there: [apps/workflow](../apps/workflow/README.en.md), [requirement by requirement, and why twelve cannot pass](#workflow) |
+| Registration | 43 of 49 scenarios | Services are put together without code, applied for on a portal, processed, and end in a certificate that can be checked: [apps/registration](../apps/registration/README.en.md), [requirement by requirement, and why six do not pass](#registration) |
 
 ### Identity
 
@@ -316,3 +317,53 @@ Twelve of GovStack's 18 scenarios cannot pass, whatever answers them:
 - 4 compare an answer's fields in a step that waits for a call which never comes, and run out of
   time. The answers have all the fields that the step looks for.
 - 2 send the request that has just been answered 200 once more, and want 400.
+
+### Registration
+
+The requirements of the
+[Registration specification](https://github.com/GovStackWorkingGroup/bb-registration/blob/main/spec/6-functional-requirements.md) and its cross-cutting ones, and what shows each. The tests are
+in `apps/registration`. "The portal" and "the page" are what applicants, and officials and analysts,
+see. Both were walked through in a browser by scripts run by hand and not in CI.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.1 A dashboard for applicants, who are signed in | Met | `TestSigningInAtThePortal`. The portal |
+| 6.1 Step by step: guide, form, documents, payment, send | Met | `TestFromTheFormToTheCertificate`. The portal |
+| 6.1 Drafts: save, go on, delete, list | Met | `TestFromTheFormToTheCertificate`. The portal |
+| 6.1 Which registrations apply, and which are mandatory | Met | `TestTheJudgement` |
+| 6.1 Documents, each asked for once, uploaded or taken to the counter | Met | `TestTheJudgement`, `TestFromTheFormToTheCertificate` |
+| 6.1 Fees: before, in the middle or at the end, online or cash, in one sum and apart | Partly | `TestPayingOnline`, `TestAFeeBeforeARoleAndOneAtTheEnd`, `TestCashAtTheDesk`, `TestAFeeCanWaitForTheDeskThatTakesCash`. Tried against an imitation of a payment system, and with no real one yet |
+| 6.1 Send, and see the status, the history and the certificates; correct and send again | Met | `TestFromTheFormToTheCertificate`, `TestSentBackEverybodyBeginsAgain`. The portal |
+| 6.1 Read a QR code or bar code into a field (recommended) | Met | `TestReadingACodeFromAPicture` |
+| 6.2 Task lists by role and institution, claiming | Met | `TestFromTheFormToTheCertificate`, `TestTwoDecisionsAtOnce`. The page |
+| 6.2 The file with its history, and only what the role needs | Met | `TestFromTheFormToTheCertificate`. The page |
+| 6.2 Approve, reject, send back with marks on what is wrong | Met | `TestFromTheFormToTheCertificate`, `TestSentBackEverybodyBeginsAgain` |
+| 6.2 Print, sign and upload a certificate | Met | `TestFromTheFormToTheCertificate`. The signed file is uploaded. It is not signed inside the block |
+| 6.2 Correct the applicant's answers, which is marked | Met | `TestFromTheFormToTheCertificate`. The page |
+| 6.2 Messages between officials and applicants, also over other channels | Met | `TestApplicantsAreTold`, `TestFromTheFormToTheCertificate`. Notices go through the Messaging block |
+| 6.3.1 Services, registrations, subjects, results, documents, fees, data | Met | `TestTheJudgement`, `TestFaultsOfAService`. The page |
+| 6.3.1 Several registrations in one service, with nothing asked twice | Met | `TestTheJudgement` |
+| 6.3.1 Determinants, combined with AND and OR, and their functions | Met | `TestFormulas`, `TestTheJudgement` |
+| 6.3.1 Templates with texts, images, fields and QR codes, as PDF | Met | `TestFromTheFormToTheCertificate`. The page |
+| 6.3.2 Screens, fields, containers, by drag and drop | Met | `TestTheExampleHasNoFaults`. The page |
+| 6.3.2 Roles of people and bots, their order and decisions, shown as a diagram | Met | `TestRolesAtOnceAndOneThatWaits`, `TestABotAsksAnotherSystem`. The page |
+| 6.3.2 Actions and formulas | Met | `TestABotAsksAnotherSystem`, `TestFormulas` |
+| 6.3.2 Preview, trial, export and import | Met | `TestATrialIsNobodys`, `TestTheOldVersionStaysForWhatWasBegun`. The page |
+| 6.3.2 Text to speech (recommended) | Met | The portal, with the voices that the browser has |
+| 6.3.3 Validation of fields, also by another system, and of the whole | Met | `TestTheJudgement`, `TestABotAsksAnotherSystem` |
+| 5.1.1 A log of all activity, kept for a year or as set | Met | `TestNothingPersonalIsKeptAsItIs` |
+| 5.1.2 Provision identities and rights | Met | `TestSystemsSeeWhatIsTheirs`. By the standard, SCIM 2.0 |
+| 5.1.3 Several languages, accessibility | Partly | Services take any language, the portal has two, the administrators' page is in Mongolian. Accessibility was not audited |
+| 5.1.4 In and out through the Information Mediator or a gateway | Partly | `TestSystemsSeeWhatIsTheirs`. The header is taken and logged. Not tried over a real X-Road |
+
+Not met: the voice guide, which is optional. The order of the work is drawn as a diagram of
+roles, and not in BPMN, which is recommended: that is what the Workflow block is for.
+
+Six of GovStack's 49 scenarios do not pass:
+
+- 4 of `data_statistics` add their parameters to the address twice, so that it says
+  `timeframe=day?startDate=…`. With the address as it should be, the same question is answered.
+- `applicant_complete_task:15` has a `#` in its task's id, which cuts the rest of the address off. What is
+  left is not an operation of GovStack's API.
+- `services_serviceid:5` wants a list of services from `/services/{serviceId}`, where GovStack's API
+  document says one service.

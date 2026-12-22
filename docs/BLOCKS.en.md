@@ -31,6 +31,12 @@ This copies `apps/sample`, a block with one example resource. Change its tables
 (`migrations/`), routes (`main.go`) and `openapi.json`, and set the block's own addresses in
 `manifest.json`.
 
+A block that people work in, or that calls other systems, takes two more things from
+`backend/pkg/blocksdk/blockapi`: people and their groups by SCIM 2.0, and connections with their
+encrypted keys, tables included. Workflow and Registration are made with it. `TEST_POOL_MAX_CONNS=1`
+runs a block's tests on one database connection, which shows a request that waits for a second one while
+it holds the first.
+
 ## Run it
 
 ```sh

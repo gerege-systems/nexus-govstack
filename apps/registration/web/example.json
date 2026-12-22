@@ -1,0 +1,171 @@
+{
+	"key": "business",
+	"name": { "mn": "Аж ахуйн нэгж бүртгүүлэх", "en": "Register a business" },
+	"description": { "mn": "Компаниа бүртгүүлж, татварын болон хүнсний зөвшөөрлийг нэг өргөдлөөр авна.", "en": "Register a company and get the tax registration and the food permit with one application." },
+	"type": "Public",
+	"languages": ["mn", "en"],
+	"messages": { "applicant": true, "operator": true },
+	"determinants": [
+		{ "id": "sells_food", "name": { "mn": "Хүнс худалдана", "en": "Sells food" }, "when": { "field": "activity", "op": "=", "value": "food" } },
+		{ "id": "large", "name": { "mn": "Борлуулалт 50 саяас их", "en": "Turnover over 50 million" }, "when": { "field": "turnover", "op": ">", "value": 50000000 } }
+	],
+	"registrations": [
+		{
+			"id": "company",
+			"name": { "mn": "Компанийн бүртгэл", "en": "Company registration" },
+			"mandatory": "all",
+			"documents": [{ "document": "charter", "how": "upload" }],
+			"fees": [{ "id": "company_fee", "name": { "mn": "Улсын тэмдэгтийн хураамж", "en": "Stamp duty" }, "currency": "MNT", "amount": 44000 }],
+			"results": [{ "document": "company_certificate", "template": "certificate", "number": "C-{YEAR(TODAY())}-{number}" }]
+		},
+		{
+			"id": "vat",
+			"name": { "mn": "НӨАТ төлөгчийн бүртгэл", "en": "VAT registration" },
+			"mandatory": "some",
+			"mandatoryWhen": { "determinant": "large" },
+			"optional": "some",
+			"optionalWhen": { "not": { "determinant": "large" } }
+		},
+		{
+			"id": "food",
+			"name": { "mn": "Хүнсний зөвшөөрөл", "en": "Food permit" },
+			"mandatory": "some",
+			"mandatoryWhen": { "determinant": "sells_food" },
+			"documents": [
+				{ "document": "lease", "how": "upload" },
+				{ "document": "health", "how": "bring", "when": { "field": "staff", "op": ">", "value": 0 } }
+			],
+			"fees": [{ "id": "food_fee", "name": { "mn": "Үзлэгийн хураамж", "en": "Inspection fee" }, "currency": "MNT", "formula": "20000 + area * 500" }],
+			"results": [{ "document": "food_permit", "months": 24 }]
+		}
+	],
+	"documents": [
+		{ "id": "charter", "name": { "mn": "Компанийн дүрэм", "en": "Company charter" }, "maxMB": 5 },
+		{ "id": "lease", "name": { "mn": "Байрны түрээсийн гэрээ", "en": "Lease of the premises" } },
+		{ "id": "health", "name": { "mn": "Ажилтны эрүүл мэндийн дэвтэр", "en": "Health book of the staff" } },
+		{ "id": "company_certificate", "name": { "mn": "Компанийн гэрчилгээ", "en": "Company certificate" } },
+		{ "id": "food_permit", "name": { "mn": "Хүнсний зөвшөөрөл", "en": "Food permit" } }
+	],
+	"screens": [
+		{
+			"id": "guide",
+			"kind": "guide",
+			"name": { "mn": "Танилцуулга", "en": "Guide" },
+			"elements": [
+				{
+					"id": "activity",
+					"type": "radio",
+					"label": { "mn": "Юу эрхлэх вэ?", "en": "What will you do?" },
+					"required": true,
+					"options": [
+						{ "value": "food", "label": { "mn": "Хүнс худалдаална", "en": "Sell food" } },
+						{ "value": "other", "label": { "mn": "Бусад", "en": "Something else" } }
+					]
+				},
+				{ "id": "turnover", "type": "number", "label": { "mn": "Жилийн борлуулалт (төгрөг)", "en": "Turnover a year (MNT)" }, "required": true, "rules": { "min": 0 } }
+			]
+		},
+		{
+			"id": "form",
+			"kind": "form",
+			"name": { "mn": "Мэдээлэл", "en": "Details" },
+			"elements": [
+				{
+					"id": "about_company",
+					"type": "block",
+					"label": { "mn": "Компани", "en": "Company" },
+					"elements": [
+						{ "id": "company_name", "type": "text", "label": { "mn": "Компанийн нэр", "en": "Name of the company" }, "required": true, "rules": { "minLength": 2, "maxLength": 100 } },
+						{ "id": "email", "type": "email", "label": { "mn": "Имэйл", "en": "E-mail" }, "required": true, "half": true, "claim": "email" },
+						{ "id": "phone", "type": "phone", "label": { "mn": "Утас", "en": "Telephone" }, "half": true, "rules": { "mask": "9999-9999" } }
+					]
+				},
+				{
+					"id": "owners",
+					"type": "table",
+					"label": { "mn": "Хувьцаа эзэмшигчид", "en": "Shareholders" },
+					"required": true,
+					"elements": [
+						{ "id": "name", "type": "text", "label": { "mn": "Нэр", "en": "Name" }, "required": true },
+						{ "id": "share", "type": "number", "label": { "mn": "Хувь", "en": "Share, %" }, "required": true, "rules": { "min": 1, "max": 100 } }
+					],
+					"rules": { "formula": "SUM(owners.share) = 100", "message": { "mn": "Хувь нийлээд 100 болно.", "en": "The shares add up to 100." } }
+				},
+				{
+					"id": "premises",
+					"type": "block",
+					"label": { "mn": "Худалдааны байр", "en": "Premises" },
+					"when": { "determinant": "sells_food" },
+					"elements": [
+						{ "id": "area", "type": "number", "label": { "mn": "Талбай (м²)", "en": "Area, m²" }, "required": true, "half": true, "registrations": ["food"], "rules": { "min": 1 } },
+						{ "id": "staff", "type": "number", "label": { "mn": "Ажилтны тоо", "en": "Number of staff" }, "required": true, "half": true, "registrations": ["food"], "rules": { "min": 0 } }
+					]
+				}
+			]
+		},
+		{ "id": "documents", "kind": "documents", "name": { "mn": "Баримт", "en": "Documents" } },
+		{ "id": "payment", "kind": "payment", "name": { "mn": "Төлбөр", "en": "Payment" } },
+		{ "id": "send", "kind": "send", "name": { "mn": "Илгээх", "en": "Send" } }
+	],
+	"roles": [
+		{
+			"id": "front",
+			"name": { "mn": "Хүлээн авах ажилтан", "en": "Front desk" },
+			"kind": "human",
+			"groups": ["front-desk"],
+			"days": 1,
+			"cash": true,
+			"edits": true,
+			"approved": { "to": ["registrar", "inspector"] },
+			"rejected": { "to": ["end"] },
+			"sentBack": {}
+		},
+		{
+			"id": "inspector",
+			"name": { "mn": "Хүнсний байцаагч", "en": "Food inspector" },
+			"kind": "human",
+			"registrations": ["food"],
+			"groups": ["inspectors"],
+			"days": 5,
+			"elements": [
+				{ "id": "inspected_on", "type": "date", "label": { "mn": "Үзлэг хийсэн өдөр", "en": "Inspected on" }, "required": true, "rules": { "latest": "TODAY()" } },
+				{ "id": "clean", "type": "checkbox", "label": { "mn": "Эрүүл ахуйн шаардлага хангасан", "en": "It meets the hygiene rules" }, "required": true }
+			],
+			"gives": ["food_permit"],
+			"approved": { "to": ["end"] },
+			"rejected": { "to": ["end"] },
+			"sentBack": {}
+		},
+		{
+			"id": "registrar",
+			"name": { "mn": "Улсын бүртгэгч", "en": "Registrar" },
+			"kind": "human",
+			"registrations": ["company", "vat"],
+			"groups": ["registrars"],
+			"days": 2,
+			"claim": true,
+			"gives": ["company_certificate"],
+			"approved": { "to": ["end"] },
+			"rejected": { "to": ["end"] },
+			"sentBack": { "to": ["front"] }
+		}
+	],
+	"start": ["front"],
+	"templates": [
+		{
+			"id": "certificate",
+			"name": { "mn": "Компанийн гэрчилгээ", "en": "Company certificate" },
+			"size": "A4",
+			"landscape": true,
+			"items": [
+				{ "id": "frame", "type": "box", "x": 10, "y": 10, "w": 277, "h": 190, "color": "#1f4e79" },
+				{ "id": "title", "type": "text", "x": 20, "y": 35, "w": 257, "size": 30, "bold": true, "align": "center", "color": "#1f4e79", "text": { "mn": "КОМПАНИЙН ГЭРЧИЛГЭЭ", "en": "CERTIFICATE OF REGISTRATION" } },
+				{ "id": "number", "type": "text", "x": 20, "y": 55, "w": 257, "size": 14, "align": "center", "text": { "mn": "Дугаар {certificate.number}", "en": "No. {certificate.number}" } },
+				{ "id": "name", "type": "text", "x": 20, "y": 85, "w": 257, "size": 24, "bold": true, "align": "center", "text": "{company_name}" },
+				{ "id": "body", "type": "text", "x": 40, "y": 108, "w": 217, "size": 13, "align": "center", "text": { "mn": "компанийг {certificate.date}-ны өдөр бүртгэв.", "en": "was registered on {certificate.date}." } },
+				{ "id": "code", "type": "qr", "x": 240, "y": 155, "w": 35, "h": 35, "text": "{certificate.url}" },
+				{ "id": "check", "type": "text", "x": 20, "y": 180, "w": 210, "size": 9, "text": { "mn": "Шалгах код: {certificate.code}", "en": "Code to check it: {certificate.code}" } }
+			]
+		}
+	]
+}

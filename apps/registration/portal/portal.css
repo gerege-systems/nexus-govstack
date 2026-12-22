@@ -1,0 +1,225 @@
+@import url('form.css');
+:root {
+  color-scheme: light dark;
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --line: #d0d7e0;
+  --primary: #1f5fbf;
+  --danger: #b42318;
+  --good: #1a7f4b;
+  --page: #fff;
+  --on-primary: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6e9ee;
+    --muted: #a3acb9;
+    --line: #333b47;
+    --primary: #7aa7ff;
+    --danger: #ff8a80;
+    --good: #6fd19c;
+    --page: #14181f;
+    --on-primary: #10141a;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0 auto;
+  max-width: 54rem;
+  padding: 0 1rem 4rem;
+  font:
+    16px/1.55 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  flex: 1;
+}
+a {
+  color: var(--primary);
+}
+nav a {
+  text-decoration: none;
+  padding: 0.25rem 0;
+}
+nav a[aria-current] {
+  border-bottom: 2px solid var(--primary);
+}
+h1 {
+  font-size: 1.625rem;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1.1875rem;
+  margin: 1.75rem 0 0.5rem;
+}
+.cards h2 {
+  margin: 0;
+}
+.cards p {
+  margin: 0.25rem 0 0;
+}
+h3 {
+  font-size: 1rem;
+}
+#status {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+  z-index: 1;
+}
+#status:empty {
+  visibility: hidden;
+}
+.failed,
+#status.failed {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.hint {
+  color: var(--muted);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+label {
+  font-weight: 600;
+}
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.625rem;
+  align-items: center;
+}
+.check label {
+  font-weight: 400;
+}
+.check .hint {
+  grid-column: 2;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+input:not([type='checkbox'], [type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+}
+select option {
+  color: #1f2933;
+}
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  border: 1px solid var(--primary);
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+button.quiet {
+  background: transparent;
+  color: var(--primary);
+}
+button.link {
+  min-height: 0;
+  padding: 0.125rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  text-align: start;
+  text-decoration: underline;
+}
+button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.badge {
+  margin-inline-start: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 1rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.state.approved,
+.good {
+  color: var(--good);
+}
+.state.rejected,
+.state.sentBack,
+.state.payment,
+.bad {
+  color: var(--danger);
+}
+.verdict {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+form {
+  display: grid;
+  gap: 0.75rem;
+}
+main > button.danger {
+  margin-top: 2rem;
+}
+form > button {
+  justify-self: start;
+}

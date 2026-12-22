@@ -7,12 +7,12 @@ import (
 	"embed"
 	"io/fs"
 	"log/slog"
-	"net/http"
 	"os"
 	"time"
 	_ "time/tzdata" // the container has no zones of its own
 
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 )
 
 //go:embed migrations/*.sql
@@ -42,6 +42,7 @@ func options() blocksdk.Options {
 		ID:          "mn.gerege.workflow",
 		Permissions: []string{permDesign, permRun, permTasks, permManage, permPeople},
 		Events:      []string{eventInstance, eventTask},
+		Shared:      blockapi.Tables(),
 		Migrations:  sql,
 		OpenAPI:     openAPI,
 		Web:         tab,
@@ -61,15 +62,15 @@ func main() {
 }
 
 type workflow struct {
-	*blocksdk.Block
+	blockapi.API
 	models models
 }
 
 func setup(b *blocksdk.Block) *workflow {
-	g := &workflow{Block: b, models: models{all: map[string]*version{}}}
+	g := &workflow{API: blockapi.API{Block: b, PersonHeader: headerPerson, PeoplePermission: permPeople, Explain: explain}, models: models{all: map[string]*version{}}}
 	r := b.Router
 	with := func(permission string) func(method, path string, h handler) {
-		return func(method, path string, h handler) { r.Method(method, path, g.route(permission, h)) }
+		return func(method, path string, h handler) { r.Method(method, path, g.Route(permission, h)) }
 	}
 	design, run, tasks, manage := with(permDesign), with(permRun), with(permTasks), with(permManage)
 
@@ -104,9 +105,7 @@ func setup(b *blocksdk.Block) *workflow {
 	design("POST", "/v1/triggers", g.addTrigger)
 	design("PUT", "/v1/triggers/{id}", g.changeTrigger)
 	design("DELETE", "/v1/triggers/{id}", g.deleteTrigger)
-	design("GET", "/v1/connections", g.listConnections)
-	design("PUT", "/v1/connections/{name}", g.saveConnection)
-	design("DELETE", "/v1/connections/{name}", g.deleteConnection)
+	g.ConnectionRoutes(permDesign)
 
 	const instance = "/v1/instances/{instanceId}"
 	manage("GET", "/v1/overview", g.overview)
@@ -124,21 +123,7 @@ func setup(b *blocksdk.Block) *workflow {
 	tasks("POST", "/v1/tasks/{id}/release", g.claim(false))
 	tasks("POST", "/v1/tasks/{id}/complete", g.completeTask)
 
-	scim := func(method, path string, h handler) { r.Method(method, "/scim/v2"+path, g.scim(h)) }
-	scim(http.MethodGet, "/ServiceProviderConfig", g.scimConfig)
-	scim(http.MethodGet, "/ResourceTypes", g.scimKinds)
-	scim(http.MethodGet, "/Users", g.listPeople)
-	scim(http.MethodPost, "/Users", g.addPerson)
-	scim(http.MethodGet, "/Users/{id}", g.readPerson)
-	scim(http.MethodPut, "/Users/{id}", g.replacePerson)
-	scim(http.MethodPatch, "/Users/{id}", g.patchPerson)
-	scim(http.MethodDelete, "/Users/{id}", g.deletePerson)
-	scim(http.MethodGet, "/Groups", g.listGroups)
-	scim(http.MethodPost, "/Groups", g.addGroup)
-	scim(http.MethodGet, "/Groups/{id}", g.readGroup)
-	scim(http.MethodPut, "/Groups/{id}", g.replaceGroup)
-	scim(http.MethodPatch, "/Groups/{id}", g.patchGroup)
-	scim(http.MethodDelete, "/Groups/{id}", g.deleteGroup)
+	g.ProvisioningRoutes()
 
 	// Several at once, so that one slow call holds up only itself.
 	for _, name := range []string{"workflow-1", "workflow-2", "workflow-3", "workflow-4", "workflow-5", "workflow-6", "workflow-7", "workflow-8"} {

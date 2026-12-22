@@ -10,6 +10,7 @@ package blocktest
 import (
 	"context"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -27,7 +28,13 @@ type Block struct {
 // it unless TEST_DATABASE_REQUIRED is set.
 func New(t *testing.T, opts blocksdk.Options, setup func(*blocksdk.Block)) Block {
 	t.Helper()
-	t.Setenv("DATABASE_URL", testutil.OwnSchema(t))
+	address := testutil.OwnSchema(t)
+	// With one connection a handler hangs that asks the pool while it is in a
+	// transaction. With more it does so only when many come at once.
+	if most := os.Getenv("TEST_POOL_MAX_CONNS"); most != "" {
+		address += "&pool_max_conns=" + most
+	}
+	t.Setenv("DATABASE_URL", address)
 	t.Setenv(blocksdk.EnvSecret, strings.Repeat("s", 32))
 	t.Setenv(blocksdk.EnvClientID, "app_test")
 	t.Setenv(blocksdk.EnvWorkspace, "00000000-0000-0000-0000-000000000001")

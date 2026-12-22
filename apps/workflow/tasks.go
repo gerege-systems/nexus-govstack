@@ -10,27 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// somebody is a person who was provisioned here, with their groups.
-type somebody struct {
-	id, name string
-	groups   []string
-}
-
-// person is whoever the calling system says is there. That system answers for
-// having the right one; the block knows what they may do.
-func (g *workflow) person(r request) (somebody, error) {
-	if r.by.person == "" {
-		return somebody{}, invalid(headerPerson + " says which person this is for")
-	}
-	var p somebody
-	err := g.DB().QueryRow(r.Context(), `SELECT p.id, p.user_name, coalesce(array_agg(g.name ORDER BY g.name) FILTER (WHERE g.id IS NOT NULL), '{}') FROM people p
-		LEFT JOIN members m ON m.person_id = p.id LEFT JOIN groups g ON g.id = m.group_id WHERE lower(p.user_name) = lower($1) AND p.active GROUP BY p.id`, r.by.person).Scan(&p.id, &p.name, &p.groups)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = forbidden("nobody was provisioned here as " + r.by.person)
-	}
-	return p, err
-}
-
 type taskAnswer struct {
 	ID        string     `json:"id"`
 	Instance  string     `json:"instance"`
@@ -59,11 +38,11 @@ const taskColumns = `SELECT t.id, t.instance_id, t.process_key, t.element, t.nam
 
 // theirs is whether a task is for a person: theirs, or their group's and
 // nobody else's, or for anybody.
-func theirs(t taskAnswer, p somebody) bool {
+func theirs(t taskAnswer, p person) bool {
 	if t.Assignee != "" {
-		return strings.EqualFold(t.Assignee, p.name)
+		return strings.EqualFold(t.Assignee, p.UserName)
 	}
-	return len(t.Groups) == 0 || slices.ContainsFunc(t.Groups, func(name string) bool { return slices.Contains(p.groups, name) })
+	return len(t.Groups) == 0 || slices.ContainsFunc(t.Groups, func(name string) bool { return slices.Contains(p.Groups, name) })
 }
 
 func (g *workflow) listTasks(r request) (any, error) {
@@ -77,12 +56,12 @@ func (g *workflow) listTasks(r request) (any, error) {
 		args = append(args, key)
 		where = append(where, "t.process_key = $"+strconv.Itoa(len(args)))
 	}
-	if !r.admin {
-		p, err := g.person(r)
+	if !r.Admin {
+		p, err := g.Person(r, g.DB())
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, p.name, p.groups)
+		args = append(args, p.UserName, p.Groups)
 		a, b := "$"+strconv.Itoa(len(args)-1), "$"+strconv.Itoa(len(args))
 		where = append(where, `(lower(t.assignee) = lower(`+a+`) OR t.assignee = '' AND (t.groups = '{}' OR t.groups && `+b+`))`)
 	}
@@ -96,7 +75,7 @@ func (g *workflow) listTasks(r request) (any, error) {
 
 // task is one that the caller may see, locked when lock is " FOR UPDATE OF t".
 func (g *workflow) task(r request, db querier, lock string) (*wholeTask, error) {
-	rows, err := db.Query(r.Context(), taskColumns+`WHERE t.id::text = $1`+lock, r.param("id"))
+	rows, err := db.Query(r.Context(), taskColumns+`WHERE t.id::text = $1`+lock, r.Param("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +86,8 @@ func (g *workflow) task(r request, db querier, lock string) (*wholeTask, error) 
 	if err != nil {
 		return nil, err
 	}
-	if !r.admin {
-		p, err := g.person(r)
+	if !r.Admin {
+		p, err := g.Person(r, db)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +100,7 @@ func (g *workflow) task(r request, db querier, lock string) (*wholeTask, error) 
 		return nil, err
 	}
 	var t taskJob
-	if err := g.unseal(data, "task:"+a.ID, &t); err != nil {
+	if err := g.Unseal(data, "task:"+a.ID, &t); err != nil {
 		return nil, err
 	}
 	if t.Fields == nil {
@@ -135,7 +114,7 @@ func (g *workflow) readTask(r request) (any, error) { return g.task(r, g.DB(), "
 // claim takes a group's task for one person, or gives it back.
 func (g *workflow) claim(take bool) handler {
 	return func(r request) (any, error) {
-		err := g.inTx(r.Context(), func(tx pgx.Tx) error {
+		err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 			t, err := g.task(r, tx, " FOR UPDATE OF t")
 			if err != nil {
 				return err
@@ -145,18 +124,18 @@ func (g *workflow) claim(take bool) handler {
 			}
 			assignee, action := t.given, "released"
 			if take {
-				p, err := g.person(r)
+				p, err := g.Person(r, tx)
 				if err != nil {
 					return err
 				}
-				assignee, action = p.name, "claimed"
+				assignee, action = p.UserName, "claimed"
 			} else if t.given != "" {
 				return conflict("NOT_CLAIMED", "the process gave the task to one person")
 			}
 			if _, err := tx.Exec(r.Context(), `UPDATE tasks SET assignee = $2 WHERE id = $1`, t.ID, assignee); err != nil {
 				return err
 			}
-			return g.note(r.Context(), tx, r.by, &t.Instance, t.Process, t.Element, action, map[string]any{"task": t.ID})
+			return g.note(r.Context(), tx, r.By, &t.Instance, t.Process, t.Element, action, map[string]any{"task": t.ID})
 		})
 		if err != nil {
 			return nil, err
@@ -169,11 +148,11 @@ func (g *workflow) completeTask(r request) (any, error) {
 	var in struct {
 		Values map[string]any `json:"values"`
 	}
-	if err := r.read(&in); err != nil {
+	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
 	var t *wholeTask
-	err := g.inTx(r.Context(), func(tx pgx.Tx) error {
+	err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 		var err error
 		if t, err = g.task(r, tx, ""); err != nil {
 			return err
@@ -203,16 +182,16 @@ func (g *workflow) completeTask(r request) (any, error) {
 		if err := fill(t.Fields, values); err != nil {
 			return err
 		}
-		by := r.by
-		if by.person == "" {
-			by.person = r.by.actor
+		by := r.By
+		if by.Person == "" {
+			by.Person = r.By.Actor
 		}
-		_, err = g.move(r.Context(), tx, t.Instance, r.by, func(x *running) error {
+		_, err = g.move(r.Context(), tx, t.Instance, r.By, func(x *running) error {
 			at := standing(x.st, t.ID)
 			if at == nil {
 				return errGone
 			}
-			tag, err := tx.Exec(r.Context(), `UPDATE tasks SET closed_at = now(), closed_by = $2, outcome = 'done' WHERE id = $1 AND closed_at IS NULL`, t.ID, by.person)
+			tag, err := tx.Exec(r.Context(), `UPDATE tasks SET closed_at = now(), closed_by = $2, outcome = 'done' WHERE id = $1 AND closed_at IS NULL`, t.ID, by.Person)
 			if err != nil {
 				return err
 			}
@@ -220,7 +199,7 @@ func (g *workflow) completeTask(r request) (any, error) {
 				return errGone
 			}
 			x.log(t.Element, "done", map[string]any{"task": t.ID})
-			return x.answered(at, map[string]any{"form": values, "doneBy": by.person}, values)
+			return x.answered(at, map[string]any{"form": values, "doneBy": by.Person}, values)
 		})
 		return err
 	})

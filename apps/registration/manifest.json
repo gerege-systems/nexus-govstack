@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.registration",
+  "type": "external",
+  "name": "Registration",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://registration.example.mn/",
+    "sso_client_id": "app_gerege_registration",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://registration.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://registration.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "registration.manage",
+      "name": "Manage Registration",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "registration_home",
+      "label": "Registration",
+      "labels": {
+        "mn": "Бүртгэл, зөвшөөрөл"
+      },
+      "external_url": "https://registration.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

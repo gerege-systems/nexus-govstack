@@ -288,9 +288,13 @@ func TestTheKeysOfAConnectionStayWithItsAddress(t *testing.T) {
 	if strings.Contains(list, "sesame") || !strings.Contains(list, `"X-Key"`) || !strings.Contains(list, "https://a.mn/v2") {
 		t.Errorf("the list is %s", list)
 	}
-	c, err := w.g.connection(context.Background(), "x")
-	if err != nil || c.Headers["X-Key"] != "sesame" {
-		t.Errorf("it is %v %v", c, err)
+	var sealed []byte
+	kept := map[string]string{}
+	if err := w.g.DB().QueryRow(context.Background(), `SELECT headers FROM connections`).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.g.Unseal(sealed, "connection:x", &kept); err != nil || kept["X-Key"] != "sesame" {
+		t.Errorf("it is %v %v", kept, err)
 	}
 	if w.count(`SELECT count(*) FROM connections WHERE position('sesame'::bytea IN headers) > 0`) != 0 {
 		t.Error("the key is kept as it is")
@@ -834,7 +838,7 @@ func TestDrafts(t *testing.T) {
 
 func TestSCIM(t *testing.T) {
 	w := newWorld(t)
-	rec := w.as(w.key, nil, 201, "POST", "/scim/v2/Users", `{"schemas":["`+scimUser+`"],"userName":"bat","externalId":"x1","name":{"givenName":"Bat","familyName":"Dorj"},"emails":[{"value":"bat@example.mn","type":"work","primary":true}],"active":true,"title":"x"}`)
+	rec := w.as(w.key, nil, 201, "POST", "/scim/v2/Users", `{"schemas":["`+"urn:ietf:params:scim:schemas:core:2.0:User"+`"],"userName":"bat","externalId":"x1","name":{"givenName":"Bat","familyName":"Dorj"},"emails":[{"value":"bat@example.mn","type":"work","primary":true}],"active":true,"title":"x"}`)
 	if rec.Header().Get("Content-Type") != "application/scim+json" {
 		t.Errorf("it is %s", rec.Header().Get("Content-Type"))
 	}
@@ -852,7 +856,7 @@ func TestSCIM(t *testing.T) {
 	if o := w.do(200, "GET", "/scim/v2/Users?startIndex=2&count=1", ""); o.get("totalResults") != 2.0 || o.len("Resources") != 1 || o.str("Resources", 0, "userName") != "saraa" {
 		t.Errorf("the second page is %v", o)
 	}
-	p := w.do(200, "PATCH", one, `{"schemas":["`+scimPatch+`"],"Operations":[{"op":"Replace","path":"name.givenName","value":"Bold"},{"op":"remove","path":"externalId"},{"op":"replace","value":{"id":"`+other+`","displayName":"B","active":"False","emails":[{"value":"b@example.mn"}]}}]}`)
+	p := w.do(200, "PATCH", one, `{"schemas":["`+"urn:ietf:params:scim:api:messages:2.0:PatchOp"+`"],"Operations":[{"op":"Replace","path":"name.givenName","value":"Bold"},{"op":"remove","path":"externalId"},{"op":"replace","value":{"id":"`+other+`","displayName":"B","active":"False","emails":[{"value":"b@example.mn"}]}}]}`)
 	if p.str("name", "givenName") != "Bold" || p.str("name", "familyName") != "Dorj" || p.get("externalId") != nil || p.get("active") != false || p.str("displayName") != "B" || p.get("emails", 0, "type") != nil || "/scim/v2/Users/"+p.str("id") != one {
 		t.Errorf("it was changed to %v", p)
 	}

@@ -276,6 +276,25 @@ jobs:
           sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=443
           node conformance/run.mjs workflow
           pkill -x workflow
+      # Its tests know services, applications and tasks by ids that are written in
+      # them: registration.mjs makes those. They send no key.
+      - name: Registration
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/registration?sslmode=disable
+          PORT: "3334"
+          CONFORMANCE_KEY: conformance12345
+        run: |
+          set -euo pipefail
+          export BLOCK_SECRET=$(openssl rand -hex 32)
+          psql "${DATABASE_URL/registration/nexus}" -qc 'CREATE DATABASE registration'
+          (cd apps/registration && go build -o "$RUNNER_TEMP/registration" .)
+          echo "$CONFORMANCE_KEY" | "$RUNNER_TEMP/registration" key add -name "GovStack's tests" -can registration.design,registration.apply,registration.process,registration.statistics -stdin
+          nohup "$RUNNER_TEMP/registration" > "$RUNNER_TEMP/registration.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3334/ready
+          node conformance/registration.mjs
+          node conformance/run.mjs registration
+          pkill -x registration
       - name: A building block as a container
         run: |
           set -euo pipefail

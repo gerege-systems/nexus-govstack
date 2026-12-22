@@ -99,8 +99,8 @@ func (g *workflow) oneInstance(r request, id string) (instanceAnswer, error) {
 // readInstance tells what went wrong only to whoever started the instance: an
 // error may have a value in it.
 func (g *workflow) readInstance(r request) (any, error) {
-	a, err := g.oneInstance(r, r.param("instanceId"))
-	if a.by != r.by.actor && !r.admin {
+	a, err := g.oneInstance(r, r.Param("instanceId"))
+	if a.by != r.By.Actor && !r.Admin {
 		a.Error = ""
 	}
 	return a, err
@@ -177,12 +177,12 @@ const maxWait = 50 // the server gives up an answer after a minute
 // startProcess answers 201 as soon as the instance is there. With ?wait=30 it
 // answers 200 when the instance has ended, or 202 when it has not by then.
 func (g *workflow) startProcess(r request) (any, error) {
-	v, err := g.published(r, r.param("processId"))
+	v, err := g.published(r, r.Param("processId"))
 	if err != nil {
 		return nil, err
 	}
 	var in payload
-	if err := r.readLoose(&in); err != nil {
+	if err := r.ReadLoose(&in); err != nil {
 		return nil, err
 	}
 	wait := 0
@@ -191,14 +191,14 @@ func (g *workflow) startProcess(r request) (any, error) {
 			return nil, invalid("wait is 1 to 50 seconds")
 		}
 	}
-	by := r.by
-	if by.person == "" {
-		by.person = strings.TrimSpace(in.StartedBy)
+	by := r.By
+	if by.Person == "" {
+		by.Person = strings.TrimSpace(in.StartedBy)
 	}
-	if by.person == "" || len(by.person) > 200 {
+	if by.Person == "" || len(by.Person) > 200 {
 		return nil, invalid("processStartedBy says who starts the process")
 	}
-	r.by = by
+	r.By = by
 	if err := g.mayStart(r, v.Process); err != nil {
 		return nil, err
 	}
@@ -225,10 +225,10 @@ func (g *workflow) startProcess(r request) (any, error) {
 	// gets the instance that it started.
 	id := uuid.New()
 	if key := r.Header.Get("Idempotency-Key"); key != "" {
-		id = uuid.NewSHA1(uuid.Nil, g.Fingerprint([]byte("start\x00"+by.actor+"\x00"+v.Process+"\x00"+key)))
+		id = uuid.NewSHA1(uuid.Nil, g.Fingerprint([]byte("start\x00"+by.Actor+"\x00"+v.Process+"\x00"+key)))
 	}
 	var i *instance
-	if err := g.inTx(r.Context(), func(tx pgx.Tx) error {
+	if err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 		i, err = g.start(r.Context(), tx, starting{ID: id.String(), Version: v, Node: from, Values: values, By: by})
 		return err
 	}); err != nil && !errors.Is(err, errGone) {
@@ -236,7 +236,7 @@ func (g *workflow) startProcess(r request) (any, error) {
 	}
 	if wait == 0 {
 		a, err := g.oneInstance(r, i.ID)
-		return status{http.StatusCreated, a}, err
+		return created(a), err
 	}
 	for end := time.Now().Add(time.Duration(wait) * time.Second); ; {
 		a, err := g.oneInstance(r, i.ID)
@@ -248,7 +248,7 @@ func (g *workflow) startProcess(r request) (any, error) {
 			return a, err
 		}
 		if time.Now().After(end) || a.State == stateFailed {
-			return status{http.StatusAccepted, a}, nil
+			return accepted(a), nil
 		}
 		select {
 		case <-r.Context().Done():
@@ -265,15 +265,15 @@ func (g *workflow) mayStart(r request, process string) error {
 	if err := g.DB().QueryRow(r.Context(), `SELECT starters FROM processes WHERE key = $1`, process).Scan(&starters); err != nil {
 		return err
 	}
-	if len(starters) == 0 || r.admin {
+	if len(starters) == 0 || r.Admin {
 		return nil
 	}
-	p, err := g.person(r)
+	p, err := g.Person(r, g.DB())
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(p.groups, func(name string) bool { return slices.Contains(starters, name) }) {
-		return forbidden(p.name + " is in no group that may start this process")
+	if !slices.ContainsFunc(p.Groups, func(name string) bool { return slices.Contains(starters, name) }) {
+		return forbidden(p.UserName + " is in no group that may start this process")
 	}
 	return nil
 }
@@ -292,11 +292,11 @@ func (g *workflow) valuesOf(r request, id string) (map[string]any, error) {
 
 // instanceValues are for whoever started the instance.
 func (g *workflow) instanceValues(r request) (any, error) {
-	a, err := g.oneInstance(r, r.param("instanceId"))
+	a, err := g.oneInstance(r, r.Param("instanceId"))
 	if err != nil {
 		return nil, err
 	}
-	if a.by != r.by.actor && !r.admin {
+	if a.by != r.By.Actor && !r.Admin {
 		return nil, forbidden("only the system that started the instance sees its values")
 	}
 	values, err := g.valuesOf(r, a.ID)
@@ -304,15 +304,15 @@ func (g *workflow) instanceValues(r request) (any, error) {
 }
 
 func (g *workflow) stopInstance(r request) (any, error) {
-	a, err := g.oneInstance(r, r.param("instanceId"))
+	a, err := g.oneInstance(r, r.Param("instanceId"))
 	if err != nil {
 		return nil, err
 	}
-	if err := g.inTx(r.Context(), func(tx pgx.Tx) error { return g.halt(r.Context(), tx, a.ID, r.by) }); err != nil {
+	if err := g.InTx(r.Context(), func(tx pgx.Tx) error { return g.halt(r.Context(), tx, a.ID, r.By) }); err != nil {
 		return nil, err
 	}
 	a, err = g.oneInstance(r, a.ID)
-	return status{http.StatusCreated, a}, err
+	return created(a), err
 }
 
 func (g *workflow) manageInstances(r request) (any, error) {
@@ -322,7 +322,7 @@ func (g *workflow) manageInstances(r request) (any, error) {
 
 // inspect is everything about an instance, for whoever looks after it.
 func (g *workflow) inspect(r request) (any, error) {
-	a, err := g.oneInstance(r, r.param("instanceId"))
+	a, err := g.oneInstance(r, r.Param("instanceId"))
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (g *workflow) inspect(r request) (any, error) {
 		return nil, err
 	}
 	// That the values were looked at is in the log as well.
-	if err := g.note(r.Context(), g.DB(), r.by, &a.ID, a.Process, "", "looked at", nil); err != nil {
+	if err := g.note(r.Context(), g.DB(), r.By, &a.ID, a.Process, "", "looked at", nil); err != nil {
 		return nil, err
 	}
 	a.Values = st.Scopes[root].Vars
@@ -426,7 +426,7 @@ func (g *workflow) readLog(r request) (any, error) {
 
 func (g *workflow) suspend(on bool) handler {
 	return func(r request) (any, error) {
-		a, err := g.oneInstance(r, r.param("instanceId"))
+		a, err := g.oneInstance(r, r.Param("instanceId"))
 		if err != nil {
 			return nil, err
 		}
@@ -437,11 +437,11 @@ func (g *workflow) suspend(on bool) handler {
 		if on {
 			action = "suspended"
 		}
-		err = g.inTx(r.Context(), func(tx pgx.Tx) error {
+		err = g.InTx(r.Context(), func(tx pgx.Tx) error {
 			if _, err := tx.Exec(r.Context(), `UPDATE instances SET suspended = $2, changed_at = now() WHERE id = $1 AND ended_at IS NULL`, a.ID, on); err != nil {
 				return err
 			}
-			return g.note(r.Context(), tx, r.by, &a.ID, a.Process, "", action, nil)
+			return g.note(r.Context(), tx, r.By, &a.ID, a.Process, "", action, nil)
 		})
 		if err != nil {
 			return nil, err
@@ -457,15 +457,15 @@ func (g *workflow) retry(r request) (any, error) {
 		Token string `json:"token"` // of one place; every one that is stuck, when it is left out
 		Skip  bool   `json:"skip"`
 	}
-	if err := r.read(&in); err != nil {
+	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
-	a, err := g.oneInstance(r, r.param("instanceId"))
+	a, err := g.oneInstance(r, r.Param("instanceId"))
 	if err != nil {
 		return nil, err
 	}
-	err = g.inTx(r.Context(), func(tx pgx.Tx) error {
-		_, err := g.move(r.Context(), tx, a.ID, r.by, func(x *running) error {
+	err = g.InTx(r.Context(), func(tx pgx.Tx) error {
+		_, err := g.move(r.Context(), tx, a.ID, r.By, func(x *running) error {
 			found := false
 			for _, t := range slices.Clone(x.st.Tokens) {
 				if t.For != forRepair || in.Token != "" && in.Token != t.ID {
@@ -505,7 +505,7 @@ func (g *workflow) changeValues(r request) (any, error) {
 	var in struct {
 		Values map[string]any `json:"values"` // null takes one away
 	}
-	if err := r.read(&in); err != nil {
+	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
 	names := []string{}
@@ -516,12 +516,12 @@ func (g *workflow) changeValues(r request) (any, error) {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	a, err := g.oneInstance(r, r.param("instanceId"))
+	a, err := g.oneInstance(r, r.Param("instanceId"))
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"changed": names}, g.inTx(r.Context(), func(tx pgx.Tx) error {
-		_, err := g.move(r.Context(), tx, a.ID, r.by, func(x *running) error {
+	return map[string]any{"changed": names}, g.InTx(r.Context(), func(tx pgx.Tx) error {
+		_, err := g.move(r.Context(), tx, a.ID, r.By, func(x *running) error {
 			for name, v := range in.Values {
 				if v == nil {
 					delete(x.st.Scopes[root].Vars, name)
@@ -543,7 +543,7 @@ func (g *workflow) receiveMessage(r request) (any, error) {
 		Values map[string]any `json:"values"`
 		Keep   int            `json:"keepSeconds"` // for a process that does not wait for it yet
 	}
-	if err := r.read(&in); err != nil {
+	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
 	if in.Name == "" || in.Keep < 0 || time.Duration(in.Keep)*time.Second > kept {
@@ -552,19 +552,19 @@ func (g *workflow) receiveMessage(r request) (any, error) {
 	if in.Values == nil {
 		in.Values = map[string]any{}
 	}
-	took, err := g.deliver(r.Context(), messageJob{in.Name, in.Key, in.Values}, r.by, time.Duration(in.Keep)*time.Second, func(pgx.Tx) error { return nil })
+	took, err := g.deliver(r.Context(), messageJob{in.Name, in.Key, in.Values}, r.By, time.Duration(in.Keep)*time.Second, func(pgx.Tx) error { return nil })
 	if err != nil {
 		return nil, err
 	}
 	if took == "" && in.Keep == 0 {
-		return nil, problem{status: http.StatusNotFound, code: "NOT_AWAITED", message: "no process waits for this message"}
+		return nil, problem{Status: http.StatusNotFound, Code: "NOT_AWAITED", Message: "no process waits for this message"}
 	}
-	return status{http.StatusAccepted, map[string]any{"instance": took, "kept": took == ""}}, nil
+	return accepted(map[string]any{"instance": took, "kept": took == ""}), nil
 }
 
 func (g *workflow) receiveSignal(r request) (any, error) {
 	var in signalJob
-	if err := r.read(&in); err != nil {
+	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
 	if in.Name == "" {
@@ -573,8 +573,8 @@ func (g *workflow) receiveSignal(r request) (any, error) {
 	if in.Values == nil {
 		in.Values = map[string]any{}
 	}
-	n, err := g.signal(r.Context(), in, r.by, func(pgx.Tx) error { return nil })
-	return status{http.StatusAccepted, map[string]any{"instances": n}}, err
+	n, err := g.signal(r.Context(), in, r.By, func(pgx.Tx) error { return nil })
+	return accepted(map[string]any{"instances": n}), err
 }
 
 // overview is how everything is doing.

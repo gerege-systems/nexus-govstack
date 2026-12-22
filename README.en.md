@@ -91,6 +91,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `apps/consent` | GovStack's Consent building block: consent to the use of people's data, and its proof |
 | `apps/registries` | GovStack's Digital Registries building block: registers with an API, and a history of who read what |
 | `apps/workflow` | GovStack's Workflow building block: processes are drawn in BPMN, and run with people and other systems |
+| `apps/registration` | GovStack's Registration building block: public services put together without code, a portal to apply on, and desks to process at |
 | `apps/sample` | An empty GovStack building block; `apps/new-block.sh` copies it |
 | `conformance` | GovStack's own API tests, and which of them pass |
 | `catalog` | The catalogue of apps that ships with it |

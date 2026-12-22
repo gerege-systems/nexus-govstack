@@ -19,6 +19,15 @@ import (
 // ForAdmin lets through an administrator of the workspace that runs the block,
 // signed in at the platform. Add such routes only when HasAdmins.
 func (b *Block) ForAdmin(next func(http.ResponseWriter, *http.Request, appsdk.Caller)) http.HandlerFunc {
+	return b.forCaller(appsdk.Caller.IsAdmin, "only an administrator of the workspace that runs this block", next)
+}
+
+// ForMember is ForAdmin for every member of the workspace.
+func (b *Block) ForMember(next func(http.ResponseWriter, *http.Request, appsdk.Caller)) http.HandlerFunc {
+	return b.forCaller(func(appsdk.Caller) bool { return true }, "only a member of the workspace that runs this block", next)
+}
+
+func (b *Block) forCaller(may func(appsdk.Caller) bool, who string, next func(http.ResponseWriter, *http.Request, appsdk.Caller)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		caller, err := b.people.Verify(r.Context(), token)
@@ -26,8 +35,8 @@ func (b *Block) ForAdmin(next func(http.ResponseWriter, *http.Request, appsdk.Ca
 		case token == "" || err != nil:
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			Fail(w, http.StatusUnauthorized, "UNAUTHORIZED", "sign in again")
-		case caller.WorkspaceID != b.workspace || !caller.IsAdmin():
-			Fail(w, http.StatusForbidden, "FORBIDDEN", "only an administrator of the workspace that runs this block")
+		case caller.WorkspaceID != b.workspace || !may(caller):
+			Fail(w, http.StatusForbidden, "FORBIDDEN", who)
 		default:
 			next(w, r, caller)
 		}

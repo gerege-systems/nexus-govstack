@@ -14,3 +14,4 @@ coverage.*
 /apps/esignature/esignature
 /apps/registries/registries
 /apps/workflow/workflow
+/apps/registration/registration

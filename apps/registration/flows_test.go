@@ -1,0 +1,774 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/go-jose/go-jose/v4"
+	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/jackc/pgx/v5"
+	"github.com/makiuchi-d/gozxing"
+	"github.com/makiuchi-d/gozxing/qrcode"
+)
+
+// simple is a service with one form, one fee when there is one, and the roles
+// that a test is about.
+func simple(roles ...*Role) func(*Service) {
+	return func(s *Service) {
+		*s = Service{Key: "simple", Name: Text{"mn": "Энгийн"}, Languages: []string{"mn"},
+			Registrations: []*Registration{{ID: "only", Name: Text{"": "Only"}, Mandatory: "all"}},
+			Screens: []*Screen{{ID: "form", Kind: screenForm, Name: Text{"": "Form"}, Elements: []*Element{
+				{ID: "number_of", Type: typeNumber, Label: Text{"": "Number"}}, {ID: "found", Type: "text", Label: Text{"": "Found"}, ReadOnly: true}}}},
+			Roles: roles}
+		for _, r := range roles {
+			if r.ID != "" && len(s.Start) == 0 {
+				s.Start = []string{r.ID}
+			}
+		}
+	}
+}
+
+func human(id string, to ...string) *Role {
+	return &Role{ID: id, Name: Text{"": id}, Groups: []string{"front-desk"}, Approved: &Outcome{To: to}, Rejected: &Outcome{To: []string{theEnd}}, SentBack: &Outcome{}}
+}
+
+func (w *world) apply(who, values string) string {
+	w.t.Helper()
+	id := w.person(who, 201, "POST", "/v1/my/applications", `{"service":"simple"}`).str("application", "id")
+	w.person(who, 200, "PATCH", "/v1/my/applications/"+id, `{"values":`+values+`}`)
+	w.person(who, 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	return id
+}
+
+func (w *world) approve(role string) {
+	w.t.Helper()
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task(role)+"/decision", `{"decision":"approved"}`)
+}
+
+func (w *world) open() string {
+	w.t.Helper()
+	var all string
+	if err := w.DB().QueryRow(context.Background(), `SELECT coalesce(string_agg(role, ' ' ORDER BY role), '') FROM tasks WHERE state = 'open'`).Scan(&all); err != nil {
+		w.t.Fatal(err)
+	}
+	return all
+}
+
+func TestRolesAtOnceAndOneThatWaits(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	last := human("last", theEnd)
+	last.WaitForOthers = true
+	skipped := human("skipped", "last")
+	skipped.When = &Condition{Field: "number_of", Op: ">", Value: 100}
+	w.publish(simple(human("first", "left", "right", "skipped"), human("left", "last"), human("right", "last"), skipped, last))
+	id := w.apply("a", `{"number_of":5}`)
+	for _, step := range []struct{ role, open string }{{"first", "left right"}, {"left", "right"}, {"right", "last"}, {"last", ""}} {
+		w.approve(step.role)
+		if got := w.open(); got != step.open {
+			t.Fatalf("after %s it is at %q, want %q", step.role, got, step.open)
+		}
+	}
+	if w.count(`SELECT count(*) FROM applications WHERE id = $1 AND state = 'approved' AND ended_at IS NOT NULL`, id) != 1 {
+		t.Fatal("it is not approved")
+	}
+}
+
+func TestSentBackEverybodyBeginsAgain(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(simple(human("first", "left", "right"), human("left", theEnd), human("right", theEnd)))
+	id := w.apply("a", `{"number_of":5}`)
+	w.approve("first")
+	w.approve("left")
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("right")+"/decision", `{"decision":"sentBack","note":"?"}`)
+	if got := w.open(); got != "" {
+		t.Fatalf("while it is with its applicant nobody has it: %s", got)
+	}
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	if got := w.open(); got != "right" {
+		t.Fatalf("it comes back to who sent it back: %s", got)
+	}
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("right")+"/decision", `{"decision":"rejected","note":"no"}`)
+	if got := w.state("a", id); got != stateRejected {
+		t.Fatal(got)
+	}
+}
+
+func TestTwoDecisionsAtOnce(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(simple(human("first", "left", "right"), human("left", "last"), human("right", "last"), human("last", theEnd)))
+	w.apply("a", `{}`)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("first")+"/decision", `{"decision":"approved"}`)
+	var all sync.WaitGroup
+	codes := make(chan int, 16)
+	for _, task := range []string{w.task("left"), w.task("right")} {
+		for range 4 {
+			all.Go(func() {
+				req := httptest.NewRequest("POST", "/v1/work/tasks/"+task+"/decision", strings.NewReader(`{"decision":"approved"}`))
+				req.Header.Set("Authorization", "Bearer "+w.key)
+				req.Header.Set(headerPerson, "front@example.mn")
+				rec := httptest.NewRecorder()
+				w.Router.ServeHTTP(rec, req)
+				codes <- rec.Code
+			})
+		}
+	}
+	all.Wait()
+	close(codes)
+	count := map[int]int{}
+	for c := range codes {
+		count[c]++
+	}
+	if count[200] != 2 || count[409] != 6 || w.count(`SELECT count(*) FROM tasks WHERE role = 'last'`) != 1 {
+		t.Fatalf("each is decided once, and the last has it once: %v", count)
+	}
+}
+
+func TestABotAsksAnotherSystem(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	var saw []string
+	var mu sync.Mutex
+	calls := w.neighbour("registry", func(n int, r *http.Request, body string) (int, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		saw = append(saw, r.Method+" "+r.URL.String()+" "+body)
+		switch n {
+		case 1:
+			return 503, ``
+		case 3:
+			return 404, `{}`
+		case 4:
+			return 400, `{"error":"bad"}`
+		}
+		return 200, `{"owner":{"name":"Дорж"},"ok":true}`
+	})
+	bot := &Role{ID: "look", Name: Text{"": "Look"}, Kind: "bot", Action: "ask", Approved: &Outcome{To: []string{"desk"}}, Rejected: &Outcome{To: []string{theEnd}}}
+	w.publish(func(s *Service) {
+		simple(bot, human("desk", theEnd))(s)
+		s.Actions = []*Action{{ID: "ask", Name: Text{"": "Ask"}, Steps: []*Step{
+			{Do: doCall, Connection: "registry", Method: "POST", Path: "/things/{number_of}", Query: []Pair{{"q", `"a&b"`}}, Send: []Pair{{"what.number", "number_of"}, {"by", "application.number"}}, OK: "answer.ok", Save: []Pair{{"found", "answer.owner.name"}}}}}}
+	})
+	id := w.apply("a", `{"number_of":7}`)
+	w.work()
+	if calls.Load() != 1 || w.open() != "look" {
+		t.Fatalf("after one try that failed it waits: %d %s", calls.Load(), w.open())
+	}
+	w.exec(`UPDATE tasks SET next_at = now()`)
+	w.work()
+	mu.Lock()
+	if want := fmt.Sprintf(`POST /things/7?q=a%%26b {"by":"%d-000001","what":{"number":7}}`, time.Now().Year()); saw[1] != want {
+		t.Errorf("sent %s, want %s", saw[1], want)
+	}
+	mu.Unlock()
+	o := w.person("front@example.mn", 200, "GET", "/v1/work/tasks/"+w.task("desk"), "")
+	if o.get("values", "found") != "Дорж" {
+		t.Fatalf("what it found is there: %v", o.get("values"))
+	}
+	w.person("a", 200, "GET", "/v1/my/applications/"+id, "")
+
+	// "No" is an answer, and a mistake waits for somebody.
+	second := w.apply("b", `{"number_of":8}`)
+	w.work()
+	if got := w.state("b", second); got != stateRejected {
+		t.Fatalf("a 404 rejects it: %s", got)
+	}
+	third := w.apply("c", `{"number_of":9}`)
+	w.work()
+	if o := w.do(200, "GET", "/v1/overview", ""); o.get("stuck") != 1.0 {
+		t.Fatalf("one is stuck: %v", o)
+	}
+	if o := w.do(200, "GET", "/v1/applications?state=stuck", ""); o.len("applications") != 1 {
+		t.Fatalf("and can be found: %v", o)
+	}
+	task := w.do(200, "GET", "/v1/applications/"+third, "").str("tasks", 0, "id")
+	w.do(202, "POST", "/v1/tasks/"+task+"/retry", "")
+	w.work()
+	if got := w.state("c", third); got != statePending || w.count(`SELECT count(*) FROM tasks WHERE role = 'desk' AND state = 'open'`) != 2 {
+		t.Fatalf("then it goes on: %s", got)
+	}
+}
+
+func TestPayingOnline(t *testing.T) {
+	w := newWorld(t)
+	t.Setenv(envAddress, "https://register.example.mn")
+	paid := false
+	var asked string
+	calls := w.neighbour("bank", func(_ int, r *http.Request, body string) (int, string) {
+		if r.Method == "POST" {
+			asked = body
+			return 200, `{"invoice":{"id":"INV-1","link":"https://pay.example.mn/INV-1"}}`
+		}
+		return 200, fmt.Sprintf(`{"state":%q}`, map[bool]string{true: "PAID", false: "NEW"}[paid])
+	})
+	w.do(400, "PUT", "/v1/settings", `{"logDays":365,"draftDays":90,"payment":{"connection":"bank","path":"/invoices","send":[{"name":"sum","value":"nothing"}],"url":"answer.invoice.link","reference":"answer.invoice.id","checkPath":"/invoices/{payment.reference}","paid":"answer.state = \"PAID\""}}`)
+	w.do(200, "PUT", "/v1/settings", `{"logDays":365,"draftDays":90,"payment":{"connection":"bank","path":"/invoices","send":[{"name":"sum","value":"payment.amount"},{"name":"text","value":"payment.description"},{"name":"tell","value":"payment.notifyUrl"}],
+		"url":"answer.invoice.link","reference":"answer.invoice.id","checkPath":"/invoices/{payment.reference}","paid":"answer.state = \"PAID\""}}`)
+	w.publish(payFirst)
+	id := w.draft("a")
+	mine := "/v1/my/applications/" + id
+	p := w.person("a", 201, "POST", mine+"/payments", `{"returnUrl":"https://portal.example.mn/"}`)
+	if p.str("url") != "https://pay.example.mn/INV-1" || p.get("amount") != 114000.0 || !strings.Contains(asked, `"sum":114000`) || !strings.Contains(asked, "https://register.example.mn/v1/payments/"+p.str("id")+"/changed") {
+		t.Fatalf("%v %s", p, asked)
+	}
+	if again := w.person("a", 201, "POST", mine+"/payments", `{}`); again.str("id") != p.str("id") || calls.Load() != 1 {
+		t.Fatal("the same invoice is used again")
+	}
+	w.person("a", 422, "POST", mine+"/send", `{"confirmed":true}`)
+	// Whoever says that it was paid is not believed.
+	w.as("", nil, 204, "POST", "/v1/payments/"+p.str("id")+"/changed", `{"state":"PAID"}`)
+	if err := w.g.checkPayments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.person("a", 422, "POST", mine+"/send", `{"confirmed":true}`)
+	paid = true
+	if o := w.person("a", 200, "POST", mine+"/payments/check", ""); o.str("payments", 0, "state") != "paid" || o.get("due", "amount") != 0.0 {
+		t.Fatalf("now it is: %v", o)
+	}
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	w.person("a", 409, "POST", mine+"/payments", `{}`)
+}
+
+func TestAFeeBeforeARoleAndOneAtTheEnd(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		desk := human("desk", "office")
+		desk.Cash = true
+		simple(desk, human("office", theEnd))(s)
+		s.Registrations[0].Fees = []*Fee{{ID: "middle", Name: Text{"": "Middle"}, Currency: "MNT", Amount: 10, Before: "office"}, {ID: "last", Name: Text{"": "Last"}, Currency: "MNT", Amount: 5, Before: theEnd}}
+		s.Documents = []*Document{{ID: "paper", Name: Text{"": "Paper"}}}
+		s.Templates = []*Template{{ID: "t", Name: Text{"": "T"}, Items: []*Item{{Type: "text", Text: Text{"": "{certificate.number}"}}, {Type: "qr", Text: Text{"": "{certificate.code}"}}}}}
+		s.Registrations[0].Results = []*Result{{Document: "paper", Template: "t"}}
+	})
+	id := w.apply("a", `{}`)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("desk")+"/decision", `{"decision":"approved"}`)
+	if got := w.state("a", id); got != statePayment || w.open() != "" {
+		t.Fatalf("the office waits for the money: %s %s", got, w.open())
+	}
+	settle := func(fee string, amount int) {
+		w.exec(`INSERT INTO payments (application_id, fees, currency, amount, method, state, created_by, paid_at) VALUES ($1, $2, 'MNT', $3, 'cash', 'paid', 'test', now())`, id, fmt.Sprintf(`[{"fee":%q,"registration":"only","amount":%d}]`, fee, amount), amount)
+		if err := w.g.InTx(context.Background(), func(tx pgx.Tx) error {
+			a, err := w.g.application(context.Background(), tx, id, forUpdate)
+			if err != nil {
+				return err
+			}
+			return w.g.paidUp(context.Background(), tx, a, itself)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settle("middle", 10)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("office")+"/decision", `{"decision":"approved"}`)
+	if got := w.state("a", id); got != statePayment {
+		t.Fatalf("and the applicant for the last of it: %s", got)
+	}
+	if o := w.person("a", 200, "GET", "/v1/my/applications/"+id, ""); o.get("due", "amount") != 5.0 {
+		t.Fatalf("%v", o.get("due"))
+	}
+	settle("last", 5)
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+}
+
+func TestAFeeCanWaitForTheDeskThatTakesCash(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		desk := human("desk", theEnd)
+		desk.Cash = true
+		simple(desk)(s)
+		s.Registrations[0].Fees = []*Fee{{ID: "fee", Name: Text{"": "Fee"}, Currency: "MNT", Amount: 10}}
+	})
+	id := w.apply("a", `{"number_of":3}`)
+	task := "/v1/work/tasks/" + w.task("desk")
+	if o := w.person("front@example.mn", 422, "POST", task+"/decision", `{"decision":"approved"}`); o.get("details", 0, "code") != "UNPAID" {
+		t.Fatalf("%v", o)
+	}
+	w.person("front@example.mn", 200, "POST", task+"/cash", `{"receipt":"R-1"}`)
+	w.person("front@example.mn", 200, "POST", task+"/decision", `{"decision":"approved"}`)
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+}
+
+func TestMoneyThatIsOwedAfterTheDecisionIsTakenAtTheDesk(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		first, second := human("first", "second"), human("second", theEnd)
+		first.Cash = true
+		simple(first, second)(s)
+		s.Registrations[0].Fees = []*Fee{{ID: "fee", Name: Text{"": "Fee"}, Currency: "MNT", Amount: 10, Before: theEnd}}
+	})
+	id := w.apply("a", `{"number_of":3}`)
+	first := "/v1/work/tasks/" + w.task("first")
+	w.person("front@example.mn", 200, "POST", first+"/decision", `{"decision":"approved"}`)
+	w.person("front@example.mn", 409, "POST", first+"/cash", `{"receipt":"R-1"}`) // nothing is owed yet
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("second")+"/decision", `{"decision":"approved"}`)
+	if got := w.state("a", id); got != statePayment {
+		t.Fatal(got)
+	}
+	if o := w.person("front@example.mn", 200, "GET", "/v1/work/tasks?state=payment", ""); o.len("tasks") != 1 || "/v1/work/tasks/"+o.str("tasks", 0, "id") != first {
+		t.Fatalf("only the desk that takes money: %v", o)
+	}
+	w.person("front@example.mn", 409, "PATCH", first, `{"values":{"number_of":4}}`)
+	w.person("front@example.mn", 200, "POST", first+"/cash", `{"receipt":"R-1"}`)
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+	if o := w.person("front@example.mn", 200, "GET", "/v1/work/tasks?state=payment", ""); o.len("tasks") != 0 {
+		t.Fatalf("%v", o)
+	}
+}
+
+func TestCashAtTheDesk(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		desk := human("desk", theEnd)
+		desk.Cash = true
+		simple(desk)(s)
+		s.Registrations[0].Fees = []*Fee{{ID: "fee", Name: Text{"": "Fee"}, Currency: "MNT", Formula: "number_of * 2.5", Before: theEnd}}
+	})
+	id := w.apply("a", `{"number_of":3}`)
+	task := "/v1/work/tasks/" + w.task("desk")
+	w.person("front@example.mn", 400, "POST", task+"/cash", `{"receipt":" "}`)
+	if o := w.person("front@example.mn", 200, "POST", task+"/cash", `{"receipt":"R-1"}`); o.get("fees", 0, "paid") != true {
+		t.Fatalf("%v", o.get("fees"))
+	}
+	w.person("front@example.mn", 409, "POST", task+"/cash", `{"receipt":"R-2"}`)
+	w.person("front@example.mn", 200, "POST", task+"/decision", `{"decision":"approved"}`)
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+}
+
+func TestATrialIsNobodys(t *testing.T) {
+	w := newWorld(t)
+	real := w.neighbour("registry", func(int, *http.Request, string) (int, string) { return 200, `{"name":"real"}` })
+	test := w.neighbour("registry-test", func(int, *http.Request, string) (int, string) { return 200, `{"name":"test"}` })
+	w.do(201, "POST", "/v1/services", string(encode(example(t, func(s *Service) {
+		desk := human("desk", theEnd)
+		simple(desk)(s)
+		s.Registrations[0].Fees = []*Fee{{ID: "fee", Name: Text{"": "Fee"}, Currency: "MNT", Amount: 5}}
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "ask", Type: typeButton, Label: Text{"": "Ask"}, Action: "ask"})
+		s.Actions = []*Action{{ID: "ask", Name: Text{"": "Ask"}, Steps: []*Step{{Do: doCall, Connection: "registry", Method: "GET", Path: "/", Save: []Pair{{"found", "answer.name"}}}, {Do: doSay, Text: Text{"": "Found {found}"}}}}}
+	}))))
+	id := w.do(201, "POST", "/v1/services/simple/trial", `{}`).str("application", "id")
+	at := "/v1/trial/applications/" + id
+	o := w.do(200, "POST", at+"/actions/ask", `{"values":{"number_of":1}}`)
+	if o.get("state", "values", "found") != "test" || o.str("did", "say", 0) != "Found test" || real.Load() != 0 || test.Load() != 1 {
+		t.Fatalf("a trial does not ask the real one: %v", o)
+	}
+	w.do(201, "POST", at+"/payments", `{}`)
+	w.do(200, "POST", at+"/send", `{"confirmed":true}`)
+	w.person("a", 404, "GET", "/v1/my/applications/"+id, "")
+	if o := w.do(200, "GET", "/v1/overview", ""); o.get("pending") != 0.0 {
+		t.Fatalf("it is not counted: %v", o)
+	}
+	if o := w.do(200, "GET", "/applications", ""); o.len("all") != 0 {
+		t.Fatalf("nor listed: %v", o)
+	}
+	w.do(404, "GET", "/services/simple", "")
+}
+
+func TestTheOldVersionStaysForWhatWasBegun(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(simple(human("old", theEnd)))
+	id := w.person("a", 201, "POST", "/v1/my/applications", `{"service":"simple"}`).str("application", "id")
+	w.publish(simple(human("new", theEnd)))
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	if got := w.open(); got != "old" {
+		t.Fatal(got)
+	}
+	w.apply("a", `{}`)
+	if got := w.open(); got != "new old" {
+		t.Fatal(got)
+	}
+	s := w.do(200, "GET", "/v1/services/simple", "")
+	if s.len("versions") != 2 {
+		t.Fatalf("%v", s.get("versions"))
+	}
+	body := string(encode(s.get("service")))
+	w.do(200, "PUT", "/v1/services/simple?changedAt="+url.QueryEscape(s.str("changedAt")), body)
+	w.do(409, "PUT", "/v1/services/simple?changedAt="+url.QueryEscape(s.str("changedAt")), body)
+	w.do(409, "DELETE", "/v1/services/simple", "")
+	w.do(200, "PUT", "/v1/services/simple/enabled", `{"enabled":false}`)
+	w.person("a", 404, "POST", "/v1/my/applications", `{"service":"simple"}`)
+}
+
+func TestWhatServicesShare(t *testing.T) {
+	w := newWorld(t)
+	uses := func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		s.Registrations[0].Entity = "tax"
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "town", Type: "select", Label: Text{"": "Town"}, Catalog: "towns"})
+	}
+	w.do(201, "POST", "/v1/services", string(encode(example(t, uses))))
+	if o := w.do(422, "POST", "/v1/services/simple/publish", ""); o.len("details") != 2 {
+		t.Fatalf("neither is there: %v", o)
+	}
+	w.do(200, "PUT", "/v1/institutions/ministry", `{"name":"Ministry"}`)
+	w.do(200, "PUT", "/v1/institutions/tax", `{"name":{"mn":"Татвар"},"parent":"ministry"}`)
+	w.do(400, "PUT", "/v1/institutions/ministry", `{"name":"Ministry","parent":"tax"}`)
+	w.do(409, "DELETE", "/v1/institutions/ministry", "")
+	w.do(400, "PUT", "/v1/catalogs/towns", `{"options":[{"value":"a"},{"value":"a"}]}`)
+	w.do(200, "PUT", "/v1/catalogs/towns", `{"title":"Towns","options":[{"value":"ub","label":"Ulaanbaatar"}]}`)
+	w.do(200, "POST", "/v1/services/simple/publish", "")
+	w.do(409, "DELETE", "/v1/catalogs/towns", "")
+	w.do(409, "DELETE", "/v1/institutions/tax", "")
+	form := w.person("a", 200, "GET", "/v1/my/services/simple", "")
+	if form.str("screens", 0, "elements", 2, "options", 0, "label") != "Ulaanbaatar" || form.str("registrations", 0, "entity", "mn") != "Татвар" {
+		t.Fatalf("%v", form)
+	}
+	id := w.apply("a", `{"town":"ub"}`)
+	if o := w.person("a", 200, "GET", "/v1/my/applications/"+id, ""); o.len("state", "faults") != 0 {
+		t.Fatalf("%v", o.get("state"))
+	}
+}
+
+func TestSystemsSeeWhatIsTheirs(t *testing.T) {
+	w := newWorld(t)
+	w.publish(simple(human("desk", theEnd)))
+	_, one := w.Key(permApply)
+	_, two := w.Key(permApply)
+	as := headers{headerPerson: "a"}
+	id := w.read(w.as(one, as, 201, "POST", "/v1/my/applications", `{"service":"simple"}`)).str("application", "id")
+	w.as(one, as, 200, "GET", "/v1/my/applications/"+id, "")
+	w.as(two, as, 404, "GET", "/v1/my/applications/"+id, "")
+	w.as(two, as, 404, "GET", "/applications/"+id, "")
+	w.as(one, as, 200, "GET", "/applications/"+id, "")
+	w.as(one, headers{headerPerson: "b"}, 404, "GET", "/v1/my/applications/"+id, "")
+	w.as(one, nil, 400, "GET", "/v1/my/applications", "")
+	w.as("", as, 401, "GET", "/v1/my/applications", "")
+	for _, path := range []string{"/v1/work/tasks", "/v1/services", "/v1/overview", "/v1/statistics", "/applications", "/scim/v2/Users", "/v1/connections"} {
+		w.as(one, nil, 403, "GET", path, "")
+	}
+	link := w.read(w.as(one, nil, 200, "POST", "/documents", `{"file":"aGVsbG8="}`)).str("url")
+	w.as(one, nil, 200, "GET", link, "")
+	w.as(two, nil, 404, "GET", link, "")
+}
+
+func TestNothingPersonalIsKeptAsItIs(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(nil)
+	id := w.draft("УБ-CITIZEN-77")
+	w.paid(id)
+	w.person("УБ-CITIZEN-77", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	w.person("УБ-CITIZEN-77", 201, "POST", "/v1/my/applications/"+id+"/messages", `{"text":"Нууц үг"}`)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("front")+"/decision", `{"decision":"rejected","note":"Нууц шалтгаан"}`)
+	for _, table := range []string{"applications", "documents", "tasks", "messages", "notices", "payments", "log"} {
+		var text string
+		if err := w.DB().QueryRow(context.Background(), `SELECT coalesce(string_agg(t::text, E'\n'), '') FROM `+table+` t`).Scan(&text); err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{"Тэнгэр", "a@example.mn", "9911-2233", "Нууц", "lease.pdf"} {
+			if strings.Contains(text, secret) {
+				t.Errorf("%s has %q as it is", table, secret)
+			}
+		}
+		if strings.Contains(text, "CITIZEN-77") {
+			t.Errorf("%s says who the applicant is", table)
+		}
+	}
+	for _, sql := range []string{`UPDATE log SET actor = 'x'`, `DELETE FROM log`, `TRUNCATE log`} {
+		if _, err := w.DB().Exec(context.Background(), sql); err == nil {
+			t.Errorf("%s went through", sql)
+		}
+	}
+	if err := w.g.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGovStackAPI(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	t.Setenv(envAddress, "https://register.example.mn")
+	w.publish(payFirst)
+	list := w.do(200, "GET", "/services", "")
+	service := list.str("all", 0, "id")
+	if o := w.do(200, "GET", "/services?name=nothing", ""); o.len("all") != 0 {
+		t.Fatal(o)
+	}
+	forms := w.do(200, "GET", "/services/"+service+"/eForms", "")
+	if forms.len("all") != 8 {
+		t.Fatalf("five screens and three roles: %v", forms)
+	}
+	form := w.do(200, "GET", "/eForms/"+forms.str("all", 1, "eFormId"), "")
+	if form.str("schema", "properties", "owners", "items", "properties", "share", "type") != "number" {
+		t.Fatalf("%v", form)
+	}
+	links := []string{}
+	for _, d := range []string{"charter", "lease"} {
+		links = append(links, w.do(200, "POST", "/documents?additionalMetadata="+d, `{"file":"`+base64.StdEncoding.EncodeToString([]byte(pdf))+`"}`).str("url"))
+	}
+	var in object
+	if err := json.Unmarshal([]byte(answered), &in); err != nil {
+		t.Fatal(err)
+	}
+	send := func(status int, data any) object {
+		return w.do(status, "POST", "/services/business/applications", string(encode(map[string]any{"applicantId": "a", "formData": map[string]any{"data": data}, "documentUrls": links})))
+	}
+	send(422, in["values"]) // it is not paid
+	w.publish(func(s *Service) {
+		for _, x := range s.Registrations {
+			x.Fees = nil
+		}
+	})
+	o := send(200, in["values"])
+	id := o.str("fileId")
+	if o.str("status", "code") != "PENDING" || o.len("applicationData", "documentUrls") != 2 {
+		t.Fatalf("%v", o)
+	}
+	form2 := url.Values{"applicantId": {"b"}}.Encode()
+	w.as(w.key, headers{"Content-Type": "application/x-www-form-urlencoded"}, 422, "POST", "/services/business/applications", form2)
+	w.do(400, "POST", "/services/business/applications", `{}`)
+	if o := w.do(200, "GET", "/applications?applicantId=a&serviceId="+service, ""); o.len("all") != 1 || o.str("all", 0, "eformId") == "" {
+		t.Fatalf("%v", o)
+	}
+	w.do(200, "PUT", "/applications/"+id, `{"applicantId":"a","formData":{"data":{"phone":"8800-1111"}}}`)
+	tasks := w.do(200, "GET", "/tasks?fileId="+id, "")
+	if tasks.len("all") != 1 {
+		t.Fatalf("%v", tasks)
+	}
+	if o := w.person("inspector@example.mn", 200, "GET", "/tasks", ""); o.len("all") != 0 {
+		t.Fatalf("an operator sees their own: %v", o)
+	}
+	at := "/tasks/" + tasks.str("all", 0, "taskId")
+	if o := w.do(200, "GET", at, ""); o.str("data", "phone") != "8800-1111" {
+		t.Fatalf("%v", o)
+	}
+	if o := w.do(200, "POST", at+"/complete", `{"data":{"decision":"rejected","note":"no"}}`); o.str("status", "code") != "REJECTED" {
+		t.Fatalf("%v", o)
+	}
+	w.do(200, "POST", at+"/complete", `{"data":{"decision":"rejected"}}`) // the first answer was lost
+	w.do(409, "POST", at+"/complete", `{"data":{}}`)
+	w.do(400, "GET", "/data/statistics", "")
+	member := headers{"Information-Mediator-Client": "MN/GOV/100/stat"}
+	rec := w.as(w.key, member, 200, "GET", "/data/statistics?timeframe=month&registrationName=Хүнсний%20зөвшөөрөл", "")
+	if o := w.read(rec); o.get("all", 0, "rejected") != 1.0 || o.get("all", 0, "references", "timeframeMonth") != true {
+		t.Fatalf("%v", o)
+	}
+	w.as(w.key, member, 404, "GET", "/data/statistics?registrationName=none", "")
+	w.as(w.key, member, 400, "GET", "/data/statistics?startDate=yesterday", "")
+}
+
+func TestApplicantsAreTold(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	var sent string
+	w.neighbour("messaging", func(_ int, _ *http.Request, body string) (int, string) { sent = body; return 202, `{}` })
+	w.do(200, "PUT", "/v1/settings", `{"logDays":365,"draftDays":90,"notify":{"connection":"messaging","channel":"email"}}`)
+	w.publish(nil)
+	id := w.draft("a")
+	w.paid(id)
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("front")+"/decision", `{"decision":"rejected","note":"Нууц шалтгаан"}`)
+	if err := w.g.sendNotices(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sent, `"address":"a@example.mn"`) || strings.Contains(sent, "Нууц") || w.count(`SELECT count(*) FROM notices`) != 0 {
+		t.Fatalf("they are told that it was decided, and not why: %s", sent)
+	}
+}
+
+func TestReadingACodeFromAPicture(t *testing.T) {
+	w := newWorld(t)
+	code, err := qrcode.NewQRCodeWriter().Encode("https://register.example.mn/verify/ABCD", gozxing.BarcodeFormat_QR_CODE, 300, 300, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, code); err != nil {
+		t.Fatal(err)
+	}
+	o := w.do(200, "POST", "/v1/work/scan", `{"image":"`+base64.StdEncoding.EncodeToString(picture.Bytes())+`"}`)
+	if o.str("text") != "https://register.example.mn/verify/ABCD" {
+		t.Fatal(o)
+	}
+	w.do(400, "POST", "/v1/work/scan", `{"image":"aGVsbG8="}`)
+}
+
+// signer is an OpenID Connect provider that signs people in as the test says.
+type signer struct {
+	*httptest.Server
+	key      jose.JSONWebKey
+	client   *jose.JSONWebKey
+	nonce    string
+	claims   map[string]any
+	audience string
+	subject  string
+}
+
+func testKey(t *testing.T) jose.JSONWebKey {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return jose.JSONWebKey{Key: private, KeyID: "k1"}
+}
+
+func newSigner(t *testing.T) *signer {
+	s := &signer{audience: "client-1", subject: "person-1", claims: map[string]any{"name": "Бат", "email": "bat@example.mn"}}
+	s.key = testKey(t)
+	sign := func(v map[string]any) string {
+		by, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: s.key}, nil)
+		if err != nil {
+			t.Error(err)
+		}
+		text, err := jwt.Signed(by).Claims(v).Serialize()
+		if err != nil {
+			t.Error(err)
+		}
+		return text
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": s.URL, "authorization_endpoint": s.URL + "/authorize", "token_endpoint": s.URL + "/token", "userinfo_endpoint": s.URL + "/me", "jwks_uri": s.URL + "/keys"})
+	})
+	mux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{s.key.Public()}})
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		assertion, err := jwt.ParseSigned(r.FormValue("client_assertion"), []jose.SignatureAlgorithm{jose.ES256})
+		var c jwt.Claims
+		if err != nil || assertion.Claims(s.client.Key, &c) != nil || c.Subject != "client-1" || r.FormValue("code") != "good" || len(r.FormValue("code_verifier")) != 43 {
+			w.WriteHeader(400)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "at", "id_token": sign(map[string]any{"iss": s.URL, "sub": "person-1", "aud": s.audience, "exp": time.Now().Add(time.Minute).Unix(), "nonce": s.nonce})})
+	})
+	mux.HandleFunc("/me", func(w http.ResponseWriter, _ *http.Request) {
+		s.claims["sub"] = s.subject
+		e, err := jose.NewEncrypter(jose.A256GCM, jose.Recipient{Algorithm: jose.ECDH_ES_A256KW, Key: s.client.Key}, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		object, err := e.Encrypt([]byte(sign(s.claims)))
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		text, _ := object.CompactSerialize()
+		w.Header().Set("Content-Type", "application/jwt")
+		_, _ = io.WriteString(w, text)
+	})
+	s.Server = httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestSigningInAtThePortal(t *testing.T) {
+	w := newWorld(t)
+	t.Setenv(envAddress, "https://register.example.mn")
+	w.publish(nil)
+	op := newSigner(t)
+	w.as("", nil, 409, "GET", "/portal/signin", "")
+	set := w.do(200, "PUT", "/v1/settings", fmt.Sprintf(`{"logDays":365,"draftDays":90,"signIn":{"issuer":%q,"clientId":"client-1"}}`, op.URL))
+	op.client = &jose.JSONWebKey{}
+	if err := json.Unmarshal(encode(set.get("publicKey")), op.client); err != nil || !op.client.IsPublic() {
+		t.Fatalf("only the public half is shown: %v %v", err, set)
+	}
+	if again := w.do(200, "GET", "/v1/settings", ""); again.str("publicKey", "x") != set.str("publicKey", "x") {
+		t.Fatal("the key stays the same")
+	}
+
+	// begin goes off to sign in, and gives the state and the cookie.
+	begin := func() (state, cookie string) {
+		rec := w.as("", nil, 303, "GET", "/portal/signin?service=business", "")
+		to, err := url.Parse(rec.Header().Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		op.nonce = to.Query().Get("nonce")
+		if to.Query().Get("redirect_uri") != "https://register.example.mn/portal/callback" || !strings.Contains(to.Query().Get("claims"), "email") {
+			t.Fatal(to)
+		}
+		set := rec.Header().Get("Set-Cookie")
+		if !strings.HasPrefix(set, "__Host-registration-signin=") || !strings.Contains(set, "HttpOnly") || !strings.Contains(set, "Secure") {
+			t.Fatal(set)
+		}
+		return to.Query().Get("state"), strings.Split(set, ";")[0]
+	}
+	back := func(cookie, query string) (to, session string) {
+		rec := w.as("", headers{"Cookie": cookie}, 303, "GET", "/portal/callback?"+query, "")
+		for _, c := range rec.Header().Values("Set-Cookie") {
+			if strings.HasPrefix(c, "__Host-registration-session=") {
+				session = strings.Split(c, ";")[0]
+			}
+		}
+		return strings.TrimPrefix(rec.Header().Get("Location"), "https://register.example.mn/portal"), session
+	}
+	refused := func(name, want string, prepare func(state, cookie string) (string, string)) {
+		cookie, query := prepare(begin())
+		if to, session := back(cookie, query); to != want || session != "" {
+			t.Errorf("%s: went to %q with %q", name, to, session)
+		}
+		op.audience, op.subject = "client-1", "person-1"
+	}
+	refused("another browser", "?signin=again", func(state, _ string) (string, string) { return "", "code=good&state=" + state })
+	refused("another state", "?signin=again", func(_, cookie string) (string, string) { return cookie, "code=good&state=x" })
+	refused("said no", "?signin=refused", func(state, cookie string) (string, string) { return cookie, "error=access_denied&state=" + state })
+	refused("a wrong code", "?signin=failed", func(state, cookie string) (string, string) { return cookie, "code=bad&state=" + state })
+	refused("an old nonce", "?signin=failed", func(state, cookie string) (string, string) {
+		op.nonce = "old"
+		return cookie, "code=good&state=" + state
+	})
+	refused("a token for another", "?signin=failed", func(state, cookie string) (string, string) {
+		op.audience = "client-2"
+		return cookie, "code=good&state=" + state
+	})
+	refused("somebody else's data", "?signin=failed", func(state, cookie string) (string, string) {
+		op.subject = "person-2"
+		return cookie, "code=good&state=" + state
+	})
+	refused("from another provider", "?signin=again", func(state, cookie string) (string, string) {
+		return cookie, "code=good&iss=https://evil.example&state=" + state
+	})
+
+	state, cookie := begin()
+	to, session := back(cookie, "code=good&state="+state)
+	if to != "#/service/business" || session == "" {
+		t.Fatalf("%q %q", to, session)
+	}
+	if to, _ := back(cookie, "code=good&state="+state); to != "?signin=again" {
+		t.Fatal("a state is used once")
+	}
+	in := headers{"Cookie": session, headerPortal: "1"}
+	if me := w.read(w.as("", headers{"Cookie": session}, 200, "GET", "/portal/api/me", "")); me.str("name") != "Бат" {
+		t.Fatal(me)
+	}
+	w.as("", nil, 401, "GET", "/portal/api/applications", "")
+	w.as("", headers{"Cookie": session}, 403, "POST", "/portal/api/applications", `{"service":"business"}`)
+	o := w.read(w.as("", in, 201, "POST", "/portal/api/applications", `{"service":"business"}`))
+	if o.str("state", "values", "email") != "bat@example.mn" {
+		t.Fatalf("the form has what the sign-in says: %v", o.get("state"))
+	}
+	w.person("person-1", 404, "GET", "/v1/my/applications/"+o.str("application", "id"), "")
+	w.as("", in, 204, "POST", "/portal/api/signout", "")
+	w.as("", in, 401, "GET", "/portal/api/applications", "")
+}

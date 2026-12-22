@@ -83,6 +83,8 @@ type Options struct {
 	Events []string
 	// Migrations are goose SQL files for the block's own tables.
 	Migrations fs.FS
+	// Shared are tables that several blocks have alike: blockapi.Tables().
+	Shared fs.FS
 	// OpenAPI describes the block's own routes; the SDK adds its own.
 	OpenAPI []byte
 	// Web is the administrators' tab, served at /.
@@ -184,6 +186,11 @@ func (b *Block) migrate(ctx context.Context) error {
 	}
 	if err := appsdk.MigrateIn(ctx, b.db, own, "block_schema_version"); err != nil {
 		return err
+	}
+	if b.opts.Shared != nil {
+		if err := appsdk.MigrateIn(ctx, b.db, b.opts.Shared, "shared_schema_version"); err != nil {
+			return err
+		}
 	}
 	if b.opts.Migrations == nil {
 		return nil

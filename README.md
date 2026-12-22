@@ -92,6 +92,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `apps/consent` | GovStack-ийн Consent building block: хүний мэдээлэл ашиглах зөвшөөрөл ба түүний нотолгоо |
 | `apps/registries` | GovStack-ийн Digital Registries building block: бүртгэл үүсгэх, API-аар ашиглуулах, хэн юуг уншсаныг хадгалах |
 | `apps/workflow` | GovStack-ийн Workflow building block: процессыг BPMN-ээр зурж, хүн, бусад системтэй хамт ажиллуулах |
+| `apps/registration` | GovStack-ийн Registration building block: кодгүй зохион бүтээх төрийн үйлчилгээ, өргөдлийн портал, ажилтны дэлгэц |
 | `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |
 | `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |
 | `catalog` | Дагалдах app-ын каталог |

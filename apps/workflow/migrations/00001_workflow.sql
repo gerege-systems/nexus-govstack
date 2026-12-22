@@ -106,15 +106,6 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_name ON messages (name, key, created_at);
 
-CREATE TABLE connections (
-    name text PRIMARY KEY,
-    description text DEFAULT '' NOT NULL,
-    url text NOT NULL,
-    headers bytea NOT NULL, -- sealed: they carry keys
-    changed_by text NOT NULL,
-    changed_at timestamptz DEFAULT now() NOT NULL
-);
-
 -- What starts a process by itself. Those with an element are its published
 -- diagram's, and go and come with it.
 CREATE TABLE triggers (
@@ -134,34 +125,6 @@ CREATE TABLE triggers (
 );
 CREATE INDEX triggers_name ON triggers (kind, name);
 CREATE INDEX triggers_next ON triggers (next_at) WHERE next_at IS NOT NULL;
-
--- People and their groups, as an identity management system provisions them.
-CREATE TABLE people (
-    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-    user_name text NOT NULL,
-    external_id text DEFAULT '' NOT NULL,
-    active boolean DEFAULT true NOT NULL,
-    data bytea NOT NULL,
-    created_at timestamptz DEFAULT now() NOT NULL,
-    changed_at timestamptz DEFAULT now() NOT NULL
-);
-CREATE UNIQUE INDEX people_name ON people (lower(user_name));
-
-CREATE TABLE groups (
-    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-    name text NOT NULL,
-    external_id text DEFAULT '' NOT NULL,
-    created_at timestamptz DEFAULT now() NOT NULL,
-    changed_at timestamptz DEFAULT now() NOT NULL
-);
-CREATE UNIQUE INDEX groups_name ON groups (lower(name));
-
-CREATE TABLE members (
-    group_id uuid NOT NULL REFERENCES groups ON DELETE CASCADE,
-    person_id uuid NOT NULL REFERENCES people ON DELETE CASCADE,
-    PRIMARY KEY (group_id, person_id)
-);
-CREATE INDEX members_person ON members (person_id);
 
 -- What happened, and by whom. It has names of elements and no values.
 CREATE TABLE log (
@@ -189,5 +152,5 @@ CREATE TRIGGER log_append_only BEFORE UPDATE OR DELETE ON log FOR EACH ROW EXECU
 CREATE TRIGGER log_no_truncate BEFORE TRUNCATE ON log FOR EACH STATEMENT EXECUTE FUNCTION log_stays();
 
 -- +goose Down
-DROP TABLE log, members, groups, people, triggers, connections, messages, jobs, tasks, waits, instances, versions, processes;
+DROP TABLE log, triggers, messages, jobs, tasks, waits, instances, versions, processes;
 DROP FUNCTION log_stays;
