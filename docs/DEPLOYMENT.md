@@ -85,6 +85,7 @@
 | `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | e-ID Mongolia-гийн relying party. Secret нь **нууц** | e-ID унтраалттай |
 | `EID_CLIENT_CERT_FILE`, `EID_CLIENT_KEY_FILE` | e-ID-ээс олгосон mTLS гэрчилгээ, түүний түлхүүр (**нууц**), PEM. Хоёуланг нь хамт тавина. [Доор](#e-id-ийн-mtls) тайлбарласан | гэрчилгээгүй холбогдоно |
 | `EID_VERIFY_RESPONSE` | `EID_RP_UUID` өгсөн production орчинд `enforce` байх ёстой | |
+| `EID_REVOCATION` | e-ID гэрчилгээ хүчингүй болсон эсэхийг шалгаж чадаагүй үед: `hard-fail` нэвтрүүлэхгүй, `soft-fail` анхааруулаад нэвтрүүлнэ, `off` огт шалгахгүй. [Доор](#хүчингүй-болсон-e-id-гэрчилгээ) тайлбарласан | `hard-fail` |
 | `EID_ACCOUNT_KEY` | **Нууц.** e-ID-г данстай холбоно. `EID_RP_SECRET`-ийг анх удаа солихоос өмнө тавина | `EID_RP_SECRET` |
 | `EID_ROOT_CA_FILE` | e-ID гарын үсгийн нэмэлт root гэрчилгээтэй PEM файл | дотроо байгаа |
 | `METRICS_TOKEN` | **Нууц.** `/metrics`-ийн Bearer token | production-д нээхгүй |
@@ -131,12 +132,24 @@ curl --tlsv1.3 -sv https://system.example.org -o /dev/null
 
 ### e-ID-ийн mTLS
 
-eidmongolia.mn нь TLS 1.3 дээр mTLS шаарддаг: сервер төдийгүй платформ ч өөрийгөө
-гэрчилгээгээр баталгаажуулна. Гэрчилгээг relying party-гийн бүртгэлийн хамт e-ID Mongolia
-олгоно.
+mTLS-ээр сервер төдийгүй платформ ч өөрийгөө гэрчилгээгээр баталгаажуулна. e-ID Mongolia
+үүнийг [production орчинд зөвлөдөг](https://developer.eidmongolia.mn/registration/) бөгөөд
+таны бүртгэлд заавал болгож болно. Тэгсний дараа гэрчилгээгүй дуудлага 401 хариу авна.
+Гэрчилгээ нь `EID_RP_SECRET`-ийг орлохгүй, түүн дээр нэмэгдэнэ. Платформ эдгээр дуудлагыг
+зөвхөн TLS 1.3-аар хийнэ.
 
-1. Гэрчилгээ, түлхүүрээ `deploy/certs/rp.crt`, `deploy/certs/rp.key` гэж хадгална. Энэ хавтсыг
-   git үл тооно, container `/certs` гэж зөвхөн уншихаар хардаг.
+1. Түлхүүр, гэрчилгээний хүсэлтээ (CSR) өөрийн сервер дээр үүсгэнэ. e-ID хүсэлтэд зөвхөн
+   латин үсэг зөвшөөрдөг:
+
+   ```sh
+   openssl ecparam -name prime256v1 -genkey -noout -out deploy/certs/rp.key
+   chmod 600 deploy/certs/rp.key
+   openssl req -new -key deploy/certs/rp.key -out rp.csr -subj "/C=MN/O=Your Organisation/CN=nexus.example.org"
+   ```
+
+   `rp.csr`, `EID_RP_UUID` хоёрыг e-ID Mongolia-д илгээнэ. Түлхүүр серверээс хэзээ ч гарахгүй.
+   Буцаж ирсэн гэрчилгээний гинжийг `deploy/certs/rp.crt` гэж хадгална. Энэ хавтсыг git үл
+   тооно, container `/certs` гэж зөвхөн уншихаар хардаг.
 2. Container-ын хэрэглэгч л түлхүүрийг уншдаг болгоно:
 
    ```sh
@@ -153,9 +166,20 @@ eidmongolia.mn нь TLS 1.3 дээр mTLS шаарддаг: сервер төд�
    curl --tlsv1.3 --cert deploy/certs/rp.crt --key deploy/certs/rp.key -sv https://rp.eidmongolia.mn -o /dev/null
    ```
 
+5. Нэвтрэлт ажиллаж байвал гэрчилгээг таны бүртгэлд заавал болгохыг e-ID Mongolia-гаас
+   хүснэ. Үүнээс хойш secret дангаараа алдагдсан ч хэнд ч хэрэг болохгүй.
+
 Гэрчилгээг шинэчлэхэд файлуудыг солиход хангалттай: холболт бүрд дахин уншдаг. e-ID рүү
 гэрчилгээтэй хийх дуудлага ямагт TLS 1.3 байх бөгөөд `OUTBOUND_TLS_MIN_VERSION` үүнд
 нөлөөлөхгүй.
+
+### Хүчингүй болсон e-ID гэрчилгээ
+
+e-ID-ээр нэвтрэх бүрд платформ иргэний гэрчилгээ хүчингүй болсон эсэхийг e-ID-ийн OCSP
+серверээс асууна. Жишээ нь утсаа гээсэн хүний гэрчилгээ хүчингүй болдог. Тиймээс сервер
+`ocsp.eidmongolia.mn`-ийн 80 порт руу хүрдэг байх ёстой. OCSP сервер хариу өгөхгүй үед
+e-ID-ээр хэн ч нэвтрэхгүй. `EID_REVOCATION=soft-fail` гэвэл логт анхааруулга бичээд нэвтрүүлнэ.
+Хүчингүй болсон гэрчилгээг аль ч тохиолдолд хүлээж авахгүй.
 
 ## Зөв ассан эсэх
 

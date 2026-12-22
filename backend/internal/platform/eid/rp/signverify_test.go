@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -36,6 +37,9 @@ func signLeaf(t *testing.T, parent *x509.Certificate, parentKey any, civilID str
 		Subject:      pkix.Name{CommonName: "Болд", SerialNumber: "PNOMN-" + civilID},
 		NotBefore:    time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
 		ExtKeyUsage: eku, KeyUsage: ku, BasicConstraintsValid: true,
+	}
+	if ku&x509.KeyUsageContentCommitment != 0 {
+		tpl.ExtraExtensions = qualified()
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tpl, parent, pub, parentKey)
 	if err != nil {
@@ -161,4 +165,12 @@ func TestASignatureThatCannotBeTrustedIsRefused(t *testing.T) {
 	if _, err := VerifySignedDigest(nil, signedDigest(t, good(), digest[:])); !errors.Is(err, ErrNotVerified) {
 		t.Errorf("no trust store: got %v, want ErrNotVerified", err)
 	}
+}
+
+// qualified is the qcStatements extension (QcCompliance) the CA writes into a
+// signing certificate; without it the certificate supports ADVANCED only.
+func qualified() []pkix.Extension {
+	type statement struct{ ID asn1.ObjectIdentifier }
+	der, _ := asn1.Marshal([]statement{{asn1.ObjectIdentifier{0, 4, 0, 1862, 1, 1}}})
+	return []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 1, 3}, Value: der}}
 }

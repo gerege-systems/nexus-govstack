@@ -22,6 +22,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	eid "github.com/gerege-systems/eid-mongolia-sdk-go"
 )
 
 // Why a COMPLETE session is not believed on its word.
@@ -151,6 +153,9 @@ type verifier struct {
 	trust      *TrustStore
 	schemeName string
 	now        func() time.Time
+	// revocation is nil when nobody asks (WithRevocation).
+	revocation     eid.RevocationChecker
+	revocationMode RevocationMode
 }
 
 // verify checks one approved session against what was sent. It returns nil
@@ -158,43 +163,43 @@ type verifier struct {
 // sign-in certificate of at least the requested level, its key signed the
 // ACSP_V2 payload rebuilt from this platform's own values plus the response's
 // randoms, and the person block names the same citizen as the certificate.
-func (v *verifier) verify(sent *acspContext, got *signedSession) error {
+func (v *verifier) verify(sent *acspContext, got *signedSession) (leaf, issuer *x509.Certificate, err error) {
 	if v == nil || v.trust == nil {
-		return fmt.Errorf("%w: no trust store", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: no trust store", ErrNotVerified)
 	}
 	if sent == nil {
-		return fmt.Errorf("%w: no record of what this platform sent for the session (restarted, or another instance started it)", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: no record of what this platform sent for the session (restarted, or another instance started it)", ErrNotVerified)
 	}
 	sig := got.Signature
 	if sig == nil || strings.TrimSpace(sig.Value) == "" {
-		return fmt.Errorf("%w: the response carries no signature", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: the response carries no signature", ErrNotVerified)
 	}
 	protocol := firstNonEmpty(got.SignatureProtocol, sig.SignatureProtocol)
 	if protocol != "ACSP_V2" {
-		return fmt.Errorf("%w: signature protocol %q, expected ACSP_V2", ErrNotVerified, protocol)
+		return nil, nil, fmt.Errorf("%w: signature protocol %q, expected ACSP_V2", ErrNotVerified, protocol)
 	}
 	serverRandom, err := base64.StdEncoding.DecodeString(sig.ServerRandom)
 	if err != nil || len(serverRandom) < 18 {
-		return fmt.Errorf("%w: serverRandom missing or too short", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: serverRandom missing or too short", ErrNotVerified)
 	}
 	if !userChallengePattern.MatchString(sig.UserChallenge) {
-		return fmt.Errorf("%w: userChallenge is not a 32-byte base64url value", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: userChallenge is not a 32-byte base64url value", ErrNotVerified)
 	}
 	if !slices.Contains(sent.FlowTypes, sig.FlowType) {
-		return fmt.Errorf("%w: flowType %q was not offered (%s)", ErrNotVerified, sig.FlowType, strings.Join(sent.FlowTypes, ","))
+		return nil, nil, fmt.Errorf("%w: flowType %q was not offered (%s)", ErrNotVerified, sig.FlowType, strings.Join(sent.FlowTypes, ","))
 	}
 	if strings.TrimSpace(got.InteractionTypeUsed) == "" {
-		return fmt.Errorf("%w: interactionTypeUsed is missing", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: interactionTypeUsed is missing", ErrNotVerified)
 	}
 
 	// The certificate: parse, chain, purpose, level, validity.
 	der, err := base64.StdEncoding.DecodeString(strings.TrimSpace(got.CertValue))
 	if err != nil || len(der) == 0 {
-		return fmt.Errorf("%w: the certificate is missing or not base64", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: the certificate is missing or not base64", ErrNotVerified)
 	}
 	crt, err := x509.ParseCertificate(der)
 	if err != nil {
-		return fmt.Errorf("%w: the certificate does not parse: %w", ErrNotVerified, err)
+		return nil, nil, fmt.Errorf("%w: the certificate does not parse: %w", ErrNotVerified, err)
 	}
 	now := time.Now()
 	if v.now != nil {
@@ -207,27 +212,31 @@ func (v *verifier) verify(sent *acspContext, got *signedSession) error {
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	})
 	if err != nil {
-		return fmt.Errorf("%w: the certificate does not chain to a trusted CA: %w", ErrNotVerified, err)
+		return nil, nil, fmt.Errorf("%w: the certificate does not chain to a trusted CA: %w", ErrNotVerified, err)
 	}
-	if err := v.citizenIssuer(crt, chains); err != nil {
-		return err
+	issuer, err = v.citizenIssuer(crt, chains)
+	if err != nil {
+		return nil, nil, err
 	}
 	if got.CertLevel != "" && levelRank[got.CertLevel] == 0 {
-		return fmt.Errorf("%w: unknown certificate level %q", ErrNotVerified, got.CertLevel)
+		return nil, nil, fmt.Errorf("%w: unknown certificate level %q", ErrNotVerified, got.CertLevel)
+	}
+	if err := levelInCertificate(crt, got.CertLevel, "ACSP_V2"); err != nil {
+		return nil, nil, err
 	}
 	if want := levelRank[strings.ToUpper(strings.TrimSpace(sent.RequestedLevel))]; want > 0 && levelRank[got.CertLevel] < want {
-		return fmt.Errorf("%w: certificate level %q is below the requested %s", ErrNotVerified, got.CertLevel, sent.RequestedLevel)
+		return nil, nil, fmt.Errorf("%w: certificate level %q is below the requested %s", ErrNotVerified, got.CertLevel, sent.RequestedLevel)
 	}
 
 	callback, err := signedCallback(sent, sig)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	// The signature over the payload rebuilt from what was sent and returned.
 	hash, err := negotiatedHash(sig)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrNotVerified, err)
+		return nil, nil, fmt.Errorf("%w: %w", ErrNotVerified, err)
 	}
 	digest := acspDigest(hash, acspParams{
 		SchemeName:          v.schemeName,
@@ -243,10 +252,10 @@ func (v *verifier) verify(sent *acspContext, got *signedSession) error {
 	})
 	signature, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig.Value))
 	if err != nil {
-		return fmt.Errorf("%w: the signature is not base64", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: the signature is not base64", ErrNotVerified)
 	}
 	if err := verifySignature(crt, sig.SignatureAlgorithm, hash, digest, signature); err != nil {
-		return fmt.Errorf("%w: %w", ErrNotVerified, err)
+		return nil, nil, fmt.Errorf("%w: %w", ErrNotVerified, err)
 	}
 
 	// The person block must be the certificate's subject. The CA writes the
@@ -265,14 +274,14 @@ func (v *verifier) verify(sent *acspContext, got *signedSession) error {
 	civilID := strings.TrimSpace(got.UserCivilID)
 	serial := strings.TrimSpace(crt.Subject.SerialNumber)
 	if civilID == "" || !strings.HasPrefix(serial, "PNOMN-") {
-		return fmt.Errorf("%w: the person block or the certificate carries no Mongolian civil id to bind the identity to", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: the person block or the certificate carries no Mongolian civil id to bind the identity to", ErrNotVerified)
 	}
 	if serial != "PNOMN-"+civilID {
 		// Neither value is quoted: both are the citizen's civil id, and this
 		// error is logged.
-		return fmt.Errorf("%w: the person block is not the certificate's subject", ErrNotVerified)
+		return nil, nil, fmt.Errorf("%w: the person block is not the certificate's subject", ErrNotVerified)
 	}
-	return nil
+	return crt, issuer, nil
 }
 
 // signedCallback is the initialCallbackUrl the payload was signed over.
@@ -308,24 +317,40 @@ func signedCallback(sent *acspContext, sig *signatureBlock) (string, error) {
 // Subject Key Identifier, or the leaf's Authority Key Identifier when the
 // issuer carries none. Any verified chain through an allowed issuer will do:
 // a re-issued CA certificate (same key, new serial) yields one chain per copy.
-func (v *verifier) citizenIssuer(crt *x509.Certificate, chains [][]*x509.Certificate) error {
+func (v *verifier) citizenIssuer(crt *x509.Certificate, chains [][]*x509.Certificate) (*x509.Certificate, error) {
 	issuerName := ""
 	for _, chain := range chains {
 		ski := crt.AuthorityKeyId
+		var issuer *x509.Certificate
 		if len(chain) > 1 {
+			issuer = chain[1]
 			issuerName = chain[1].Subject.CommonName
 			if len(chain[1].SubjectKeyId) > 0 {
 				ski = chain[1].SubjectKeyId
 			}
 		}
 		if len(ski) > 0 && v.trust.CitizenIssuers[hex.EncodeToString(ski)] {
-			return nil
+			return issuer, nil
 		}
 	}
 	if issuerName == "" {
 		issuerName = crt.Issuer.CommonName
 	}
-	return fmt.Errorf("%w: the certificate's issuer %q is not a citizen sign-in CA", ErrNotVerified, issuerName)
+	return nil, fmt.Errorf("%w: the certificate's issuer %q is not a citizen sign-in CA", ErrNotVerified, issuerName)
+}
+
+// levelInCertificate refuses a response that claims a higher level than the
+// certificate itself supports: certificateLevel is a JSON field beside the
+// certificate, and only the certificate is signed by the CA.
+func levelInCertificate(crt *x509.Certificate, claimed, protocol string) error {
+	supported, err := eid.CertificateLevelOf(crt, protocol)
+	if err != nil {
+		return fmt.Errorf("%w: the certificate's level cannot be read: %w", ErrNotVerified, err)
+	}
+	if levelRank[claimed] > levelRank[string(supported)] {
+		return fmt.Errorf("%w: the response claims level %s, the certificate supports %s", ErrNotVerified, claimed, supported)
+	}
+	return nil
 }
 
 // negotiatedHash is the hash the CA signed with. For rsassa-pss it is the one

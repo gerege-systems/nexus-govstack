@@ -122,7 +122,11 @@ func (c *client) Session(ctx context.Context, sessionID string, timeoutMs int) (
 		if out.Cert != nil {
 			got.CertValue, got.CertLevel = out.Cert.Value, out.Cert.CertificateLevel
 		}
-		if err := c.v.verify(sent, got); err != nil {
+		leaf, issuer, err := c.v.verify(sent, got)
+		if err == nil {
+			err = c.v.checkRevocation(ctx, leaf, issuer)
+		}
+		if err != nil {
 			if c.mode == VerifyEnforce {
 				return nil, fmt.Errorf("eid session %s: %w", sessionID, err)
 			}

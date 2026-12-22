@@ -71,7 +71,7 @@ func issue(t *testing.T, parent *x509.Certificate, parentKey any, pub any, subje
 		SerialNumber: serial, Subject: subject,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
 		IsCA: ca, BasicConstraintsValid: true, ExtKeyUsage: eku,
-		KeyUsage: x509.KeyUsageDigitalSignature,
+		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
 	}
 	if ca {
 		tpl.KeyUsage |= x509.KeyUsageCertSign

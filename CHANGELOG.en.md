@@ -17,6 +17,8 @@ The first open source version, under Apache 2.0.
   older one.
 - Mutual TLS with e-ID always uses TLS 1.3. The example deployment takes the certificate from
   `deploy/certs`.
+- An e-ID sign-in with a revoked certificate is refused. The server must reach
+  `ocsp.eidmongolia.mn`; `EID_REVOCATION` says what happens when it cannot.
 - `POST /api/v1/conversations/search` replaces `GET /api/v1/conversations?q=`, and
   `POST /api/v1/shares/open` replaces `GET /api/v1/shares/{token}`. A share link is
   now `/s#token`; links made before still open.

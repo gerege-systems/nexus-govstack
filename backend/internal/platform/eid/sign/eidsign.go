@@ -250,7 +250,7 @@ func NewUsecase(store cache, cfg Config) (Usecase, error) {
 	rp, rpErr := eid.NewClient(eid.Config{
 		BaseURL:     cfg.BaseURL,
 		Credentials: eid.Credentials{RPUUID: cfg.RPUUID, RPName: cfg.RPName, APISecret: cfg.APISecret},
-		HTTPClient:  &http.Client{Transport: cfg.Transport},
+		HTTPClient:  &http.Client{Transport: cfg.Transport, CheckRedirect: noRedirect},
 		// The SDK's Validator is not what a signature is checked with — that
 		// is verifyResult, against cfg.Trust like sign-in — so this anchor
 		// only satisfies the constructor.
@@ -259,7 +259,7 @@ func NewUsecase(store cache, cfg Config) (Usecase, error) {
 	return &usecase{
 		cache:         store,
 		cfg:           cfg,
-		client:        &http.Client{Timeout: 15 * time.Second, Transport: cfg.Transport},
+		client:        &http.Client{Timeout: 15 * time.Second, Transport: cfg.Transport, CheckRedirect: noRedirect},
 		rp:            rp,
 		rpErr:         rpErr,
 		prepare:       pades.Prepare,

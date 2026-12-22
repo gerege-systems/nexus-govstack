@@ -51,8 +51,16 @@ func verificationFromEnv() ([]coreeid.Option, bool) {
 		return []coreeid.Option{coreeid.WithVerification(coreeid.VerifyOff, nil)}, acceptUnverified
 	}
 	slog.Info("eid: response verification", "mode", string(mode), "anchors", trust.Anchors, "intermediates", trust.Links, "citizen_issuers", len(trust.CitizenIssuers))
+	revocation, known := coreeid.ParseRevocationMode(os.Getenv("EID_REVOCATION"))
+	if !known {
+		slog.Warn("unknown EID_REVOCATION; using hard-fail", "value", os.Getenv("EID_REVOCATION"))
+	}
+	if revocation == coreeid.RevocationOff && config.IsProduction() {
+		slog.Warn("EID_REVOCATION=off in production: a revoked e-ID certificate still signs its citizen in")
+	}
 	return []coreeid.Option{
 		coreeid.WithVerification(mode, trust),
+		coreeid.WithRevocation(revocation),
 		coreeid.WithSchemeName(os.Getenv("EID_ACSP_SCHEME_NAME")),
 	}, acceptUnverified
 }

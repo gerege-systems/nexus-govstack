@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -82,9 +83,10 @@ func newSigningCA(t *testing.T) *signingCA {
 		serial++
 		key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		return mk(validity(&x509.Certificate{SerialNumber: big.NewInt(serial),
-			Subject:     pkix.Name{CommonName: "Болд", SerialNumber: "PNOMN-100000000017"},
-			KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment,
-			ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection}}), issuing, &key.PublicKey, issKey), key
+			Subject:         pkix.Name{CommonName: "Болд", SerialNumber: "PNOMN-100000000017"},
+			KeyUsage:        x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment,
+			ExtraExtensions: qualified(),
+			ExtKeyUsage:     []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection}}), issuing, &key.PublicKey, issKey), key
 	}
 	leaf, key := newLeaf()
 
@@ -337,4 +339,12 @@ func TestAnUnstoredCompletionIsNotReportedAsCompleted(t *testing.T) {
 	if state, err := u.Poll(ctx, "ТТ90010111", started.SessionID); err != nil || state != "completed" {
 		t.Fatalf("the next poll = %q, %v; want completed", state, err)
 	}
+}
+
+// qualified is the qcStatements extension (QcCompliance) the CA writes into a
+// signing certificate; without it the certificate supports ADVANCED only.
+func qualified() []pkix.Extension {
+	type statement struct{ ID asn1.ObjectIdentifier }
+	der, _ := asn1.Marshal([]statement{{asn1.ObjectIdentifier{0, 4, 0, 1862, 1, 1}}})
+	return []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 1, 3}, Value: der}}
 }

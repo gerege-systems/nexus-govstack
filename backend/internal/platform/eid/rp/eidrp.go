@@ -246,7 +246,7 @@ func NewClient(base, rpUUID, rpName, secret, certLevel string, opts ...Option) C
 	}
 	c := &client{
 		base: base, rpUUID: rpUUID, rpName: rpName, secret: secret, certLevel: certLevel,
-		http: &http.Client{Timeout: httpTimeout},
+		http: &http.Client{Timeout: httpTimeout, CheckRedirect: noRedirect},
 		mode: VerifyOff, store: newMemoryPending(), linkMode: DeviceLinkLegacy,
 	}
 	for _, o := range opts {

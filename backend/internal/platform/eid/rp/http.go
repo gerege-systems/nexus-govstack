@@ -21,6 +21,11 @@ import (
 	"strings"
 )
 
+// noRedirect leaves a redirect as the answer. The CA never sends one, and
+// following it would present this relying party's certificate, and the request,
+// to whatever address the answer named.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 func (c *client) post(ctx context.Context, path string, body any) ([]byte, int, error) {
 	buf, err := json.Marshal(body)
 	if err != nil {

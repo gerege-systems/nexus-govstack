@@ -29,3 +29,7 @@ func newAssetFetchClient(timeout time.Duration) *http.Client {
 		},
 	}
 }
+
+// noRedirect leaves a redirect as the answer: the CA never sends one, and
+// following it would present this relying party's certificate elsewhere.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

@@ -89,6 +89,7 @@ The process refuses to start in production without the ones marked **required**.
 | `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | The e-ID Mongolia relying party. The secret is **secret** | e-ID off |
 | `EID_CLIENT_CERT_FILE`, `EID_CLIENT_KEY_FILE` | The mutual TLS certificate e-ID issued and its key (**secret**), PEM. Set both or neither. Explained [below](#mutual-tls-with-e-id) | connects without one |
 | `EID_VERIFY_RESPONSE` | `enforce` is required in production once `EID_RP_UUID` is set | |
+| `EID_REVOCATION` | What happens when it cannot be checked whether an e-ID certificate is revoked: `hard-fail` refuses, `soft-fail` admits with a warning, `off` does not check. Explained [below](#revoked-e-id-certificates) | `hard-fail` |
 | `EID_ACCOUNT_KEY` | **Secret.** Ties an e-ID to an account. Set it before `EID_RP_SECRET` is ever rotated | `EID_RP_SECRET` |
 | `EID_ROOT_CA_FILE` | PEM file with extra roots for e-ID signatures | built in |
 | `METRICS_TOKEN` | **Secret.** Bearer token for `/metrics` | not served in production |
@@ -137,12 +138,24 @@ settings of their own and are not covered by it.
 
 ### Mutual TLS with e-ID
 
-eidmongolia.mn asks for mutual TLS over TLS 1.3: the platform proves who it is with a
-certificate, as the server does. e-ID Mongolia issues it together with the registration as
-a relying party.
+With mutual TLS the platform proves who it is with a certificate, as the server does. e-ID
+Mongolia [recommends it in production](https://developer.eidmongolia.mn/registration/) and
+can require it of your registration, after which a call without the certificate gets a 401.
+It is added to `EID_RP_SECRET` and does not replace it. The platform makes these calls over
+TLS 1.3 only.
 
-1. Save the certificate and key as `deploy/certs/rp.crt` and `deploy/certs/rp.key`. Git
-   ignores that directory, and the container sees it read-only as `/certs`.
+1. Make the key on your own server, and a certificate request (CSR). e-ID accepts Latin
+   letters only in it:
+
+   ```sh
+   openssl ecparam -name prime256v1 -genkey -noout -out deploy/certs/rp.key
+   chmod 600 deploy/certs/rp.key
+   openssl req -new -key deploy/certs/rp.key -out rp.csr -subj "/C=MN/O=Your Organisation/CN=nexus.example.org"
+   ```
+
+   Send `rp.csr` and your `EID_RP_UUID` to e-ID Mongolia; the key never leaves the server.
+   Save the certificate chain that comes back as `deploy/certs/rp.crt`. Git ignores that
+   directory, and the container sees it read-only as `/certs`.
 2. Let only the container's user read the key:
 
    ```sh
@@ -160,8 +173,19 @@ a relying party.
    curl --tlsv1.3 --cert deploy/certs/rp.crt --key deploy/certs/rp.key -sv https://rp.eidmongolia.mn -o /dev/null
    ```
 
+5. Once sign-in works, ask e-ID Mongolia to require the certificate for your registration.
+   From then on the secret alone is of no use to anyone who gets hold of it.
+
 To renew it, replace the files: they are read again for each connection. Calls to e-ID with
 a certificate always use TLS 1.3, whatever `OUTBOUND_TLS_MIN_VERSION` says.
+
+### Revoked e-ID certificates
+
+At each e-ID sign-in the platform asks e-ID's OCSP responder whether the citizen's
+certificate has been revoked, for example because the phone was lost. The server must
+therefore reach `ocsp.eidmongolia.mn` on port 80. While the responder does not answer,
+nobody signs in with e-ID; `EID_REVOCATION=soft-fail` lets them in with a warning in the
+log. A revoked certificate is refused either way.
 
 ## What a good start looks like
 

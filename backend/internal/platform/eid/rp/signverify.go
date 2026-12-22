@@ -107,11 +107,14 @@ func VerifySignedDigest(ts *TrustStore, in SignedDigest) (*x509.Certificate, err
 	if crt.KeyUsage&x509.KeyUsageContentCommitment == 0 {
 		return nil, fmt.Errorf("%w: the certificate is not a signing certificate (no non-repudiation)", ErrNotVerified)
 	}
-	if err := (&verifier{trust: ts}).citizenIssuer(crt, chains); err != nil {
+	if _, err := (&verifier{trust: ts}).citizenIssuer(crt, chains); err != nil {
 		return nil, err
 	}
 	if in.CertLevel != "" && levelRank[in.CertLevel] == 0 {
 		return nil, fmt.Errorf("%w: unknown certificate level %q", ErrNotVerified, in.CertLevel)
+	}
+	if err := levelInCertificate(crt, in.CertLevel, "RAW_DIGEST_SIGNATURE"); err != nil {
+		return nil, err
 	}
 	if want := levelRank[strings.ToUpper(strings.TrimSpace(in.RequestedLevel))]; want > 0 && levelRank[in.CertLevel] < want {
 		return nil, fmt.Errorf("%w: certificate level %q is below the requested %s", ErrNotVerified, in.CertLevel, in.RequestedLevel)
