@@ -191,7 +191,14 @@ jobs:
           nohup "$RUNNER_TEMP/messaging" > "$RUNNER_TEMP/messaging.log" 2>&1 &
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
           node conformance/run.mjs messaging
-          curl -fsS --retry 10 --retry-delay 1 http://localhost:8025/api/v1/messages | jq -e '.total > 0'
+          # Sending comes after the answer, by a second or two.
+          for _ in $(seq 20); do
+            arrived=$(curl -fsS http://localhost:8025/api/v1/messages | jq .total)
+            [ "$arrived" -gt 0 ] && break
+            sleep 1
+          done
+          echo "$arrived messages arrived"
+          [ "$arrived" -gt 0 ]
       - name: A building block as a container
         run: |
           set -euo pipefail
