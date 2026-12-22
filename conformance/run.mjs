@@ -2,11 +2,13 @@
 // Runs GovStack's own API tests for one building block against what answers on
 // http://localhost:3333, the address written in those tests:
 //
-//   node conformance/run.mjs identity
-//   node conformance/run.mjs identity --update   # after a scenario starts to pass
+//   node conformance/run.mjs messaging
+//   node conformance/run.mjs messaging --update  # after a scenario starts to pass
 //
 // Consent's tests speak only HTTPS and send no key. For those a small proxy
 // stands in between, with a certificate made here and the key in CONFORMANCE_KEY.
+// Identity's send a token that ran out in 2023: there the block listens on
+// another port, and what stands on 3333 puts the key in its place.
 //
 // The tests are GovStack's, at the commit in blocks.json, and are not changed
 // here. blocks.json lists the scenarios that pass. One that stops passing fails
@@ -56,6 +58,19 @@ const runners = {
 };
 const runner = runners[block.runner ?? 'cucumber'];
 
+// onward passes a request to the block, with the key where one is wanted.
+const onward =
+  (port, keyed = '/') =>
+  (req, res) => {
+    const headers = { ...req.headers, ...(req.url.startsWith(keyed) && { authorization: `Bearer ${process.env.CONFORMANCE_KEY}` }) };
+    const request = http.request({ host: 'localhost', port, method: req.method, path: req.url, headers }, (answer) => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    });
+    request.on('error', () => res.writeHead(502).end());
+    req.pipe(request);
+  };
+
 // The certificate is for this run only, and the tests are told to trust it.
 async function proxy(directory) {
   const [key, cert] = [join(directory, 'proxy.key'), join(directory, 'proxy.crt')];
@@ -65,16 +80,16 @@ async function proxy(directory) {
     [...`req -x509 -batch -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes ${subject}`.split(' '), '-keyout', key, '-out', cert],
     directory,
   );
-  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) => {
-    const headers = { ...req.headers, authorization: `Bearer ${process.env.CONFORMANCE_KEY}` };
-    const onward = http.request({ host: 'localhost', port: 3333, method: req.method, path: req.url, headers }, (answer) => {
-      res.writeHead(answer.statusCode, answer.headers);
-      answer.pipe(res);
-    });
-    onward.on('error', () => res.writeHead(502).end());
-    req.pipe(onward);
-  });
+  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, onward(3333));
   await once(server.listen(0, '127.0.0.1'), 'listening');
+  return server;
+}
+
+// In front of a block on another port, for tests that have the address written
+// in them and a key that nobody has.
+async function gateway({ port, keyed }) {
+  const server = http.createServer(onward(port, keyed));
+  await once(server.listen(3333), 'listening');
   return server;
 }
 
@@ -94,8 +109,8 @@ const report = join(checkout, 'report.json');
 writeFileSync(report, '');
 // It exits with 1 when a scenario fails, which is judged below. What it prints is
 // every request and answer; only a run that never got that far is worth reading.
-const server = block.proxy ? await proxy(checkout) : undefined;
-const env = { ...process.env, ...(server && { REQUESTS_CA_BUNDLE: join(checkout, 'proxy.crt') }) };
+const server = block.proxy ? await proxy(checkout) : block.gateway ? await gateway(block.gateway) : undefined;
+const env = { ...process.env, ...(block.proxy && { REQUESTS_CA_BUNDLE: join(checkout, 'proxy.crt') }) };
 for (const [variable, value] of Object.entries(block.proxy ?? {})) {
   env[variable] = value.replace('{address}', `localhost:${server.address().port}`);
 }

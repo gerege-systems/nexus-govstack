@@ -1,0 +1,460 @@
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/jackc/pgx/v5"
+	"rsc.io/qr"
+)
+
+const (
+	transactionLife = 15 * time.Minute
+	codeLife        = time.Minute
+	attemptsOnPage  = 10
+)
+
+// transaction is one visit to /authorize.
+type transaction struct {
+	hash                 []byte
+	client               *client
+	redirect             string
+	state, nonce         string
+	scopes               []string
+	essential, voluntary []string
+	browser              []byte
+}
+
+func (t *transaction) claims() []string { return slices.Concat(t.essential, t.voluntary) }
+
+// transactionBy gives nil for one that is not there, over or run out.
+func (i *identity) transactionBy(ctx context.Context, hash []byte) (*transaction, error) {
+	t := transaction{hash: hash}
+	var id string
+	err := i.DB().QueryRow(ctx, `SELECT client_id, redirect_uri, state, nonce, scopes, essential, voluntary, browser_hash
+		FROM transactions WHERE hash = $1 AND completed_at IS NULL AND expires_at > now()`, hash).
+		Scan(&id, &t.redirect, &t.state, &t.nonce, &t.scopes, &t.essential, &t.voluntary, &t.browser)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if t.client, err = i.clientByID(ctx, id); err != nil || t.client == nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// back is where the browser goes with an answer for the client.
+func back(redirect string, answer url.Values) string {
+	u, _ := url.Parse(redirect) // it was checked when the client was registered
+	q := u.Query()
+	for name, values := range answer {
+		if values[0] != "" {
+			q.Set(name, values[0])
+		}
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func (i *identity) denied(t *transaction) string {
+	return back(t.redirect, url.Values{"error": {"access_denied"}, "error_description": {"the person did not agree"}, "state": {t.state}, "iss": {i.issuer}})
+}
+
+// wanted is what a client asks for with the claims parameter: OpenID Connect's
+// {"userinfo": {"name": {"essential": true}}}, GovStack's example of the same
+// without "userinfo", or just names.
+func wanted(raw string) (essential, voluntary []string) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &fields) != nil {
+		return nil, strings.Fields(raw)
+	}
+	if inner, ok := fields["userinfo"]; ok {
+		fields = nil
+		_ = json.Unmarshal(inner, &fields) // nothing is asked for when it is not an object
+	}
+	for name, how := range fields {
+		var o struct {
+			Essential bool `json:"essential"`
+		}
+		_ = json.Unmarshal(how, &o) // null is a claim asked for, not essential
+		if o.Essential {
+			essential = append(essential, name)
+		} else {
+			voluntary = append(voluntary, name)
+		}
+	}
+	return essential, voluntary
+}
+
+func known(asked []string, lists ...[]string) []string {
+	out := []string{}
+	for _, a := range asked {
+		if !slices.Contains(out, a) && !slices.ContainsFunc(lists, func(l []string) bool { return !slices.Contains(l, a) }) {
+			out = append(out, a)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// authorize is OpenID Connect's authorization endpoint: the page on which a
+// person signs in and decides what the client gets.
+func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	c, err := i.clientByID(r.Context(), q.Get("client_id"))
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	redirect := q.Get("redirect_uri")
+	// Until the address is known to be the client's, nobody is sent to it.
+	if c == nil || !slices.Contains(c.redirects, redirect) {
+		i.render(w, r, http.StatusBadRequest, view{Wrong: true})
+		return
+	}
+	fail := func(code, why string) {
+		http.Redirect(w, r, back(redirect, url.Values{"error": {code}, "error_description": {why}, "state": {q.Get("state")}, "iss": {i.issuer}}), http.StatusSeeOther)
+	}
+	asked := known(strings.Fields(q.Get("scope")), scopes())
+	challenge := q.Get("code_challenge")
+	switch {
+	case q.Get("response_type") != "code":
+		fail("unsupported_response_type", "response_type has to be code")
+		return
+	case len(asked) == 0:
+		fail("invalid_scope", "scope has to have openid")
+		return
+	case len(q.Get("state")) > 1024 || len(q.Get("nonce")) > 1024:
+		fail("invalid_request", "state or nonce is too long")
+		return
+	case q.Get("code_challenge_method") != "" && q.Get("code_challenge_method") != "S256", challenge != "" && (len(challenge) != 43 || q.Get("code_challenge_method") == ""):
+		fail("invalid_request", "code_challenge_method has to be S256")
+		return
+	case !slices.Contains(c.acrs, i.provider.acr()):
+		fail("invalid_request", "the client is not registered for "+i.provider.acr()+", which is how people sign in here")
+		return
+	case slices.Contains(strings.Fields(q.Get("prompt")), "none"):
+		fail("login_required", "people sign in each time")
+		return
+	}
+	essential, voluntary := wanted(q.Get("claims"))
+	for _, s := range asked {
+		voluntary = append(voluntary, scopeClaims[s]...)
+	}
+	essential = known(essential, c.claims, i.provider.claims())
+	voluntary = slices.DeleteFunc(known(voluntary, c.claims, i.provider.claims()), func(s string) bool { return slices.Contains(essential, s) })
+	locales := strings.Fields(q.Get("claims_locales"))
+	if len(locales) > 5 {
+		locales = locales[:5]
+	}
+
+	id, browser := secret(), secret()
+	if _, err := i.DB().Exec(r.Context(), `INSERT INTO transactions (hash, browser_hash, client_id, redirect_uri, state, nonce, scopes, essential, voluntary, locales, code_challenge, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, hashed(id), hashed(browser), c.id, redirect, q.Get("state"), q.Get("nonce"),
+		asked, essential, voluntary, append([]string{}, locales...), challenge, time.Now().Add(transactionLife)); err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	secure := strings.HasPrefix(i.issuer, "https:")
+	http.SetCookie(w, &http.Cookie{Name: cookieOf(hashed(id)), Value: browser, Path: "/authorize", MaxAge: int(transactionLife / time.Second),
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode})
+	host, _ := url.Parse(redirect) // checked when the client was registered
+	i.render(w, r, http.StatusOK, view{Transaction: id, Client: c.name, Host: host.Host, Essential: essential, Voluntary: voluntary, Wallet: i.walletLink != ""})
+}
+
+// cookieOf is a cookie for each transaction, so that two tabs do not mix.
+func cookieOf(hash []byte) string { return "identity-" + hex.EncodeToString(hash[:8]) }
+
+type view struct {
+	Wrong                     bool
+	Transaction, Client, Host string
+	Essential, Voluntary      []string
+	Wallet                    bool
+	Lang                      string
+	T                         map[string]string
+}
+
+var pageTemplate = template.Must(template.ParseFS(page, "page/authorize.html"))
+
+func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v view) {
+	v.Lang = "mn"
+	for _, tag := range strings.Fields(r.URL.Query().Get("ui_locales")) {
+		if language, _, _ := strings.Cut(strings.ToLower(tag), "-"); texts[language] != nil {
+			v.Lang = language
+			break
+		}
+	}
+	v.T = texts[v.Lang]
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.WriteHeader(status)
+	_ = pageTemplate.Execute(w, v) // the browser went away
+}
+
+// onPage is the transaction a page asks about. The header keeps other sites
+// out, which cannot send it; the cookie is that of the browser where the page
+// was opened, so that one who has only the id gets nowhere.
+func (i *identity) onPage(w http.ResponseWriter, r *http.Request, id string) *transaction {
+	t, err := i.transactionBy(r.Context(), hashed(id))
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return nil
+	}
+	if t != nil && r.Header.Get(headerXSRF) != "" && t.browser != nil {
+		if c, err := r.Cookie(cookieOf(t.hash)); err == nil && subtle.ConstantTimeCompare(hashed(c.Value), t.browser) == 1 {
+			return t
+		}
+	}
+	blocksdk.Fail(w, http.StatusNotFound, "OVER", "the sign-in is over; start again at the service")
+	return nil
+}
+
+type pageStatus struct {
+	Status string `json:"status"` // none, waiting, consent, refused, expired, done
+	Code   string `json:"code,omitempty"`
+	QR     string `json:"qr,omitempty"`
+	Goto   string `json:"goto,omitempty"`
+}
+
+func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TransactionID string `json:"transactionId"`
+		IndividualID  string `json:"individualId"`
+		Wallet        bool   `json:"wallet"`
+	}
+	if !blocksdk.Read(w, r, &body) {
+		return
+	}
+	t := i.onPage(w, r, body.TransactionID)
+	if t == nil {
+		return
+	}
+	var tried int
+	if err := i.DB().QueryRow(r.Context(), `SELECT count(*) FROM attempts WHERE transaction_hash = $1`, t.hash).Scan(&tried); err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	if tried >= attemptsOnPage {
+		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", "too many tries; start again at the service")
+		return
+	}
+	if body.Wallet && i.walletLink != "" {
+		code, _, err := i.newLinkCode(r.Context(), t.hash)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		i.answerPage(w, r, pageStatus{Status: "waiting"}, i.walletLink+code)
+		return
+	}
+	id, err := i.ask(r.Context(), request{transaction: t.hash, individual: body.IndividualID, text: t.client.name})
+	if errors.Is(err, errAskedTooOften) {
+		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", err.Error())
+		return
+	}
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	a, err := i.attemptBy(r.Context(), `id = $1`, id)
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	i.showAttempt(w, r, t, a)
+}
+
+func (i *identity) answerPage(w http.ResponseWriter, r *http.Request, s pageStatus, link string) {
+	if link != "" {
+		code, err := qr.Encode(link, qr.M)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		code.Scale = 6
+		s.QR = "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
+	}
+	blocksdk.Answer(w, http.StatusOK, s)
+}
+
+func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TransactionID string `json:"transactionId"`
+	}
+	if !blocksdk.Read(w, r, &body) {
+		return
+	}
+	t := i.onPage(w, r, body.TransactionID)
+	if t == nil {
+		return
+	}
+	// A wallet that has got as far as consent has finished the whole of it.
+	done, err := i.attemptBy(r.Context(), `transaction_hash = $1 AND accepted_claims IS NOT NULL`, t.hash)
+	if err == nil && done != nil {
+		var to string
+		if to, _, err = i.complete(r.Context(), t, done); err == nil {
+			blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: to})
+			return
+		}
+	}
+	var a *attempt
+	if err == nil {
+		// Without a wallet's failed tries, which are counted next to its attempt.
+		a, err = i.attemptBy(r.Context(), `transaction_hash = $1 AND NOT (status = 'refused' AND failures > 0 AND linked_hash IS NULL)`, t.hash)
+	}
+	if err == nil && a != nil {
+		a, err = i.follow(r.Context(), a)
+	}
+	switch {
+	case err != nil:
+		blocksdk.Broken(w, r, err)
+	case a == nil:
+		blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "none"})
+	default:
+		i.showAttempt(w, r, t, a)
+	}
+}
+
+func (i *identity) showAttempt(w http.ResponseWriter, r *http.Request, t *transaction, a *attempt) {
+	s := pageStatus{Status: a.status, Code: a.code}
+	link := ""
+	switch a.status {
+	case "approved":
+		s = pageStatus{Status: "consent"}
+		// In a wallet that has not asked yet, the consent is the wallet's to ask.
+		var wallet bool
+		if err := i.DB().QueryRow(r.Context(), `SELECT linked_hash IS NOT NULL FROM attempts WHERE id = $1`, a.id).Scan(&wallet); err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		if wallet {
+			s.Status = "waiting"
+		}
+	case "unlinked", "linked":
+		s.Status = "waiting"
+	case "waiting":
+		if a.state == nil {
+			break
+		}
+		state, err := i.Open(a.state, "state:"+a.id)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		link, _ = i.provider.link(state) // a request to a phone has none
+	}
+	i.answerPage(w, r, s, link)
+}
+
+// consentOnPage ends the sign-in with what the person chose.
+func (i *identity) consentOnPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TransactionID string   `json:"transactionId"`
+		Accept        bool     `json:"accept"`
+		Claims        []string `json:"claims"`
+	}
+	if !blocksdk.Read(w, r, &body) {
+		return
+	}
+	t := i.onPage(w, r, body.TransactionID)
+	if t == nil {
+		return
+	}
+	if !body.Accept {
+		if _, err := i.DB().Exec(r.Context(), `DELETE FROM transactions WHERE hash = $1`, t.hash); err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: i.denied(t)})
+		return
+	}
+	a, err := i.attemptBy(r.Context(), `transaction_hash = $1 AND linked_hash IS NULL AND code_hash IS NULL AND status = 'approved'`, t.hash)
+	if err == nil && a == nil {
+		blocksdk.Fail(w, http.StatusConflict, "NOT_SIGNED_IN", "nobody has signed in on this page")
+		return
+	}
+	if err == nil && !subset(body.Claims, t.claims()) {
+		blocksdk.Fail(w, http.StatusBadRequest, "INVALID_CLAIMS", mistakes["invalid_accepted_claim"])
+		return
+	}
+	var to string
+	if err == nil {
+		err = i.accept(r.Context(), a, body.Claims, t.scopes)
+	}
+	if err == nil {
+		to, _, err = i.complete(r.Context(), t, a)
+	}
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: to})
+}
+
+func (i *identity) accept(ctx context.Context, a *attempt, claims, scopes []string) error {
+	_, err := i.DB().Exec(ctx, `UPDATE attempts SET accepted_claims = $2, accepted_scopes = $3 WHERE id = $1 AND status = 'approved'`,
+		a.id, append([]string{}, claims...), append([]string{}, scopes...))
+	return err
+}
+
+// errOver is a transaction that somebody else has just ended.
+var errOver = errors.New("the transaction is over")
+
+// complete ends a transaction: it makes the authorization code, with the part
+// of the person's attributes that they agreed to, and keeps nothing else.
+func (i *identity) complete(ctx context.Context, t *transaction, a *attempt) (to, code string, err error) {
+	code = secret()
+	err = pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
+		var locales []string
+		var challenge string
+		err := tx.QueryRow(ctx, `UPDATE transactions SET completed_at = now() WHERE hash = $1 AND completed_at IS NULL RETURNING locales, code_challenge`, t.hash).
+			Scan(&locales, &challenge)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errOver
+		}
+		if err != nil {
+			return err
+		}
+		var sealed []byte
+		var claims, scopes []string
+		if err := tx.QueryRow(ctx, `SELECT attributes, accepted_claims, accepted_scopes FROM attempts WHERE id = $1`, a.id).Scan(&sealed, &claims, &scopes); err != nil {
+			return err
+		}
+		var all map[string]string
+		if err := i.openJSON(sealed, "attributes:"+a.id, &all); err != nil {
+			return err
+		}
+		kept := chosen(all, claims, locales)
+		hash := hashed(code)
+		attributes, err := i.sealJSON(kept, "grant:"+hex.EncodeToString(hash))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO grants (code_hash, client_id, person_id, redirect_uri, nonce, code_challenge, scopes, attributes, authenticated_at, expires_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, hash, t.client.id, a.person, t.redirect, t.nonce, challenge, scopes, attributes, a.at, time.Now().Add(codeLife)); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE attempts SET attributes = NULL, provider_state = NULL WHERE transaction_hash = $1`, t.hash); err != nil {
+			return err
+		}
+		slices.Sort(claims)
+		return i.note(ctx, tx, a.person, "oidc-client:"+t.client.id, "identity.consented",
+			map[string]any{"client": t.client.name, "relyingParty": t.client.party, "claims": claims, "scopes": scopes})
+	})
+	return back(t.redirect, url.Values{"code": {code}, "state": {t.state}, "iss": {i.issuer}}), code, err
+}

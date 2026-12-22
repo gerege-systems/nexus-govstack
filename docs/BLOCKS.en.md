@@ -100,4 +100,5 @@ and also when one starts to and is not listed, so the list is always true. After
 scenario pass, run it with `--update` and commit the list.
 
 Consent's tests speak only HTTPS and send no key. The command puts a small proxy before the
-block for them, which adds the key in `CONFORMANCE_KEY`.
+block for them, which adds the key in `CONFORMANCE_KEY`. Identity's send a key that ran out in 2023:
+there the block listens on port 3334, and the command answers on 3333 and puts the key in.

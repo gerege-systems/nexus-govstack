@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Messaging, Consent хоёр бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Identity, Messaging, Consent гурав бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -85,9 +85,51 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 
 | Блок | GovStack-ийн API тест | Байдал |
 | --- | --- | --- |
-| Identity | 85 тестээс 1 | Платформын OpenID Connect үйлчилгээ хариулж байна. Client удирдах, түрийвч холбох хэсэг болон тестүүдийн ашигладаг хаягууд блоктой хамт хийгдэнэ |
+| Identity | 85 тестээс 61 | Нэвтрэлт, баталгаажуулалт, гадаад бүртгэл холбох нь eidmongolia.mn дээр ажиллаж байна. Иргэнийг бүртгэх, үнэмлэх олгох нь энд байхгүй: [apps/identity](../apps/identity/README.md), [шаардлага тус бүрээр, мөн 24 яагаад давахгүй нь](#identity) |
 | Messaging | 33 тестээс 33 | Заавал байх зургаан үүрэг ажиллаж байна: [apps/messaging](../apps/messaging/README.md), [шаардлага тус бүрээр](#messaging) |
 | Consent | 4 тестээс 4 | Заавал байх үүргүүд ажиллаж байна, нэг зүйл нээлттэй: [apps/consent](../apps/consent/README.md), [шаардлага тус бүрээр](#consent) |
+
+### Identity
+
+[Identity тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-identity/blob/main/spec/6-functional-requirements.md) шаардлагууд ба нотолгоо.
+Тестүүд `apps/identity/identity_test.go`, `apps/identity/eidmongolia_test.go`-д бий.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.2 Иргэнийг аль нэг дугаараар нь баталгаажуулах | Хангасан | `TestAPersonHasVirtualIDsAndAliases`, `TestAnApprovalOnThePhoneIsWhoThePersonIs` |
+| 6.2 Нэг шинжийн тухай тийм/үгүй хариу, мэдээллийг нь өгөхгүйгээр | Хангасан | `TestAQuestionIsAnsweredWithYesOrNo` |
+| 6.2 Хэн болохоо батлах аргууд | Хэсэгчлэн | e-ID аппын PIN. Хурууны хээ, нэг удаагийн кодыг санал болгохгүй |
+| 6.3 Иргэний зөвшөөрлөөр, зөвшөөрөгдсөн түншид, шифрлэсэн мэдээлэл өгөх | Хангасан | `TestAPersonSignsInAndChoosesWhatTheClientGets` |
+| 6.3, 6.8 Асуулга бүрийн бүртгэл, шалгаж болох түүх | Хангасан | `TestAnIdentitysHistoryIsKeptAndReadWithAReason` |
+| 6.5 Гадаад бүртгэлийг баталгааны түвшинтэй нь холбох, харах, салгах | Хангасан | `TestAnExternalIdentityIsLinkedAndUnlinked` |
+| 6.6 Үүссэн, өөрчлөгдсөн, хаагдсан үйл явдалд бүртгүүлэх, дэлгэрэнгүйг авах | Хангасан | `TestSystemsAreToldOfWhatChangesForPeopleTheyKnow` |
+| 6.7 Виртуал дугаар, өөр нэр, тэдгээрийг хүчингүй болгох | Хангасан | `TestAPersonHasVirtualIDsAndAliases` |
+| 6.8 Зөвхөн бүртгэлтэй систем, тус бүр өөрийн эрхтэй | Хангасан | `TestAClientIsRegisteredByItsOwner`, `TestOnlyAPersonWhoIsThereIsManaged` |
+| 6.8 Илүү зүйл задруулахгүй, хувийн мэдээлэл шифрлэгдсэн | Хангасан | `TestThePersonIsNotReadableInTheDatabase`, `TestNobodyLearnsWhoIsRegistered`, `TestAnotherRelyingPartyKnowsThePersonByAnotherName` |
+| 6.8 Мэдээлэлтэй зөвшөөрөл | Хангасан | `TestAPersonSignsInAndChoosesWhatTheClientGets`, `TestARefusalOnThePhoneIsShown` |
+
+Хангаагүй:
+
+- 6.1 иргэнийг бүртгэх, 6.4 үнэмлэх олгох, удирдах. Энэ хоёрыг eidmongolia.mn хуулийн дагуу, энэ
+  платформоос гадуур хийдэг. Ийм системгүй улсад өөр бүтээгдэхүүн, жишээ нь MOSIP хэрэгтэй.
+- 6.3 танигдаагүй хүнийг мэдээллээр нь олох. eidmongolia.mn-д тийм үйлчилгээ байхгүй.
+- 6.8 зөвхөн сонгосон хүмүүст хандах эрх: түлхүүрийн эрх зөвшөөрсөн хүн бүрд үйлчилнэ.
+
+eidmongolia.mn-ий холболтыг түүн шиг гарын үсэг зурдаг дуураймал дээр шалгасан. Жинхэнэ дээр нь
+хараахан шалгаагүй, үүнд тэнд бүртгүүлэх хэрэгтэй.
+
+GovStack-ийн 24 тест давахгүй:
+
+- `wallet_binding`-ийн 8: ноорог шатны энэ хаяг хэтэвчид өөрийн түлхүүр өгдөг. Энд тэр түлхүүр
+  e-ID аппад байдаг тул санал болгохгүй.
+- `oauth_token`, `oidc_userinfo`-гийн 6 нь зохиомол код, гарын үсэггүй баталгаагаар token авахыг
+  хүсдэг.
+- `oidc_authorize`-ийн 5 нь client-ийн бүртгүүлээгүй хаягаар нэвтрэх хуудас нээхийг хүсдэг. OpenID
+  Connect-ийн шаардлагаар түүнийг татгалздаг.
+- `wallet_link_transaction:5` хүсэлтээ хоёр удаа илгээж, нэг удаагийн кодыг хоёуланд нь ажиллахыг
+  хүсдэг.
+- `wallet_consent:14` хэн ч нэвтрээгүй байхад зөвшөөрөл өгдөг. `wallet_generate_link_auth_code:5`,
+  `:77`, `wallet_link_status:39` өөрсдөө хүлээж аваагүй дугаараар үргэлжлүүлдэг.
 
 ### Messaging
 
@@ -131,8 +173,8 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 
 Хангаагүй, эсвэл дутуу зүйлс:
 
-- 5.2.1 түлхүүр юу хийж болохыг Identity блок хэлэхийг шаарддаг. Identity блок хийгдтэл энэ
-  блок түлхүүр, эрхийг өөрөө хадгална.
+- 5.2.1 түлхүүр юу хийж болохыг Identity блок хэлэхийг шаарддаг. Энд блок бүр түлхүүр,
+  эрхээ өөрөө хадгална: Identity блок системийн биш, хүний тухай.
 - Блок өөрчлөлтийг хэнд мэдэгдэхийг зарлана. Мессежийг нь хаягийг нь мэддэг систем илгээнэ.
 - Админ API-аар ажиллана. Блокийн өөрийнх нь хуудсанд зөвхөн түлхүүр, аудит бий.
 - Нэг бичлэгт хэд хэдэн гарын үсэг (`pending more signatures`), мөн `compatibleWithVersion`-ыг

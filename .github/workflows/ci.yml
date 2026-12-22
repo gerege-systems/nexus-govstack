@@ -158,18 +158,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Start the platform
-        working-directory: backend
-        run: |
-          MIGRATIONS_DIR=db/migrations go run ./cmd/migrate
-          go build -o "$RUNNER_TEMP/api" ./cmd/api
-          ENVIRONMENT=development PORT=3333 APP_CATALOG_PATH=../catalog/apps.json nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/api.pid"
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
+      # Identity's tests go on with sign-in pages that somebody has open, by ids
+      # that are written in the tests: conformance/identity.sql makes them. The
+      # people are made up, and the block has them only in tests.
       - name: Identity
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/identity?sslmode=disable
+          IDENTITY_PROVIDER: test
+          IDENTITY_ISSUER: http://localhost:3333
+          PORT: "3334"
+          CONFORMANCE_KEY: conformance12345
         run: |
+          set -euo pipefail
+          export BLOCK_SECRET=$(openssl rand -hex 32)
+          psql "${DATABASE_URL/identity/nexus}" -qc 'CREATE DATABASE identity'
+          (cd apps/identity && go build -o "$RUNNER_TEMP/identity" .)
+          echo "$CONFORMANCE_KEY" | "$RUNNER_TEMP/identity" key add -name "GovStack's tests" -can identity.clients -stdin
+          nohup "$RUNNER_TEMP/identity" > "$RUNNER_TEMP/identity.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3334/ready
+          # The second is the one that the test of updating takes to be there.
+          for id in conformance e-health-service-00; do
+            key=$(node -p 'JSON.stringify(crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ format: "jwk" }))')
+            jq -n --arg id "$id" --argjson key "$key" '{requestTime: (now | todate), request: {clientId: $id, clientName: "Tests",
+                relyingPartyId: "tests", logoUri: "http://example.org/logo.png", redirectUris: ["http://example.org/callback"], publicKey: $key,
+                userClaims: ["name"], authContextRefs: ["idbb:acr:static-code"], grantTypes: ["authorization_code"], clientAuthMethods: ["private_key_jwt"]}}' |
+              curl -fsS http://localhost:3334/client-mgmt/oidc-client -H "Authorization: Bearer $CONFORMANCE_KEY" -d @- | jq -e '.errors == []'
+          done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qf conformance/identity.sql
           node conformance/run.mjs identity
-          kill "$(cat "$RUNNER_TEMP/api.pid")"
+          pkill -x identity
       # The keys are the ones written in GovStack's tests. Mailpit is a mailbox
       # that keeps what it gets, so that a message is seen to arrive.
       - name: Messaging

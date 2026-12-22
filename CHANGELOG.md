@@ -27,4 +27,5 @@ Apache 2.0 лицензтэй анхны нээлттэй эхийн хувил�
   GovStack-ийн API тестүүд CI-д ажиллана.
 - Messaging building block (`apps/messaging`).
 - Consent building block (`apps/consent`).
+- eidmongolia.mn дээр ажиллах Identity building block (`apps/identity`).
 - Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

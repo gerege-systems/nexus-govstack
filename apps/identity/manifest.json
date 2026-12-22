@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.identity",
+  "type": "external",
+  "name": "Identity",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://identity.example.mn/",
+    "sso_client_id": "app_gerege_identity",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://identity.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://identity.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "identity.manage",
+      "name": "Manage Identity",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "identity_home",
+      "label": "Identity",
+      "labels": {
+        "mn": "Identity"
+      },
+      "external_url": "https://identity.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

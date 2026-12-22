@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.T.title}}{{with .Client}} · {{.}}{{end}}</title>
+    <link rel="stylesheet" href="/authorize/page.css" />
+  </head>
+  <body>
+    {{- if .Wrong}}
+    <main>
+      <h1>{{.T.wrong}}</h1>
+      <p>{{.T.wrongWhy}}</p>
+    </main>
+    {{- else}}
+    <main
+      id="sign-in"
+      data-transaction="{{.Transaction}}"
+      data-waiting="{{.T.jsWaiting}}"
+      data-refused="{{.T.jsRefused}}"
+      data-expired="{{.T.jsExpired}}"
+      data-over="{{.T.jsOver}}"
+      data-many="{{.T.jsMany}}"
+      data-broken="{{.T.jsBroken}}"
+      data-done="{{.T.jsDone}}"
+    >
+      <h1>{{.Client}}</h1>
+      <p class="host">{{.Host}} · {{.T.to}}</p>
+      <noscript><p role="alert">{{.T.script}}</p></noscript>
+      <div id="ways">
+        <button id="scan" type="button">{{.T.scan}}</button>
+        {{- if .Wallet}}
+        <button id="wallet" type="button" class="quiet">{{.T.wallet}}</button>
+        {{- end}}
+        <form id="push">
+          <label for="number">{{.T.number}}</label>
+          <input id="number" autocomplete="off" spellcheck="false" maxlength="200" required />
+          <button type="submit" class="quiet">{{.T.send}}</button>
+        </form>
+      </div>
+      <div id="proof" hidden>
+        <img id="qr" alt="{{.T.scanHow}}" width="264" height="264" hidden />
+        <p id="how" hidden>{{.T.scanHow}}</p>
+        <p id="code-line" hidden>{{.T.code}} <strong id="code"></strong><br /><small>{{.T.compare}}</small></p>
+      </div>
+      <p id="status" role="status"></p>
+      <button id="again" type="button" class="quiet" hidden>{{.T.again}}</button>
+      <form id="consent" hidden>
+        <h2>{{.T.consent}}</h2>
+        {{- if or .Essential .Voluntary}}
+        <p>{{.Client}} {{.T.gets}}</p>
+        <ul>
+          {{- range .Essential}}
+          <li>
+            <label><input type="checkbox" name="claim" value="{{.}}" checked disabled /> {{index $.T .}} <small>({{$.T.must}})</small></label>
+          </li>
+          {{- end}} {{- range .Voluntary}}
+          <li>
+            <label><input type="checkbox" name="claim" value="{{.}}" checked /> {{index $.T .}}</label>
+          </li>
+          {{- end}}
+        </ul>
+        {{- else}}
+        <p>{{.T.nothing}}</p>
+        {{- end}}
+        <button type="submit">{{.T.yes}}</button>
+        <button id="refuse" type="button" class="quiet">{{.T.no}}</button>
+      </form>
+    </main>
+    <script src="/authorize/page.js" type="module"></script>
+    {{- end}}
+  </body>
+</html>

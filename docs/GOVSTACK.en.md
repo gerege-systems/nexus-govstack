@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Messaging and Consent are there. Each has requirements of its own, and they come one at a time, as
+Identity, Messaging and Consent are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -90,9 +90,52 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 
 | Block | GovStack's API tests | State |
 | --- | --- | --- |
-| Identity | 1 of 85 scenarios | The platform's OpenID Connect provider answers. Client management, linked wallets and the addresses the tests use come with the block |
+| Identity | 61 of 85 scenarios | Sign-in, verification and federation work on eidmongolia.mn. Enrolment and the issuing of credentials are not here: [apps/identity](../apps/identity/README.en.md), [requirement by requirement, and why 24 do not pass](#identity) |
 | Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
 | Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
+
+### Identity
+
+The requirements of the
+[Identity specification](https://github.com/GovStackWorkingGroup/bb-identity/blob/main/spec/6-functional-requirements.md), and what shows each. The tests are in
+`apps/identity/identity_test.go` and `apps/identity/eidmongolia_test.go`.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.2 Verify somebody by one of their identifiers | Met | `TestAPersonHasVirtualIDsAndAliases`, `TestAnApprovalOnThePhoneIsWhoThePersonIs` |
+| 6.2 Yes or no about one characteristic, without the attribute | Met | `TestAQuestionIsAnsweredWithYesOrNo` |
+| 6.2 The ways to prove who one is | Partly | The PIN of the e-ID application. Fingerprints and one-time codes are not offered |
+| 6.3 Attributes, with the person's permission, to approved partners, encrypted | Met | `TestAPersonSignsInAndChoosesWhatTheClientGets` |
+| 6.3, 6.8 A record of every query, and an auditable history | Met | `TestAnIdentitysHistoryIsKeptAndReadWithAReason` |
+| 6.5 Link, review and unlink external identities, with their assurance | Met | `TestAnExternalIdentityIsLinkedAndUnlinked` |
+| 6.6 Subscribe to creation, update and disabling, and collect the details | Met | `TestSystemsAreToldOfWhatChangesForPeopleTheyKnow` |
+| 6.7 Virtual ids and aliases, and their revocation | Met | `TestAPersonHasVirtualIDsAndAliases` |
+| 6.8 Only registered systems, each with its own permissions | Met | `TestAClientIsRegisteredByItsOwner`, `TestOnlyAPersonWhoIsThereIsManaged` |
+| 6.8 Nothing unnecessary is disclosed, personal data is encrypted | Met | `TestThePersonIsNotReadableInTheDatabase`, `TestNobodyLearnsWhoIsRegistered`, `TestAnotherRelyingPartyKnowsThePersonByAnotherName` |
+| 6.8 Informed consent | Met | `TestAPersonSignsInAndChoosesWhatTheClientGets`, `TestARefusalOnThePhoneIsShown` |
+
+Not met:
+
+- 6.1 enrolment and 6.4 issuing and managing credentials. eidmongolia.mn does both, by law and
+  outside this platform. A country without such a system needs another product for them, MOSIP
+  for example.
+- 6.3 finding an unknown person by their attributes. eidmongolia.mn has no such service.
+- 6.8 access for chosen people only: a key's permission is for everybody who approves.
+
+The connection to eidmongolia.mn has been tested against an imitation that signs as it does, and
+not yet against the real one, which needs a registration there.
+
+24 of GovStack's scenarios do not pass:
+
+- 8 of `wallet_binding`: the endpoint, a draft, gives a wallet a key of its own. Here that key is
+  the e-ID application's, so it is not offered.
+- 6 of `oauth_token` and `oidc_userinfo` want tokens for a made-up code and an unsigned assertion.
+- 5 of `oidc_authorize` want the sign-in page with a redirect address that their client was not
+  registered with. The page is refused, as OpenID Connect demands.
+- `wallet_link_transaction:5` sends its request twice and wants a one-time code to work both times.
+- `wallet_consent:14` gives consent before anybody has signed in, and
+  `wallet_generate_link_auth_code:5` and `:77` and `wallet_link_status:39` go on with an id that
+  they have not received.
 
 ### Messaging
 
@@ -138,8 +181,8 @@ The requirements of the
 
 Not met, or not whole:
 
-- 5.2.1 wants the Identity block to say what a key may do. Here the block itself keeps the keys
-  and their permissions, until the Identity block is made.
+- 5.2.1 wants the Identity block to say what a key may do. Here every block keeps
+  its own keys and their permissions: the Identity block is about people, not systems.
 - The block announces who is to be told of a change. The message itself is sent by the system
   that has their addresses.
 - Administrators work through the API: the block's own page has only the keys and the audit log.

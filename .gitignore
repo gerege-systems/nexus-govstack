@@ -10,3 +10,4 @@ coverage.*
 /apps/sample/sample
 /apps/messaging/messaging
 /apps/consent/consent
+/apps/identity/identity

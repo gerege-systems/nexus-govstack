@@ -1,0 +1,2349 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Identity",
+    "version": "0.1.0",
+    "description": "GovStack's Identity building block: people sign in to services with their national electronic identity, and systems have it checked who somebody is without being told more than yes or no. The client, linked authorization and OpenID Connect endpoints are those of GovStack's Identity BB API: they answer 200 and name what was wrong in errors. The block announces identity.created, identity.updated, identity.disabled and identity.enabled to the systems that know the person; an event has only an id for /identity-events.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "paths": {
+    "/client-mgmt/oidc-client": {
+      "post": {
+        "summary": "Register a client",
+        "tags": ["client-mgmt"],
+        "description": "Permission: identity.clients.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "$ref": "#/components/schemas/Client"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/client-mgmt/oidc-client/{client_id}": {
+      "parameters": [
+        {
+          "name": "client_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a client of the caller's",
+        "tags": ["client-mgmt"],
+        "description": "The key and the relying party cannot be changed: register another client. Permission: identity.clients.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "$ref": "#/components/schemas/ClientChange"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/link-code": {
+      "post": {
+        "summary": "A code for a wallet to scan",
+        "tags": ["linked-authorization"],
+        "description": "For the sign-in page. A code works once, for 30 seconds. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "description": "The same as the XSRF-TOKEN cookie, where there is one",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["transactionId"],
+                    "properties": {
+                      "transactionId": {
+                        "type": "string",
+                        "description": "The page's transaction"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "transactionId": {
+                          "type": "string"
+                        },
+                        "linkCode": {
+                          "type": "string"
+                        },
+                        "expireDateTime": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/link-status": {
+      "post": {
+        "summary": "Whether a wallet has scanned the code",
+        "tags": ["linked-authorization"],
+        "description": "Answers when one has, or after 2 seconds without linkStatus: ask again. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "description": "The same as the XSRF-TOKEN cookie, where there is one",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["transactionId", "linkCode"],
+                    "properties": {
+                      "transactionId": {
+                        "type": "string",
+                        "description": "The page's transaction"
+                      },
+                      "linkCode": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "transactionId": {
+                          "type": "string"
+                        },
+                        "linkStatus": {
+                          "type": "string",
+                          "enum": ["LINKED"]
+                        },
+                        "linkedDateTime": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/link-auth-code": {
+      "post": {
+        "summary": "The authorization code, after consent in the wallet",
+        "tags": ["linked-authorization"],
+        "description": "response_timeout after 2 seconds: ask again. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "description": "The same as the XSRF-TOKEN cookie, where there is one",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["transactionId", "linkedCode"],
+                    "properties": {
+                      "transactionId": {
+                        "type": "string",
+                        "description": "The page's transaction"
+                      },
+                      "linkedCode": {
+                        "type": "string",
+                        "description": "The link code"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "redirectUri": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "nonce": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/link-transaction": {
+      "post": {
+        "summary": "What a scanned code is about",
+        "tags": ["linked-authorization"],
+        "description": "For the wallet. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["linkCode"],
+                    "properties": {
+                      "linkCode": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "linkTransactionId": {
+                          "type": "string"
+                        },
+                        "clientName": {
+                          "type": "string"
+                        },
+                        "logoUrl": {
+                          "type": "string"
+                        },
+                        "authorizeScopes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "essentialClaims": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "voluntaryClaims": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "authFactors": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "configs": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/authenticate": {
+      "post": {
+        "summary": "Sign the person in",
+        "tags": ["linked-authorization"],
+        "description": "For the wallet; three tries. With eidmongolia.mn the one challenge is WLA: the person is asked by the e-ID application, which takes up to 50 seconds, and no PIN is taken here. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["linkedTransactionId", "individualId", "challengeList"],
+                    "properties": {
+                      "linkedTransactionId": {
+                        "type": "string"
+                      },
+                      "individualId": {
+                        "type": "string",
+                        "description": "A national number, a virtual id or an alias"
+                      },
+                      "challengeList": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["authFactorType"],
+                          "properties": {
+                            "authFactorType": {
+                              "type": "string",
+                              "enum": ["WLA", "PIN"]
+                            },
+                            "challenge": {
+                              "type": "string"
+                            },
+                            "format": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "linkedTransactionId": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/linked-authorization/consent": {
+      "post": {
+        "summary": "What the person agrees to share",
+        "tags": ["linked-authorization"],
+        "description": "For the wallet. Essential claims have to be accepted. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["requestTime", "request"],
+                "properties": {
+                  "requestTime": {
+                    "type": "string",
+                    "description": "ISO 8601",
+                    "format": "date-time"
+                  },
+                  "request": {
+                    "type": "object",
+                    "required": ["linkedTransactionId"],
+                    "properties": {
+                      "linkedTransactionId": {
+                        "type": "string"
+                      },
+                      "permittedAuthorizeScopes": {
+                        "oneOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          {
+                            "type": "string",
+                            "description": "Separated by spaces"
+                          }
+                        ]
+                      },
+                      "acceptedClaims": {
+                        "oneOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          {
+                            "type": "string",
+                            "description": "Separated by spaces"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, unless errors has something",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "responseTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "linkedTransactionId": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mistake"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/authorize": {
+      "get": {
+        "summary": "The page a person signs in on",
+        "tags": ["authorize"],
+        "description": "OpenID Connect's authorization endpoint. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "description": "One of the client's",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "response_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["code"]
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": true,
+            "description": "Has openid",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nonce",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claims",
+            "in": "query",
+            "required": false,
+            "description": "OpenID Connect's claims parameter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claims_locales",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "acr_values",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "required": false,
+            "description": "none always gives login_required: no sign-in is kept",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["S256"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "303": {
+            "description": "Back to the client with an error"
+          },
+          "400": {
+            "description": "A page that says that the client or its address is not known",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/authorize/{file}": {
+      "parameters": [
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What the page is made of",
+        "tags": ["authorize"],
+        "description": "No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/authorize/start": {
+      "post": {
+        "summary": "Ask on the phone, or show a QR code",
+        "tags": ["authorize"],
+        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["transactionId"],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "individualId": {
+                    "type": "string",
+                    "description": "Without it, a QR code"
+                  },
+                  "wallet": {
+                    "type": "boolean",
+                    "description": "A code for a GovStack wallet"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["none", "waiting", "consent", "refused", "expired", "done"]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr": {
+                      "type": "string"
+                    },
+                    "goto": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authorize/status": {
+      "post": {
+        "summary": "How far the sign-in is",
+        "tags": ["authorize"],
+        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["transactionId"],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["none", "waiting", "consent", "refused", "expired", "done"]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr": {
+                      "type": "string"
+                    },
+                    "goto": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authorize/consent": {
+      "post": {
+        "summary": "Agree or refuse",
+        "tags": ["authorize"],
+        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["transactionId", "accept"],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "accept": {
+                    "type": "boolean"
+                  },
+                  "claims": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["none", "waiting", "consent", "refused", "expired", "done"]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr": {
+                      "type": "string"
+                    },
+                    "goto": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "Tokens for an authorization code",
+        "tags": ["oauth"],
+        "description": "A code works once. When it comes again, the token it gave ends. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "code", "client_id", "redirect_uri", "client_assertion_type", "client_assertion"],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": ["authorization_code"]
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  },
+                  "client_assertion_type": {
+                    "type": "string",
+                    "enum": ["urn:ietf:params:oauth:client-assertion-type:jwt-bearer"]
+                  },
+                  "client_assertion": {
+                    "type": "string",
+                    "description": "A JWT signed with the client's key: iss and sub are the client, aud this address or the issuer, exp soon"
+                  },
+                  "code_verifier": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oidc/userinfo": {
+      "get": {
+        "summary": "What the person agreed to share",
+        "tags": ["oidc"],
+        "description": "With the access token as a bearer token. A JWT signed by the block, encrypted to the client's key. No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The JWT",
+            "content": {
+              "application/jwt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not a token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/openid-configuration": {
+      "get": {
+        "summary": "OpenID Connect discovery",
+        "tags": [".well-known"],
+        "description": "No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/jwks.json": {
+      "get": {
+        "summary": "The keys that tokens are signed with",
+        "tags": [".well-known"],
+        "description": "No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/verifications": {
+      "post": {
+        "summary": "Ask a person to prove who they are",
+        "tags": ["verifications"],
+        "description": "By number the phone rings; without individualId, qrLink is shown. The answer says yes or no, never the attributes. Permission: identity.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["purpose"],
+                "properties": {
+                  "individualId": {
+                    "type": "string",
+                    "description": "A national number, a virtual id or an alias"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "description": "The person reads it on the phone, after the system's name",
+                    "maxLength": 59
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Check"
+                    },
+                    "maxItems": 10
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verification"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "How it went",
+        "tags": ["verifications"],
+        "description": "Permission: identity.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verification"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/virtual-ids": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The person's virtual id list",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "virtualIds": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VirtualID"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Give the person a new virtual id",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650,
+                    "description": "0 is for good"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualID"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/virtual-ids/{item}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "item",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "End one virtual id",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/aliases": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The person's alias list",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "aliases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Alias"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Give the person a new alias",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["alias"],
+                "properties": {
+                  "alias": {
+                    "type": "string",
+                    "description": "phone:, email: or document: and the value"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alias"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/aliases/{item}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "item",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "End one alias",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/external-identities": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The person's external identity list",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "externalIdentities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExternalIdentity"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Give the person a new external identity",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["issuer", "subject", "assurance"],
+                "properties": {
+                  "issuer": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "assurance": {
+                    "type": "string",
+                    "enum": ["low", "substantial", "high"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIdentity"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/external-identities/{item}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "item",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "End one external identity",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/verifications/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What the identity was used for",
+        "tags": ["verifications"],
+        "description": "For ten minutes after the person approved. Permission: identity.link.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryLine"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/identity-events/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What an event is about",
+        "tags": ["identity-events"],
+        "description": "A webhook has only this id. A system that does not know the person gets 404. Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityEvent"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/administration/status": {
+      "post": {
+        "summary": "Disable an identity, or enable it again",
+        "tags": ["administration"],
+        "description": "For a person who died or is missing. Permission: identity.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["individualId", "status", "evidence"],
+                "properties": {
+                  "individualId": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "disabled"]
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "description": "The decision it follows",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/administration/history": {
+      "post": {
+        "summary": "Read an identity's history for a case",
+        "tags": ["administration"],
+        "description": "The reading is itself in the history. Permission: identity.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["individualId", "reason"],
+                "properties": {
+                  "individualId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryLine"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Client": {
+        "type": "object",
+        "required": [
+          "clientId",
+          "clientName",
+          "relyingPartyId",
+          "logoUri",
+          "redirectUris",
+          "publicKey",
+          "userClaims",
+          "authContextRefs",
+          "grantTypes",
+          "clientAuthMethods"
+        ],
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "relyingPartyId": {
+            "type": "string",
+            "description": "The organisation. Its clients know a person by the same sub, others by another one",
+            "maxLength": 50
+          },
+          "publicKey": {
+            "description": "A public JWK, or the text of one: RSA of 2048 bits or more, or EC P-256. The client signs with it, and userinfo is encrypted to it",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "clientName": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "logoUri": {
+            "type": "string",
+            "description": "https",
+            "format": "uri"
+          },
+          "redirectUris": {
+            "type": "array",
+            "description": "https, compared letter by letter",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "userClaims": {
+            "type": "array",
+            "description": "All that the client may ask for",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "given_name",
+                "family_name",
+                "middle_name",
+                "preferred_username",
+                "nickname",
+                "gender",
+                "birthdate",
+                "email",
+                "email_verified",
+                "phone_number",
+                "phone_number_verified",
+                "picture",
+                "address",
+                "locale",
+                "zoneinfo"
+              ]
+            }
+          },
+          "authContextRefs": {
+            "type": "array",
+            "description": "How sure the sign-in has to be. The provider's own class has to be among them",
+            "items": {
+              "type": "string",
+              "enum": [
+                "idbb:acr:static-code",
+                "idbb:acr:generated-code",
+                "idbb:acr:linked-wallet",
+                "idbb:acr:biometrics",
+                "idbb:acr:biometrics-generated-code",
+                "idbb:acr:linked-wallet-static-code"
+              ]
+            }
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["authorization_code"]
+            }
+          },
+          "clientAuthMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["private_key_jwt"]
+            }
+          }
+        }
+      },
+      "ClientChange": {
+        "type": "object",
+        "required": ["clientName", "status", "logoUri", "redirectUris", "userClaims", "authContextRefs", "grantTypes", "clientAuthMethods"],
+        "properties": {
+          "clientName": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "logoUri": {
+            "type": "string",
+            "description": "https",
+            "format": "uri"
+          },
+          "redirectUris": {
+            "type": "array",
+            "description": "https, compared letter by letter",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "userClaims": {
+            "type": "array",
+            "description": "All that the client may ask for",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "given_name",
+                "family_name",
+                "middle_name",
+                "preferred_username",
+                "nickname",
+                "gender",
+                "birthdate",
+                "email",
+                "email_verified",
+                "phone_number",
+                "phone_number_verified",
+                "picture",
+                "address",
+                "locale",
+                "zoneinfo"
+              ]
+            }
+          },
+          "authContextRefs": {
+            "type": "array",
+            "description": "How sure the sign-in has to be. The provider's own class has to be among them",
+            "items": {
+              "type": "string",
+              "enum": [
+                "idbb:acr:static-code",
+                "idbb:acr:generated-code",
+                "idbb:acr:linked-wallet",
+                "idbb:acr:biometrics",
+                "idbb:acr:biometrics-generated-code",
+                "idbb:acr:linked-wallet-static-code"
+              ]
+            }
+          },
+          "grantTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["authorization_code"]
+            }
+          },
+          "clientAuthMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["private_key_jwt"]
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Nobody signs in to an inactive client",
+            "enum": ["active", "inactive"]
+          }
+        }
+      },
+      "Mistake": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "id_token": {
+            "type": "string"
+          },
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": ["Bearer"]
+          },
+          "expires_in": {
+            "type": "integer"
+          }
+        }
+      },
+      "OAuthError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": "string"
+          }
+        }
+      },
+      "Check": {
+        "type": "object",
+        "description": "A question that is answered with yes or no.",
+        "required": ["attribute"],
+        "properties": {
+          "attribute": {
+            "type": "string",
+            "description": "age, or a claim that the provider has"
+          },
+          "equals": {
+            "type": "string",
+            "description": "Compared without regard to case and spaces, in each language there is"
+          },
+          "atLeast": {
+            "type": "integer",
+            "description": "For age, in years"
+          },
+          "below": {
+            "type": "integer",
+            "description": "For age, in years"
+          }
+        }
+      },
+      "Verification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["waiting", "approved", "refused", "expired"]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verificationCode": {
+            "type": "string",
+            "description": "Show it: the person compares it with the phone"
+          },
+          "qrLink": {
+            "type": "string",
+            "description": "Without individualId: show it as a QR code. It changes every second, so ask again"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The person, as only the calling system knows them"
+          },
+          "acr": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "array",
+            "description": "In the order of checks; null when the provider does not know",
+            "items": {
+              "type": ["boolean", "null"]
+            }
+          }
+        }
+      },
+      "VirtualID": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "virtualId": {
+            "type": "string",
+            "description": "To be used in place of the national number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "Alias": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExternalIdentity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string",
+            "format": "uri"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "assurance": {
+            "type": "string",
+            "enum": ["low", "substantial", "high"]
+          },
+          "weaker": {
+            "type": "boolean",
+            "description": "Its assurance is lower than the national identity's"
+          },
+          "linkedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HistoryLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string",
+            "description": "The system"
+          },
+          "action": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "object"
+          }
+        }
+      },
+      "IdentityEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["identity.created", "identity.updated", "identity.disabled", "identity.enabled"]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attributes": {
+            "type": "array",
+            "description": "Which changed; never their values",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subjects": {
+            "type": "array",
+            "description": "The person, as the caller's relying parties know them",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relyingPartyId": {
+                  "type": "string",
+                  "description": "Empty for verifications"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

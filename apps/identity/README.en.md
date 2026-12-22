@@ -1,0 +1,120 @@
+# Identity
+
+[Монгол](README.md) · **English**
+
+GovStack's Identity building block, on the national electronic identity (eidmongolia.mn).
+People sign in to services with the e-ID application on their phone and decide what each
+service gets. Systems ask whether something is true of a person, such as an age, and get yes or
+no. The PIN is typed only on the phone and never reaches this block. Keys, webhooks and the
+common settings are those of every block: [Building blocks](../../docs/BLOCKS.en.md).
+
+## Run it
+
+Without a registration at eidmongolia.mn it can be tried with two made-up people:
+
+```sh
+createdb identity
+export DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/identity?sslmode=disable'
+export BLOCK_SECRET=$(openssl rand -hex 32)
+export IDENTITY_ISSUER=http://localhost:8090 ENVIRONMENT=development IDENTITY_PROVIDER=test
+go run . key add -name "Clinic" -can identity.clients,identity.verify
+go run .
+```
+
+The people are `05a5eecd-8b70-480d-9662-b2e63e4bafdb` and `100000000001`, and they approve
+after two seconds. The block does not start with them when `ENVIRONMENT` is anything but `test`
+or `development`.
+
+| Setting | What it is |
+| --- | --- |
+| `IDENTITY_ISSUER` | The block's own https address, without a path. Needed |
+| `EID_RP_UUID`, `EID_RP_NAME`, `EID_RP_SECRET` | The registration at eidmongolia.mn. Needed, except with the test provider |
+| `EID_CLIENT_CERT_FILE`, `EID_CLIENT_KEY_FILE` | The certificate for mutual TLS with eidmongolia.mn. With it, TLS is always 1.3 |
+| `EID_BASE_URL` | Another address of eidmongolia.mn, for its test environment |
+| `EID_REVOCATION` | `hard-fail` (the default) approves nobody while `ocsp.eidmongolia.mn` gives no answer, `soft-fail` does |
+| `IDENTITY_WALLET_LINK` | What a QR code for another wallet starts with. Without it the page offers no other wallet |
+
+| Permission | What for |
+| --- | --- |
+| `identity.clients` | Register services that people sign in to: `/client-mgmt/…` |
+| `identity.verify` | Ask a person to prove who they are: `/verifications` |
+| `identity.link` | Virtual ids, aliases, external identities and the history of a person who is there |
+| `identity.manage` | Disable an identity: `/administration/status` |
+| `identity.audit` | Read an identity's history for a case: `/administration/history` |
+| `webhooks` | Events: `/webhooks` |
+
+Put the block behind a proxy that limits requests by address: `/authorize` and
+`/linked-authorization/…` are open to everybody.
+
+## Sign-in to a service
+
+The block is an OpenID Connect provider, and `/.well-known/openid-configuration` says all a
+library needs. A service is registered with its public key, and proves itself with a JWT it
+signs (`private_key_jwt`), so there is no shared secret:
+
+```sh
+curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/json' -d '{"requestTime": "2026-12-22T09:00:00Z", "request": {
+    "clientId": "clinic", "clientName": "City clinic", "relyingPartyId": "clinic",
+    "logoUri": "https://clinic.example.mn/logo.png", "redirectUris": ["https://clinic.example.mn/callback"],
+    "publicKey": {"kty": "RSA", "e": "AQAB", "n": "…"}, "userClaims": ["name", "birthdate"],
+    "authContextRefs": ["idbb:acr:linked-wallet-static-code"],
+    "grantTypes": ["authorization_code"], "clientAuthMethods": ["private_key_jwt"]}}'
+```
+
+- GovStack's endpoints answer 200 and name what was wrong in `errors`.
+- The person scans a QR code or types a number, approves on the phone, and then sees what the
+  service asks for. What it marks as essential comes with the sign-in; the rest can be left out.
+- `sub` is the person as this relying party knows them. Services with the same `relyingPartyId`
+  get the same one, others another, so two organisations cannot join their data by it.
+- `/oidc/userinfo` is a JWT signed by the block and encrypted to the service's key.
+- eidmongolia.mn gives `name`, `given_name`, `family_name`, `birthdate` and `gender`. The
+  register number is not given: GovStack's list of claims has none.
+- No sign-in is kept, so `prompt=none` always answers `login_required`.
+
+A wallet application can take part too, with GovStack's `/linked-authorization/…`. With
+eidmongolia.mn its one challenge is `WLA`: the person is asked by the e-ID application, and a PIN
+that a wallet sends is not taken.
+
+## Is it true
+
+```sh
+curl https://identity.example.mn/verifications -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/json' -d '{"individualId": "…", "purpose": "Sale of tobacco",
+    "checks": [{"attribute": "age", "atLeast": 21}]}'
+```
+
+The person's phone shows who asks and why. `GET /verifications/{id}` then says `approved` and
+`"answers": [true]`, never the date of birth; `null` is an attribute the provider does not have.
+Show the `verificationCode`, which the person compares with the phone. Without `individualId` the
+answer has `qrLink` to show as a QR code. Nobody is told whether a number is registered: for one
+that is not, the request just waits until it runs out.
+
+For ten minutes after an approval, a key with `identity.link` can act for the person who is
+there, under `/verifications/{id}/`:
+
+- `virtual-ids`: a number to give instead of the national one, which can be revoked.
+- `aliases`: a phone number, email address or document to be found by. It belongs to one person.
+- `external-identities`: an account elsewhere, with its assurance. `weaker` marks one that is
+  less sure than the national identity. It is never a way to sign in here.
+- `history`: what the identity was used for.
+
+## When an identity changes
+
+`identity.created`, `identity.updated`, `identity.disabled` and `identity.enabled` go to the
+systems that know the person, and to nobody else. An event has only an id; `/identity-events/{id}`
+says whom it is about, by the name the caller knows them by, and which attributes changed, without
+their values. An update is seen when the person next approves something: eidmongolia.mn does not
+announce changes.
+
+An identity is disabled with the decision it follows as `evidence`. From then on nobody is
+verified by it, and its tokens stop working.
+
+## What it keeps
+
+National numbers, virtual ids, aliases and attributes are encrypted in the database. Attributes
+stay only until the token ends, half an hour at most. The history of an identity is append-only,
+and reading it for a case is itself in it.
+
+The whole API is at `/openapi.json`. GovStack's tests, and what of its specification is not here:
+[requirement by requirement](../../docs/GOVSTACK.en.md#identity).

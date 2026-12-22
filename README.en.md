@@ -86,6 +86,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `web` | The React application |
 | `apps/notes` | An example app on the same terms as anyone's |
 | `apps/messaging` | GovStack's Messaging building block: email and SMS |
+| `apps/identity` | GovStack's Identity building block: sign-in and yes or no answers with the national e-ID |
 | `apps/consent` | GovStack's Consent building block: consent to the use of people's data, and its proof |
 | `apps/sample` | An empty GovStack building block; `apps/new-block.sh` copies it |
 | `conformance` | GovStack's own API tests, and which of them pass |
