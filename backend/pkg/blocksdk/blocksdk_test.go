@@ -336,6 +336,28 @@ func TestAWebhookGoesOnlyToThePublicInternetOverTLS(t *testing.T) {
 	}
 }
 
+func TestWhatIsSealedOpensOnlyInItsOwnPlace(t *testing.T) {
+	b := testBlock(t)
+	sealed := b.Seal([]byte("99112233"), "message:1")
+	if bytes.Contains(sealed, []byte("99112233")) || bytes.Equal(sealed, b.Seal([]byte("99112233"), "message:1")) {
+		t.Error("it can be read, or two of the same can be told")
+	}
+	if plain, err := b.Open(sealed, "message:1"); err != nil || string(plain) != "99112233" {
+		t.Errorf("opened %q, %v", plain, err)
+	}
+	if _, err := b.Open(sealed, "message:2"); err == nil {
+		t.Error("it opened in another place")
+	}
+	other := testBlock(t)
+	other.secret = []byte(strings.Repeat("x", 32))
+	if _, err := other.Open(sealed, "message:1"); err == nil {
+		t.Error("it opened with another secret")
+	}
+	if !bytes.Equal(b.Fingerprint([]byte("a")), b.Fingerprint([]byte("a"))) || bytes.Equal(b.Fingerprint([]byte("a")), other.Fingerprint([]byte("a"))) {
+		t.Error("a fingerprint is not of the data and the secret")
+	}
+}
+
 func TestTheDocumentIsHeldToTheRoutes(t *testing.T) {
 	b := testBlock(t)
 	if err := b.CheckOpenAPI(); err != nil {

@@ -42,6 +42,8 @@ const (
 
 	secretPrefix = "whsec_"
 	tolerance    = 5 * time.Minute
+	// eventAbout is what an event is sealed for: its id is not known yet.
+	eventAbout = "event"
 	// keepEvents outlasts the retries, so that a receiver still knows an event
 	// it had when the last attempt arrives.
 	keepEvents = 30 * 24 * time.Hour
@@ -82,7 +84,7 @@ func (b *Block) Publish(ctx context.Context, tx pgx.Tx, clientID, eventType stri
 			INSERT INTO block_events (type, body) SELECT $2, $3 WHERE EXISTS (SELECT 1 FROM wanted) RETURNING id
 		)
 		INSERT INTO block_deliveries (event_id, subscription_id) SELECT event.id, wanted.id FROM event, wanted`,
-		clientID, eventType, body); err != nil {
+		clientID, eventType, b.Seal(body, eventAbout)); err != nil {
 		return fmt.Errorf("blocksdk: publish: %w", err)
 	}
 	return nil
@@ -91,9 +93,7 @@ func (b *Block) Publish(ctx context.Context, tx pgx.Tx, clientID, eventType stri
 // signingSecret is the secret of one subscription. It is derived and not
 // stored, so a copy of the database cannot sign events.
 func (b *Block) signingSecret(subscription string) string {
-	mac := hmac.New(sha256.New, b.secret)
-	mac.Write([]byte("webhook:" + subscription))
-	return secretPrefix + base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	return secretPrefix + base64.StdEncoding.EncodeToString(b.derive("webhook:"+subscription))
 }
 
 func sign(secret, id string, at int64, body []byte) (string, error) {
@@ -109,13 +109,8 @@ func sign(secret, id string, at int64, body []byte) (string, error) {
 
 type delivery struct {
 	EventID, SubscriptionID, URL string
-	Body                         []byte
+	Sealed                       []byte
 	Attempts                     int
-}
-
-func (b *Block) startDelivery(ctx context.Context) {
-	async.Every(ctx, "block-webhooks", time.Second, b.deliverDue, async.RunFirst())
-	async.Every(ctx, "block-sweep", time.Hour, b.sweep, async.RunFirst())
 }
 
 // deliverDue sends what is due until nothing is. Several copies of a block can
@@ -184,12 +179,16 @@ func (b *Block) deliver(ctx context.Context, d delivery) {
 // send makes one attempt. What it says of a failure is shown to the
 // subscriber, so it is a status or a fixed phrase and never the answer's text.
 func (b *Block) send(ctx context.Context, d delivery) (string, bool) {
+	body, err := b.Open(d.Sealed, eventAbout)
+	if err != nil {
+		return "not readable", false
+	}
 	at := time.Now().Unix()
-	signature, err := sign(b.signingSecret(d.SubscriptionID), d.EventID, at, d.Body)
+	signature, err := sign(b.signingSecret(d.SubscriptionID), d.EventID, at, body)
 	if err != nil {
 		return "not signed", false
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.URL, bytes.NewReader(d.Body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.URL, bytes.NewReader(body))
 	if err != nil {
 		return "invalid address", false
 	}

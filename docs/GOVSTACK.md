@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Нэгийг нь ч хангасан гэж одоогоор мэдэгдээгүй. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Эхнийх нь Messaging. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -86,3 +86,24 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | Блок | GovStack-ийн API тест | Байдал |
 | --- | --- | --- |
 | Identity | 85 тестээс 1 | Платформын OpenID Connect үйлчилгээ хариулж байна. Client удирдах, түрийвч холбох хэсэг болон тестүүдийн ашигладаг хаягууд блоктой хамт хийгдэнэ |
+| Messaging | 33 тестээс 33 | Заавал байх зургаан үүрэг ажиллаж байна: [apps/messaging](../apps/messaging/README.md), [шаардлага тус бүрээр](#messaging) |
+
+### Messaging
+
+[Messaging тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-messaging/blob/main/spec/6-functional-requirements.md) үүргийн шаардлагууд ба
+нотолгоо. Тестүүд `apps/messaging/messaging_test.go`-д бий.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.1.1 Дараалал: яаралтай нь түрүүнд, бусад нь ирсэн дарааллаар, hash ба давтагдашгүй дугаар | Хангасан | `TestAnEmergencyGoesFirstAndTheRestInOrder`, `TestTheSameRequestTwiceIsOneMessage` |
+| 6.1.2 Шалгалт, давхардал, стандарт алдаа | Хангасан | `TestWhatIsWrongIsRefusedBeforeItIsQueued`, `TestTheSameRequestTwiceIsOneMessage` |
+| 6.1.3 Хуваарь: багц, давталт, хурдны хязгаар, дахин илгээх | Хангасан | `TestAMessageWaitsForItsTimeAndRepeats`, `TestARelayThatIsBusyIsAskedAgainAndThenGivenUp`, `EMAIL_PER_SECOND` |
+| 6.2.1 Хүсэлт: нэвтрэлт, хэмжээ ба оролтын шалгалт, хязгаар, дуудлага бүрийн лог | Хангасан | Систем бүрийн түлхүүр ба эрх, минутын хязгаар, `backend/pkg/blocksdk` ба түүний тестүүд |
+| 6.2.2 Багц: мессеж бүр тусдаа бичлэг | Хангасан | `TestABatchIsAMessageForEachRecipient` |
+| 6.2.3 Эмзэг мэдээлэлгүй аудит | Хангасан | `TestAnEmailArrivesAndLeavesNothingBehind` |
+
+Мөн тодорхойлолтын 5-р хэсэг бүтээгдэхүүнийг хэрхэн бүтээхийг шаарддаг. Түүнээс дараахыг
+хангаагүй: UPDATE, DELETE-гүй өгөгдлийн сан (5.1.1; блок хүрсэн мессежийн агуулгыг устгадаг,
+үүнийг 5.1.8 шаарддаг), төгсгөл хоорондын шифрлэлт (5.1.9; агуулга өгөгдлийн санд болон мэйл
+сервер хүртэл шифрлэгдсэн), хугацаат цуваа хэлбэрийн, хадгалах хугацаатай аудит (5.1.10),
+бүтэцгүй өгөгдөлд Elasticsearch (5.1.20).

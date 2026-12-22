@@ -41,7 +41,7 @@ CREATE INDEX block_subscriptions_client ON block_subscriptions (client_id);
 
 CREATE TABLE block_events (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-    body bytea NOT NULL, -- as signed and sent, the same in every attempt
+    body bytea NOT NULL, -- sealed; the same in every attempt
     type text NOT NULL,
     created_at timestamptz DEFAULT now() NOT NULL
 );

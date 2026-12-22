@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-None is claimed yet. Each has requirements of its own, and they come one at a time, as
+Messaging is the first. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -91,3 +91,25 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | Block | GovStack's API tests | State |
 | --- | --- | --- |
 | Identity | 1 of 85 scenarios | The platform's OpenID Connect provider answers. Client management, linked wallets and the addresses the tests use come with the block |
+| Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
+
+### Messaging
+
+The functional requirements of the
+[Messaging specification](https://github.com/GovStackWorkingGroup/bb-messaging/blob/main/spec/6-functional-requirements.md), and what shows each. The tests are in
+`apps/messaging/messaging_test.go`.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.1.1 Queue: emergencies first, the rest first in first out, a hash and a unique id | Met | `TestAnEmergencyGoesFirstAndTheRestInOrder`, `TestTheSameRequestTwiceIsOneMessage` |
+| 6.1.2 Validation, duplicates, standard errors | Met | `TestWhatIsWrongIsRefusedBeforeItIsQueued`, `TestTheSameRequestTwiceIsOneMessage` |
+| 6.1.3 Scheduling: batches, repeats, limits of throughput, resending | Met | `TestAMessageWaitsForItsTimeAndRepeats`, `TestARelayThatIsBusyIsAskedAgainAndThenGivenUp`, `EMAIL_PER_SECOND` |
+| 6.2.1 Requests: authentication, size and input checks, quotas, a log of every call | Met | A key and permission for each system, a limit a minute, `backend/pkg/blocksdk` and its tests |
+| 6.2.2 Batching: each message an entry of its own | Met | `TestABatchIsAMessageForEachRecipient` |
+| 6.2.3 Audit trail without sensitive data | Met | `TestAnEmailArrivesAndLeavesNothingBehind` |
+
+Section 5 of the same specification also asks for things about how a product is built. Of those,
+these are not met: a database without UPDATE and DELETE (5.1.1; the block erases a text once it
+has arrived, which 5.1.8 asks for), end-to-end encryption (5.1.9; texts are encrypted in the
+database and on the way to the relay), audit logs in a time-series format with a term (5.1.10),
+and Elasticsearch for unstructured data (5.1.20).

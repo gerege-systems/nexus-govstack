@@ -49,7 +49,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 | Хувьсагч | Юу |
 | --- | --- |
 | `DATABASE_URL` | Блокийн өөрийн өгөгдлийн сан, эсвэл `search_path`-аар заасан өөрийн schema |
-| `BLOCK_SECRET` | Хамгийн багадаа 32 тэмдэгт. Webhook-ийн нууцууд үүнээс гардаг тул солибол хүлээн авагч бүр шинэ нууц авна |
+| `BLOCK_SECRET` | Хамгийн багадаа 32 тэмдэгт. Webhook-ийн нууцууд үүнээс гардаг тул солибол хүлээн авагч бүр шинэ нууц авах ба блокийн шифрлэсэн мэдээллийг дахин уншиж чадахгүй |
 | `BLOCK_RATE_PER_MINUTE` | Нэг түлхүүр минутад хийх хүсэлт, анхдагч нь 600 |
 | `PORT` | Анхдагч нь 8080 |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | Блок өөрөө TLS 1.3-аар үйлчилнэ. Байхгүй бол өмнө нь TLS proxy тавина |
@@ -92,7 +92,7 @@ GovStack найман блокийнхоо API тестийг нийтэлсэн
 ажиллуулна:
 
 ```sh
-node conformance/run.mjs identity
+node conformance/run.mjs messaging
 ```
 
 Давсан тестүүдийн жагсаалт `conformance/blocks.json`-д бий. Жагсаалтад байгаа тест унавал CI

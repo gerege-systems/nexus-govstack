@@ -164,9 +164,34 @@ jobs:
           MIGRATIONS_DIR=db/migrations go run ./cmd/migrate
           go build -o "$RUNNER_TEMP/api" ./cmd/api
           ENVIRONMENT=development PORT=3333 APP_CATALOG_PATH=../catalog/apps.json nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/api.pid"
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
       - name: Identity
-        run: node conformance/run.mjs identity
+        run: |
+          node conformance/run.mjs identity
+          kill "$(cat "$RUNNER_TEMP/api.pid")"
+      # The keys are the ones written in GovStack's tests. Mailpit is a mailbox
+      # that keeps what it gets, so that a message is seen to arrive.
+      - name: Messaging
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/messaging?sslmode=disable
+          SMTP_URL: smtp://localhost:1025?tls=off
+          MAIL_FROM: no-reply@example.org
+          PORT: "3333"
+        run: |
+          set -euo pipefail
+          export BLOCK_SECRET=$(openssl rand -hex 32)
+          docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.30
+          psql "${DATABASE_URL/messaging/nexus}" -qc 'CREATE DATABASE messaging'
+          (cd apps/messaging && go build -o "$RUNNER_TEMP/messaging" .)
+          for key in abcdef12345 xyz0987 xyz12345; do
+            echo "$key" | "$RUNNER_TEMP/messaging" key add -name "GovStack's tests" -can messages.send,messages.read -stdin
+          done
+          nohup "$RUNNER_TEMP/messaging" > "$RUNNER_TEMP/messaging.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
+          node conformance/run.mjs messaging
+          curl -fsS --retry 10 --retry-delay 1 http://localhost:8025/api/v1/messages | jq -e '.total > 0'
       - name: A building block as a container
         run: |
           set -euo pipefail
@@ -180,7 +205,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/v1/records)" = 401
       - name: Logs
         if: failure()
-        run: tail -n 50 "$RUNNER_TEMP/api.log"; docker logs --tail 50 sample || true
+        run: tail -n 50 "$RUNNER_TEMP"/*.log; docker logs --tail 50 sample || true
 
   # The example deployment, from the image to the checks of docs/DEPLOYMENT.md.
   deployment:

@@ -60,3 +60,9 @@ func Read(w http.ResponseWriter, r *http.Request, dst any) bool {
 	Fail(w, http.StatusBadRequest, "INVALID_BODY", "the body is not the JSON this address takes")
 	return false
 }
+
+// TLSConfig is how a block calls another system over TLS without net/http, a
+// mail relay for example: with the same oldest version as its HTTP calls.
+func TLSConfig(serverName string) *tls.Config {
+	return &tls.Config{ServerName: serverName, MinVersion: http.DefaultTransport.(*http.Transport).TLSClientConfig.MinVersion}
+}

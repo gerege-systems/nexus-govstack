@@ -49,7 +49,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 | Variable | What |
 | --- | --- |
 | `DATABASE_URL` | The block's own database, or a schema of its own through `search_path` |
-| `BLOCK_SECRET` | At least 32 characters. The secrets of webhooks are derived from it: change it and every receiver needs its new one |
+| `BLOCK_SECRET` | At least 32 characters. The secrets of webhooks are derived from it: change it and every receiver needs its new one, and what the block had encrypted can no longer be read |
 | `BLOCK_RATE_PER_MINUTE` | Requests a minute for one key; 600 by default |
 | `PORT` | 8080 by default |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | The block serves TLS 1.3 itself. Without them, put a TLS proxy in front |
@@ -91,7 +91,7 @@ GovStack publishes API tests for eight of its blocks. `conformance/run.mjs` runs
 published and at a fixed commit, against what answers on `http://localhost:3333`:
 
 ```sh
-node conformance/run.mjs identity
+node conformance/run.mjs messaging
 ```
 
 `conformance/blocks.json` lists the scenarios that pass. CI fails when one stops passing,

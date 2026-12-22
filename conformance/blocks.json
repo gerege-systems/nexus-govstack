@@ -6,5 +6,45 @@
     "passing": [
       "oidc_well_known_openid_configuration.feature:5#1 Successful facilitation of OIDC provider details"
     ]
+  },
+  "messaging": {
+    "repository": "https://github.com/GovStackWorkingGroup/bb-messaging",
+    "commit": "b1f705a06c227f3757725b26e565ad6b791560f3",
+    "tests": "test/openAPI",
+    "passing": [
+      "callback_email.feature:16#1 Callback endpoint successfully responds to a batch of emails sent via Messaging BB smoke type test",
+      "callback_email.feature:39#1 Callback endpoint successfully responds to an email sent via Messaging BB",
+      "callback_email.feature:40#1 Callback endpoint successfully responds to an email sent via Messaging BB",
+      "callback_email.feature:5#1 Callback endpoint successfully responds to an email sent via Messaging BB smoke type test",
+      "callback_email.feature:57#1 Callback endpoint is unable to respond to an email sent via Messaging BB due to unallowed method in the request",
+      "callback_email.feature:58#1 Callback endpoint is unable to respond to an email sent via Messaging BB due to unallowed method in the request",
+      "callback_email.feature:62#1 Callback endpoint is unable to respond to an email sent via Messaging BB due to missing api_key header in the request",
+      "callback_email.feature:74#1 Callback endpoint is unable to respond to an email sent via Messaging BB due to missing requestUID header in the request",
+      "callback_email.feature:86#1 Callback endpoint is unable to respond to an email sent via Messaging BB due to missing payload in the request",
+      "send_email_batch.feature:28#1 User is unable to send a batch emails due to unallowed method in the request",
+      "send_email_batch.feature:29#1 User is unable to send a batch emails due to unallowed method in the request",
+      "send_email_batch.feature:30#1 User is unable to send a batch emails due to unallowed method in the request",
+      "send_email_batch.feature:5#1 User successfully sends a batch email smoke type test",
+      "send_email_single.feature:28#1 User is unable to send an email due to unallowed method in the request",
+      "send_email_single.feature:29#1 User is unable to send an email due to unallowed method in the request",
+      "send_email_single.feature:30#1 User is unable to send an email due to unallowed method in the request",
+      "send_email_single.feature:34#1 User is unable to send an email due to missing required api_key in the request",
+      "send_email_single.feature:44#1 User is unable to send an email due to missing required body in the request",
+      "send_email_single.feature:5#1 User successfully sends an email smoke type test",
+      "send_email_single.feature:54#1 User is unable to send an email due to missing required api_key and body in the request",
+      "status_email.feature:105#1 User is unable to check the status of an email due to missing required api_key in the request",
+      "status_email.feature:108#1 User is unable to check the status of an email due to missing required requestUID in the request",
+      "status_email.feature:132#1 User is unable to check the status of an email due to missing required status in the request",
+      "status_email.feature:135#1 User is unable to check the status of the email due to missing required api_key, requestUID and status in the request",
+      "status_email.feature:20#1 User successfully checks a status of emails sent in batch smoke type test",
+      "status_email.feature:5#1 User successfully checks a status of an email smoke type test",
+      "status_email.feature:50#1 User successfully checks a status of an email",
+      "status_email.feature:51#1 User successfully checks a status of an email",
+      "status_email.feature:52#1 User successfully checks a status of an email",
+      "status_email.feature:69#1 User cannot check the status the single email sent due to unallowed method in the request",
+      "status_email.feature:70#1 User cannot check the status the single email sent due to unallowed method in the request",
+      "status_email.feature:87#1 User cannot check the status of emails sent in batch due to unallowed method in the request",
+      "status_email.feature:88#1 User cannot check the status of emails sent in batch due to unallowed method in the request"
+    ]
   }
 }

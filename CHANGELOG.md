@@ -25,4 +25,5 @@ Apache 2.0 лицензтэй анхны нээлттэй эхийн хувил�
 - Аюулгүй байдлын үйл явдлыг логт тусад нь тэмдэглэнэ, хувийн мэдээлэл оруулахгүй.
 - GovStack-ийн building block хийх суурь (`backend/pkg/blocksdk`, `apps/new-block.sh`), мөн
   GovStack-ийн API тестүүд CI-д ажиллана.
+- Messaging building block (`apps/messaging`).
 - Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

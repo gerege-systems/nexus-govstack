@@ -51,8 +51,9 @@ import (
 // The environment of a block, besides DATABASE_URL, PORT and NEXUS_ISSUER of
 // appsdk.
 const (
-	// EnvSecret is what webhook secrets are derived from. Changing it changes
-	// the secret of every subscription.
+	// EnvSecret is what the secrets of webhooks and the key for sealed data are
+	// derived from. Changing it changes every subscription's secret, and what
+	// was sealed can no longer be read.
 	EnvSecret = "BLOCK_SECRET"
 	// EnvClientID is the block's client at the platform (the manifest's
 	// sso_client_id), and EnvWorkspace the workspace whose administrators run
@@ -106,6 +107,7 @@ type Block struct {
 	http      *http.Client
 	openapi   []byte
 
+	jobs      []job
 	perMinute int
 	mu        sync.Mutex
 	limits    map[string]*rate.Limiter
@@ -166,6 +168,8 @@ func New(ctx context.Context, opts Options) (*Block, error) {
 		b.db.Close()
 		return nil, err
 	}
+	b.Every("block-webhooks", time.Second, b.deliverDue)
+	b.Every("block-sweep", time.Hour, b.sweep)
 	b.routes()
 	return b, nil
 }
@@ -284,7 +288,7 @@ func (b *Block) serve(ctx context.Context) error {
 	if port == "" {
 		port = "8080"
 	}
-	b.startDelivery(ctx)
+	b.startJobs(ctx)
 	server := &http.Server{Addr: ":" + port, Handler: b.Router,
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: time.Minute, IdleTimeout: 2 * time.Minute}
 	stopped := make(chan error, 1)

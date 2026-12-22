@@ -86,6 +86,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `backend/db/migrations` | Өгөгдлийн сангийн бүтэц, түүний баталгааг шалгах тестүүд |
 | `web` | React вэб |
 | `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |
+| `apps/messaging` | GovStack-ийн Messaging building block: имэйл, SMS |
 | `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |
 | `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |
 | `catalog` | Дагалдах app-ын каталог |

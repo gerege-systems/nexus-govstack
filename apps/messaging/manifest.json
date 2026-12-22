@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.messaging",
+  "type": "external",
+  "name": "Messaging",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://messaging.example.mn/",
+    "sso_client_id": "app_gerege_messaging",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://messaging.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://messaging.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "messaging.manage",
+      "name": "Manage Messaging",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "messaging_home",
+      "label": "Messaging",
+      "labels": {
+        "mn": "Messaging"
+      },
+      "external_url": "https://messaging.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

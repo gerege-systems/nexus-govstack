@@ -85,6 +85,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `backend/db/migrations` | The schema and the tests of its guarantees |
 | `web` | The React application |
 | `apps/notes` | An example app on the same terms as anyone's |
+| `apps/messaging` | GovStack's Messaging building block: email and SMS |
 | `apps/sample` | An empty GovStack building block; `apps/new-block.sh` copies it |
 | `conformance` | GovStack's own API tests, and which of them pass |
 | `catalog` | The catalogue of apps that ships with it |

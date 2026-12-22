@@ -56,6 +56,16 @@ jobs:
             --label org.opencontainers.image.licenses=Apache-2.0 \
             -t "$IMAGE:$VERSION" .
           docker push "$IMAGE:$VERSION"
+          # Each building block is an image of its own; the sample is not one.
+          for block in messaging; do
+            docker build --pull -f apps/Dockerfile --build-arg BLOCK="$block" \
+              --label org.opencontainers.image.version="$VERSION" \
+              --label org.opencontainers.image.revision="$GITHUB_SHA" \
+              --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label org.opencontainers.image.licenses=Apache-2.0 \
+              -t "$IMAGE-$block:$VERSION" .
+            docker push "$IMAGE-$block:$VERSION"
+          done
       - name: Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
