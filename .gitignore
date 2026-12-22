@@ -12,3 +12,4 @@ coverage.*
 /apps/consent/consent
 /apps/identity/identity
 /apps/esignature/esignature
+/apps/registries/registries

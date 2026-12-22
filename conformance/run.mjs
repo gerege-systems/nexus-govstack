@@ -8,7 +8,8 @@
 // Consent's tests speak only HTTPS and send no key. For those a small proxy
 // stands in between, with a certificate made here and the key in CONFORMANCE_KEY.
 // Identity's send a token that ran out in 2023: there the block listens on
-// another port, and what stands on 3333 puts the key in its place.
+// another port, and what stands on 3333 puts the key in its place. So does
+// Registries, whose tests send no key either.
 //
 // The tests are GovStack's, at the commit in blocks.json, and are not changed
 // here. blocks.json lists the scenarios that pass. One that stops passing fails

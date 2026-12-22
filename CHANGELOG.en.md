@@ -30,4 +30,5 @@ The first open source version, under Apache 2.0.
 - The Consent building block (`apps/consent`).
 - The Identity building block on eidmongolia.mn (`apps/identity`).
 - The E-Signature building block on eidmongolia.mn (`apps/esignature`).
+- The Digital Registries building block (`apps/registries`).
 - Example deployment, backup and restore scripts, and an OpenAPI document.

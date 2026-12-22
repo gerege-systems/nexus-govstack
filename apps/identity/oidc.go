@@ -173,7 +173,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieOf(hashed(id)), Value: browser, Path: "/authorize", MaxAge: int(transactionLife / time.Second),
 		HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode})
 	host, _ := url.Parse(redirect) // checked when the client was registered
-	i.render(w, r, http.StatusOK, view{Transaction: id, Client: c.name, Host: host.Host, Essential: essential, Voluntary: voluntary, Wallet: i.walletLink != "", Signs: slices.Contains(asked, scopeSign)})
+	i.render(w, r, http.StatusOK, view{Transaction: id, Client: c.name, Host: host.Host, Essential: essential, Voluntary: voluntary, Wallet: i.walletLink != "", Signs: slices.Contains(asked, scopeSign), Registers: slices.Contains(asked, scopeRegisters)})
 }
 
 // cookieOf is a cookie for each transaction, so that two tabs do not mix.
@@ -183,7 +183,7 @@ type view struct {
 	Wrong                     bool
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
-	Wallet, Signs             bool
+	Wallet, Signs, Registers  bool
 	Lang                      string
 	T                         map[string]string
 }

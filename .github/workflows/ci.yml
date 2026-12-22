@@ -237,6 +237,26 @@ jobs:
             -d '{"dataAgreement":{"version":"1.0","purpose":"Registration in a health app","lawfulBasis":"consent","dpia":"Assessed","active":true,
                  "policy":{"name":"Privacy policy","version":"1.0","url":"https://example.org/policy/1.0"}}}' | jq -e '.dataAgreement.id == "1"'
           node conformance/run.mjs consent
+          pkill -x consent
+      # Its tests read databases and records that registries.mjs makes first.
+      - name: Registries
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/registries?sslmode=disable
+          PORT: "3334"
+          BLOCK_RATE_PER_MINUTE: "6000"
+          CONFORMANCE_KEY: conformance12345
+        run: |
+          set -euo pipefail
+          export BLOCK_SECRET=$(openssl rand -hex 32)
+          psql "${DATABASE_URL/registries/nexus}" -qc 'CREATE DATABASE registries'
+          (cd apps/registries && go build -o "$RUNNER_TEMP/registries" .)
+          echo "$CONFORMANCE_KEY" | "$RUNNER_TEMP/registries" key add -name "GovStack's tests" -can registries.manage,registries.data,registries.audit -stdin
+          nohup "$RUNNER_TEMP/registries" > "$RUNNER_TEMP/registries.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3334/ready
+          node conformance/registries.mjs
+          node conformance/run.mjs registries
+          pkill -x registries
       - name: A building block as a container
         run: |
           set -euo pipefail

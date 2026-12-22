@@ -226,12 +226,16 @@ var scopeClaims = map[string][]string{
 	"email":   {"email", "email_verified"},
 	"address": {"address"},
 	"phone":   {"phone_number", "phone_number_verified"},
-	scopeSign: nil,
+	scopeSign: nil, scopeRegisters: nil,
 }
 
-// scopeSign lets a service have the person asked for signatures: E-Signature gets
-// the person's own number for the token, by introspection.
-const scopeSign = "esignature"
+// These let another block learn the person's own number from the token, by
+// introspection: E-Signature to ask them for signatures, Registries to show them
+// their own records. The block has to check that the scope is its own.
+const (
+	scopeSign      = "esignature"
+	scopeRegisters = "registries"
+)
 
 func subset(some, all []string) bool {
 	return !slices.ContainsFunc(some, func(s string) bool { return !slices.Contains(all, s) })

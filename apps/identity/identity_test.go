@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -431,24 +432,28 @@ func (w *world) introspect(token string) tree {
 	return w.parse(rec)
 }
 
-func TestTheNumberIsGivenOnlyForSigning(t *testing.T) {
+func TestTheNumberIsGivenOnlyWithItsScopes(t *testing.T) {
 	w := newWorld(t)
 	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
 	plain := w.introspect(w.exchange(200, w.signIn(person, nil, nil).Get("code"), nil).text("access_token"))
 	if plain.get("active") != true || plain.get("individual_id") != nil {
 		t.Errorf("without the scope: %v", plain.v)
 	}
-	scope := url.Values{"scope": {"openid esignature"}}
-	page, _ := w.visit(200, scope)
-	if !strings.Contains(page.Body.String(), texts["mn"]["signs"]) {
-		t.Error("the page does not say that the service will ask for signatures")
-	}
-	signs := w.introspect(w.exchange(200, w.signIn(person, nil, scope).Get("code"), nil).text("access_token"))
-	if signs.text("individual_id") != person || signs.text("sub") != plain.text("sub") || signs.text("client_id") != "service" {
-		t.Errorf("with the scope: %v", signs.v)
+	for name, line := range map[string]string{"esignature": "signs", "registries": "registers"} {
+		scope := url.Values{"scope": {"openid " + name}}
+		page, _ := w.visit(200, scope)
+		for _, other := range []string{"signs", "registers"} {
+			if strings.Contains(page.Body.String(), texts["mn"][other]) != (other == line) {
+				t.Errorf("with the scope %s the page is wrong about %s", name, other)
+			}
+		}
+		with := w.introspect(w.exchange(200, w.signIn(person, nil, scope).Get("code"), nil).text("access_token"))
+		if with.text("individual_id") != person || with.text("sub") != plain.text("sub") || with.text("client_id") != "service" || !slices.Contains(strings.Fields(with.text("scope")), name) {
+			t.Errorf("with the scope %s: %v", name, with.v)
+		}
 	}
 	var told int
-	if err := w.i.DB().QueryRow(context.Background(), `SELECT count(*) FROM history WHERE action = 'number.given'`).Scan(&told); err != nil || told != 1 {
+	if err := w.i.DB().QueryRow(context.Background(), `SELECT count(*) FROM history WHERE action = 'number.given'`).Scan(&told); err != nil || told != 2 {
 		t.Errorf("the history says it %d times %v", told, err)
 	}
 	if w.introspect("another").get("active") != false {

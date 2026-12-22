@@ -29,4 +29,5 @@ Apache 2.0 лицензтэй анхны нээлттэй эхийн хувил�
 - Consent building block (`apps/consent`).
 - eidmongolia.mn дээр ажиллах Identity building block (`apps/identity`).
 - eidmongolia.mn дээр ажиллах E-Signature building block (`apps/esignature`).
+- Digital Registries building block (`apps/registries`).
 - Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

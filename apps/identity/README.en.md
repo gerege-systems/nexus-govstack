@@ -72,7 +72,9 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 - eidmongolia.mn gives `name`, `given_name`, `family_name`, `birthdate` and `gender`. The
   register number is not given: GovStack's list of claims has none.
 - With the scope `esignature` the person also lets the [E-Signature block](../esignature/README.en.md)
-  learn their national number from the token. The page says so, and the history keeps who learned it.
+  learn their national number from the token. With `registries` they let
+  the [Registries block](../registries/README.en.md) learn it, to use their own records. The page
+  says so, and the history keeps who learned it.
 - No sign-in is kept, so `prompt=none` always answers `login_required`.
 
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With

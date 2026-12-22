@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +46,7 @@ func (e *esignature) whose(w http.ResponseWriter, r *http.Request) (string, bool
 	var who struct {
 		Active     bool   `json:"active"`
 		Individual string `json:"individual_id"`
+		Scope      string `json:"scope"`
 	}
 	status, err := e.identity.call(r.Context(), "/oauth/introspect", "application/x-www-form-urlencoded", url.Values{"token": {token}}.Encode(), &who)
 	if err == nil && status != http.StatusOK {
@@ -56,7 +58,7 @@ func (e *esignature) whose(w http.ResponseWriter, r *http.Request) (string, bool
 		return "", false
 	case !who.Active:
 		return refuse("the token is not known, or has run out")
-	case !e.provider.knows(who.Individual):
+	case !slices.Contains(strings.Fields(who.Scope), "esignature"), !e.provider.knows(who.Individual):
 		return refuse("the person did not agree to the scope esignature when they signed in")
 	}
 	return who.Individual, true

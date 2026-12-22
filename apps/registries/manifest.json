@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.registries",
+  "type": "external",
+  "name": "Registries",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://registries.example.mn/",
+    "sso_client_id": "app_gerege_registries",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://registries.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://registries.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "registries.manage",
+      "name": "Manage Registries",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "registries_home",
+      "label": "Registries",
+      "labels": {
+        "mn": "Registries"
+      },
+      "external_url": "https://registries.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

@@ -87,7 +87,11 @@ func newWorld(t *testing.T) *world {
 		switch r.URL.Path {
 		case "/oauth/introspect":
 			id, ok := strings.CutPrefix(r.FormValue("token"), "token-")
-			_ = json.NewEncoder(rw).Encode(map[string]any{"active": ok, "individual_id": id})
+			scope := "openid esignature"
+			if other, found := strings.CutPrefix(id, "registries-"); found {
+				scope, id = "openid registries", other
+			}
+			_ = json.NewEncoder(rw).Encode(map[string]any{"active": ok, "individual_id": id, "scope": scope})
 		case "/v1/messages":
 			var m map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
@@ -501,6 +505,7 @@ func TestSomebodyWithoutAPseudonymSignsOnce(t *testing.T) {
 		t.Error("the person was registered")
 	}
 	w.as("", 401, "POST", "/v1/sign/onetime", body)
+	w.as("registries-"+saruul, 401, "POST", "/v1/sign/onetime", body) // agreed to something else
 	raw, _ := json.Marshal(body)
 	r := httptest.NewRequest("POST", "/v1/sign/onetime", bytes.NewReader(raw))
 	r.Header.Set("Authorization", "Bearer "+w.key)

@@ -158,7 +158,7 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"userinfo_endpoint":                                i.issuer + "/oidc/userinfo",
 		"jwks_uri":                                         i.issuer + "/.well-known/jwks.json",
 		"registration_endpoint":                            i.issuer + "/client-mgmt/oidc-client",
-		"scopes_supported":                                 []string{"openid", "profile", scopeSign},
+		"scopes_supported":                                 []string{"openid", "profile", scopeSign, scopeRegisters},
 		"response_types_supported":                         []string{"code"},
 		"response_modes_supported":                         []string{"query"},
 		"grant_types_supported":                            []string{"authorization_code"},
@@ -371,7 +371,7 @@ func (i *identity) introspect(w http.ResponseWriter, r *http.Request, c blocksdk
 	}
 	answer := map[string]any{"active": true, "client_id": client, "sub": i.subject(person, owner, party), "scope": strings.Join(scopes, " "),
 		"exp": expires.Unix(), "iss": i.issuer, "token_type": "Bearer"}
-	if err == nil && slices.Contains(scopes, scopeSign) {
+	if err == nil && (slices.Contains(scopes, scopeSign) || slices.Contains(scopes, scopeRegisters)) {
 		var national []byte
 		if national, err = i.Open(sealed, "person:"+person); err == nil {
 			answer["individual_id"] = string(national)

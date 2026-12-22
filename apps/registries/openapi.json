@@ -1,0 +1,5780 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Digital Registries",
+    "version": "0.1.0",
+    "description": "GovStack's Digital Registries building block: registries that an analyst describes, and that other systems read and write over HTTP. /data and /database are GovStack's Data API and Database API, with its spelling. A database that anyone may read needs no key. The block announces record.changed and database.published to the systems that may read the whole of a database.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "paths": {
+    "/data/{registryName}/{versionNumber}": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Find records",
+        "tags": ["data"],
+        "description": "query.<field> asks for one value of a field. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "A text or a regular expression: with filter of the whole value, otherwise of a part",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "The field that is searched. All of them, when it is left out",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderBy",
+            "in": "query",
+            "required": false,
+            "description": "A field. The one that filter names, when it is left out",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ordering",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["ascending", "descending"]
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "description": "Those that were archived",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count", "results"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "next": {
+                      "type": "string",
+                      "description": "The address of the next page"
+                    },
+                    "previous": {
+                      "type": "string"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "The record: values by the names of the database's fields. The document of the database itself, at /data/{registryName}/{versionNumber}/openapi.json, says which there are",
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/create": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Write a new record",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["write"],
+                "properties": {
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Content"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/createEntries": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Write new records",
+        "tags": ["data"],
+        "description": "All of them or none. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["write"],
+                "properties": {
+                  "write": {
+                    "type": "array",
+                    "description": "At most 1000",
+                    "items": {
+                      "$ref": "#/components/schemas/Content"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count", "records"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/exists": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Ask whether there is a record",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["answer"],
+                  "properties": {
+                    "answer": {
+                      "type": "object",
+                      "required": ["status", "message"],
+                      "properties": {
+                        "status": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/read": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Read a record",
+        "tags": ["data"],
+        "description": "The first that matches. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Content"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No record matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/update": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a record",
+        "tags": ["data"],
+        "description": "409 when more than one matches. A field that is null is taken away, and one that is left out stays. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "write"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["query", "write", "content"],
+                  "properties": {
+                    "query": {
+                      "$ref": "#/components/schemas/Query"
+                    },
+                    "write": {
+                      "$ref": "#/components/schemas/Content"
+                    },
+                    "content": {
+                      "type": "object",
+                      "description": "The record: values by the names of the database's fields. The document of the database itself, at /data/{registryName}/{versionNumber}/openapi.json, says which there are",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/updateEntries": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change all records that match",
+        "tags": ["data"],
+        "description": "At most 1000, all of them or none. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "write"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/update-entries": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change all records that match",
+        "tags": ["data"],
+        "description": "The same, as GovStack's tests spell it. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "write"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/updateOrCreate": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Change a record, or write it when there is none",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "write"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Content"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/update-or-create": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Change a record, or write it when there is none",
+        "tags": ["data"],
+        "description": "The same, as GovStack's tests spell it. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query", "write"],
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Content"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/{id}/delete": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "Delete a record",
+        "tags": ["data"],
+        "description": "id is the record's own number or its primary key. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/{id}/readValue/{field}.{ext}": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "ext",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read one value",
+        "tags": ["data"],
+        "description": "ext is json. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/{id}/read-value/{field}.{ext}": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "ext",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read one value",
+        "tags": ["data"],
+        "description": "The same, as GovStack's tests spell it. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/myPersonalDataUsage": {
+      "get": {
+        "summary": "Who has used a person's data",
+        "tags": ["data"],
+        "description": "For a portal, about the citizen who is there. That it was asked is itself in the log. Permission: registries.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "description": "The person's number. userID does too",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "databaseId",
+            "in": "query",
+            "required": false,
+            "description": "The database's code. DatabaseID does too",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Those before this id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest first, at most 1000",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Usage"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/MyPersonalDataUsage/1.0": {
+      "get": {
+        "summary": "Who has used a person's data",
+        "tags": ["data"],
+        "description": "The same, as GovStack's tests spell it. Permission: registries.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "description": "The person's number. userID does too",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "databaseId",
+            "in": "query",
+            "required": false,
+            "description": "The database's code. DatabaseID does too",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Those before this id",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest first, at most 1000",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Usage"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/validate": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Check a record without writing it",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["write"],
+                "properties": {
+                  "write": {
+                    "$ref": "#/components/schemas/Content"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["valid", "problems"],
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Problem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/{id}/archive": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Archive a record",
+        "tags": ["data"],
+        "description": "It is not in lists any more, and is erased when the database's time for that is over. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "undo",
+            "in": "query",
+            "required": false,
+            "description": "Take it out again",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/schema": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The fields that the caller sees",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schema"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/export": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Take the records as a file",
+        "tags": ["data"],
+        "description": "At most 50 000. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["csv", "xlsx", "json"]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "A text or a regular expression: with filter of the whole value, otherwise of a part",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "The field that is searched. All of them, when it is left out",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderBy",
+            "in": "query",
+            "required": false,
+            "description": "A field. The one that filter names, when it is left out",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ordering",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["ascending", "descending"]
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "description": "Those that were archived",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/files": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Send a file for a record",
+        "tags": ["data"],
+        "description": "Then write {\"$documentId\": …} in the field. A file that no record has is deleted after a day. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "type", "content"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "Its media type"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "At most 10 MB",
+                    "contentEncoding": "base64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/files/{file}": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Get a file of a record",
+        "tags": ["data"],
+        "description": "Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/custom/{service}": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "service",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Use a service that was made for this database",
+        "tags": ["data"],
+        "description": "The body has what a service of its kind takes; id is for those that have it in their path. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "X-RegistriesBB-EncryptionKey",
+            "in": "header",
+            "required": false,
+            "description": "The database's encryption key: secret fields are shown to who sends it",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "write": {},
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "As its kind answers",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/openapi.json": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The document of one database",
+        "tags": ["data"],
+        "description": "Only the services that the caller may use, with the names, meanings and examples of the fields. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/usage": {
+      "get": {
+        "summary": "Who has used my data",
+        "tags": ["other"],
+        "description": "For the person whose token X-GovStack-AuthenticationToken has. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": true,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest first, at most 1000",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Usage"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/databases": {
+      "get": {
+        "summary": "The databases that the caller has something to do with",
+        "tags": ["data"],
+        "description": "As one group, the form that GovStack has. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "name", "code", "databases"],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "databases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DatabaseInfo"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/database/modify": {
+      "post": {
+        "summary": "Make a database, or change the draft of one",
+        "tags": ["data"],
+        "description": "It is published on its own, at /v1/databases/{code}/publish. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code", "schema"],
+                "properties": {
+                  "groupName": {
+                    "type": "string"
+                  },
+                  "catalogName": {
+                    "type": "string"
+                  },
+                  "group_name": {
+                    "type": "string",
+                    "description": "As GovStack's tests spell it"
+                  },
+                  "catalog_name": {
+                    "type": "string",
+                    "description": "As GovStack's tests spell it"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "schema": {
+                    "$ref": "#/components/schemas/Schema"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schema"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/database/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A database, with its schema",
+        "tags": ["data"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a database",
+        "tags": ["data"],
+        "description": "Only one without records. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases": {
+      "get": {
+        "summary": "The databases that the caller manages",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["databases"],
+                  "properties": {
+                    "databases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Database"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Make a database",
+        "tags": ["manage"],
+        "description": "The key that makes it may do everything with it. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/About"
+                  },
+                  {
+                    "type": "object",
+                    "required": ["code"],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "description": "Up to 40 Latin letters, digits, hyphens and underscores"
+                      },
+                      "schema": {
+                        "$ref": "#/components/schemas/Schema"
+                      },
+                      "from": {
+                        "type": "string",
+                        "description": "Instead of schema: the code of a database to start with"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A database",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change what is said of a database",
+        "tags": ["manage"],
+        "description": "All of it. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/About"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/schema": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The draft, or the schema of a version",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["json", "yaml"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schema"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change the draft",
+        "tags": ["manage"],
+        "description": "As JSON, or as YAML with that Content-Type. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schema"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/changes": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What the draft changes",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["changes"],
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Change"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/publish": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Publish the draft",
+        "tags": ["manage"],
+        "description": "Then its services are there. 409 with BREAKING, and in details what breaks, unless acceptBreaking says that it is so meant. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "description": "The next, when it is left out"
+                  },
+                  "acceptBreaking": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/archive": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Archive a database, or take it out again",
+        "tags": ["manage"],
+        "description": "An archived one is only read. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["archived"],
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/versions/{version}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "version",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Switch a version off or on",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["disabled"],
+                "properties": {
+                  "disabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Described"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a version and its services",
+        "tags": ["manage"],
+        "description": "The records stay. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/key": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Give the database an encryption key",
+        "tags": ["manage"],
+        "description": "All secrets are encrypted with it anew. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "At least 32 characters. One is made when it is left out",
+                    "minLength": 32,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The key that was made. It is told only now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["key"],
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Your key is used"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/services": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The services of a database",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["services"],
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Service"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/services/{service}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "service",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Limit or hide a service, or make another",
+        "tags": ["manage"],
+        "description": "One that is made is at /data/{registryName}/{versionNumber}/custom/{service}. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "$ref": "#/components/schemas/Kind"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "visible": {
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "All, when it is left out",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "masked": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "filter": {
+                    "$ref": "#/components/schemas/Filter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["services"],
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Service"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a service",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/grants": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Who may use a database",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["grants"],
+                  "properties": {
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Grant"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/grants/{subject}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "subject",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Let somebody use it",
+        "tags": ["manage"],
+        "description": "subject is client:<id of a key>, people or anyone. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["services"],
+                "properties": {
+                  "services": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "own": {
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "All, when it is left out",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "masked": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "filter": {
+                    "$ref": "#/components/schemas/Filter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["grants"],
+                  "properties": {
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Grant"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Do not let them any more",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/import": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Write the records of a file",
+        "tags": ["manage"],
+        "description": "All of them or none. 422 with ROWS says in details which are not right. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["format", "content"],
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": ["json", "csv", "xlsx"]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "At most 10 MB and 10 000 records",
+                    "contentEncoding": "base64"
+                  },
+                  "update": {
+                    "type": "boolean",
+                    "description": "Change the record that has the same primary key"
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "Only check"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["created", "updated", "dryRun"],
+                  "properties": {
+                    "created": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "dryRun": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/records/{id}/erase": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Erase a record",
+        "tags": ["manage"],
+        "description": "It is deleted, and what the log says was in it. That it was there, and who used it, stays. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/shares": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The links that were made",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["shares"],
+                  "properties": {
+                    "shares": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Share"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Show a record by a link",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["record", "fields", "hours"],
+                "properties": {
+                  "record": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2160
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/shares/{id}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "delete": {
+        "summary": "Withdraw a link",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/automations": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What is sent by itself",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["automations"],
+                  "properties": {
+                    "automations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Automation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/automations/{name}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Send records by itself",
+        "tags": ["manage"],
+        "description": "A record for which when holds is sent once for every state that it was in. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["automations"],
+                  "properties": {
+                    "automations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Automation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Do not send them any more",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/statistics": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Count a database",
+        "tags": ["other"],
+        "description": "Permission: registries.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "A field that is not personal",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Of a date",
+            "schema": {
+              "type": "string",
+              "enum": ["year", "month"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statistics"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/log": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "What was done with a database",
+        "tags": ["other"],
+        "description": "The newest first. That it was read is itself in the log. Permission: registries.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "record",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": false,
+            "description": "Whom the record is about, by their number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reader",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "description": "client:<id of a key>, user:<id>, link:<id>",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Those before this id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["log"],
+                  "properties": {
+                    "log": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LogLine"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/log/verify": {
+      "get": {
+        "summary": "Check the log",
+        "tags": ["other"],
+        "description": "Keep head, and send its position as after and its chain the next time: then an end that was cut off shows too. Permission: registries.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "chain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["valid", "checked", "more", "waiting", "head", "wrong"],
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "checked": {
+                      "type": "integer"
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "Ask again, after head"
+                    },
+                    "waiting": {
+                      "type": "integer",
+                      "description": "Lines that have no place in the chain yet: a moment old"
+                    },
+                    "head": {
+                      "type": "object",
+                      "properties": {
+                        "position": {
+                          "type": "integer"
+                        },
+                        "chain": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "wrong": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/share/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The page that a link shows",
+        "tags": ["other"],
+        "description": "No key is needed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "404": {
+            "description": "A page that says that the link does not work",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Content": {
+        "type": "object",
+        "required": ["content"],
+        "properties": {
+          "content": {
+            "type": "object",
+            "description": "The record: values by the names of the database's fields. The document of the database itself, at /data/{registryName}/{versionNumber}/openapi.json, says which there are",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Query": {
+        "type": "object",
+        "required": ["content"],
+        "properties": {
+          "content": {
+            "type": "object",
+            "description": "Fields and the values that they have. At least one",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Trigger": {
+        "type": "object",
+        "description": "What is done to a record when it is written, if the conditions hold.",
+        "required": ["actions"],
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["logic"],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The field that is compared. The trigger's own, when it is left out"
+                },
+                "logic": {
+                  "$ref": "#/components/schemas/Logic"
+                },
+                "value": {},
+                "gate": {
+                  "type": "string",
+                  "description": "What joins it to the next, from left to right",
+                  "enum": ["&&", "||"]
+                }
+              }
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["type"],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": ["set-value", "prefix", "suffix", "upper", "lower", "trim"]
+                },
+                "value": {
+                  "type": "string",
+                  "description": "For set-value a text with {Field}, {indexNoByCode}, {code}, {uuid}, {year} or {date} in it"
+                },
+                "field_id": {
+                  "type": "integer",
+                  "description": "The field that is changed. The trigger's own, when it is left out"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Logic": {
+        "type": "string",
+        "enum": ["==", "!=", "<", "<=", ">", ">=", "contains", "exists"]
+      },
+      "Field": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Given by the block. A field keeps it when it gets another name"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["string", "number", "integer", "boolean", "object", "array"]
+          },
+          "format": {
+            "type": "string",
+            "description": "Of a string: date, time, date-time, email, uri, uuid or file. Of an object: geo-point or json"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "example": {},
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Field"
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "$ref": "#/components/schemas/Field"
+          },
+          "enum": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "catalog": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "minLength": {
+            "type": "integer"
+          },
+          "maxLength": {
+            "type": "integer"
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          },
+          "minItems": {
+            "type": "integer"
+          },
+          "maxItems": {
+            "type": "integer"
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Of the whole value"
+          },
+          "accept": {
+            "type": "array",
+            "description": "A file's media types",
+            "items": {
+              "type": "string"
+            }
+          },
+          "primaryKey": {
+            "type": "boolean"
+          },
+          "unique": {
+            "type": "boolean"
+          },
+          "readOnly": {
+            "type": "boolean",
+            "description": "Only triggers write it"
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Encrypted with the database's key, and shown only to who sends it"
+          },
+          "personalData": {
+            "type": "boolean"
+          },
+          "personalDataId": {
+            "type": "boolean",
+            "description": "The number of the person whom the record is about"
+          },
+          "mask": {
+            "type": "string"
+          },
+          "link": {
+            "type": "object",
+            "required": ["database", "field"],
+            "properties": {
+              "database": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string",
+                "description": "A unique one"
+              },
+              "onDelete": {
+                "type": "string",
+                "enum": ["restrict", "cascade", "orphan"]
+              }
+            }
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            }
+          }
+        }
+      },
+      "Schema": {
+        "type": "object",
+        "description": "JSON Schema's words, with GovStack's for what a registry needs besides.",
+        "required": ["type", "properties"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["object"]
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Field"
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "incrementIndex": {
+            "type": "integer",
+            "description": "What {indexNoByCode} counts from"
+          },
+          "uniques": {
+            "type": "array",
+            "description": "Fields that no two records have the same values in, together",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Filter": {
+        "type": "object",
+        "description": "A comparison, or several of which all or any hold.",
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          },
+          "any": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            }
+          },
+          "field": {
+            "type": "string"
+          },
+          "logic": {
+            "$ref": "#/components/schemas/Logic"
+          },
+          "value": {},
+          "fieldId": {
+            "type": "integer",
+            "description": "Noted by the block"
+          }
+        }
+      },
+      "About": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": {
+            "type": "string"
+          },
+          "institution": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "classification": {
+            "type": "string",
+            "enum": ["open", "restricted", "confidential"]
+          },
+          "retentionDays": {
+            "type": "integer",
+            "description": "How long an archived record is kept. 0 is for ever"
+          },
+          "requireReader": {
+            "type": "boolean",
+            "description": "Refuse who does not say which person asks"
+          },
+          "requireBasis": {
+            "type": "boolean",
+            "description": "Refuse who does not say by what right"
+          },
+          "sharing": {
+            "type": "boolean",
+            "description": "Whether a record can be shown by a link"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "required": ["version", "disabled", "publishedBy", "publishedAt"],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "publishedBy": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Change": {
+        "type": "object",
+        "required": ["field", "change", "breaking"],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "breaking": {
+            "type": "boolean",
+            "description": "Systems that use the version before can trip over it"
+          }
+        }
+      },
+      "Database": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/About"
+          },
+          {
+            "type": "object",
+            "required": ["id", "code", "state"],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "code": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["draft", "published", "archived"]
+              },
+              "hasEncryptionKey": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "modifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "modifiedBy": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "Described": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Database"
+          },
+          {
+            "type": "object",
+            "required": ["draft", "versions", "changes"],
+            "properties": {
+              "draft": {
+                "$ref": "#/components/schemas/Schema"
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              },
+              "changes": {
+                "type": "array",
+                "description": "What the draft changes of the newest version",
+                "items": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DatabaseInfo": {
+        "type": "object",
+        "required": ["id", "code", "name", "schema"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "institution": {
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/Schema"
+          },
+          "schemaTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "schemaFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "fieldsUniques": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "isDraft": {
+            "type": "boolean"
+          },
+          "isDisabled": {
+            "type": "boolean"
+          },
+          "isArchived": {
+            "type": "boolean"
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byUserName": {
+            "type": "string"
+          },
+          "genericServices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "serviceId": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "isVisible": {
+                  "type": "boolean"
+                },
+                "usedCount": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "dataIndexIncrement": {
+            "type": "integer"
+          },
+          "hasLogo": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "required": ["name", "path"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isFulltext": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "required": ["name", "kind", "visible"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "description": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Null is all",
+            "items": {
+              "type": "string"
+            }
+          },
+          "masked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filter": {
+            "$ref": "#/components/schemas/Filter"
+          },
+          "usedCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "list",
+          "read",
+          "exists",
+          "read-value",
+          "create",
+          "create-entries",
+          "update",
+          "update-entries",
+          "update-or-create",
+          "validate",
+          "delete",
+          "archive",
+          "schema",
+          "export",
+          "upload",
+          "download"
+        ]
+      },
+      "Grant": {
+        "type": "object",
+        "required": ["subject", "services", "own"],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "client:<id of a key>, people or anyone"
+          },
+          "name": {
+            "type": "string",
+            "description": "The key's name"
+          },
+          "services": {
+            "type": "array",
+            "description": "Names of services. * is all, and manage the database itself",
+            "items": {
+              "type": "string"
+            }
+          },
+          "own": {
+            "type": "boolean",
+            "description": "Of people: only the records about whoever asks"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Null is all",
+            "items": {
+              "type": "string"
+            }
+          },
+          "masked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filter": {
+            "$ref": "#/components/schemas/Filter"
+          }
+        }
+      },
+      "Share": {
+        "type": "object",
+        "required": ["id", "record", "fields", "expiresAt", "opened"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "opened": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "Told once, when the link is made"
+          }
+        }
+      },
+      "AutomationIn": {
+        "type": "object",
+        "required": ["enabled", "everySeconds", "map"],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "everySeconds": {
+            "type": "integer",
+            "description": "How often it looks",
+            "minimum": 10
+          },
+          "when": {
+            "$ref": "#/components/schemas/Filter"
+          },
+          "database": {
+            "type": "string",
+            "description": "Another database here. This or url"
+          },
+          "url": {
+            "type": "string",
+            "description": "An https address that takes JSON by POST"
+          },
+          "map": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What is sent: for each name there, a text with {Field} in it"
+          },
+          "back": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Which fields here then get which value of the answer: {\"Field\":\"path/in/answer\"}"
+          },
+          "authorization": {
+            "type": "string",
+            "description": "The header for the url. The one from before stays, when this is left out"
+          }
+        }
+      },
+      "Automation": {
+        "type": "object",
+        "required": ["name", "enabled", "everySeconds", "map"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "everySeconds": {
+            "type": "integer"
+          },
+          "when": {
+            "$ref": "#/components/schemas/Filter"
+          },
+          "database": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "map": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "back": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "by": {
+            "type": "string",
+            "description": "Who saved it: it may do what they still may"
+          },
+          "hasAuthorization": {
+            "type": "boolean"
+          },
+          "lastAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          }
+        }
+      },
+      "File": {
+        "type": "object",
+        "required": ["$documentId", "originalName", "type", "size"],
+        "properties": {
+          "$documentId": {
+            "type": "integer",
+            "description": "What a record is given"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "required": ["id", "readerApplicationName", "searchDateTime", "databaseId", "action", "fields"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "readerId": {
+            "type": "string"
+          },
+          "readerInitials": {
+            "type": "string"
+          },
+          "readerInstitutionId": {
+            "type": "string"
+          },
+          "readerInstitutionName": {
+            "type": "string"
+          },
+          "readerApplicationName": {
+            "type": "string"
+          },
+          "searchDateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refrences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ReferenceID": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "databaseId": {
+            "type": "string"
+          },
+          "databaseName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "description": "Which personal fields were shown",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consent": {
+            "type": "string"
+          }
+        }
+      },
+      "LogLine": {
+        "type": "object",
+        "required": ["id", "at", "action", "actor", "actorName", "fields", "detail"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "record": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "reader": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "institution": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "consent": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "changes": {
+            "type": "array",
+            "description": "Only for who manages the database",
+            "items": {
+              "type": "object",
+              "required": ["field"],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "secret": {
+                  "type": "boolean"
+                },
+                "before": {},
+                "after": {}
+              }
+            }
+          },
+          "erased": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Statistics": {
+        "type": "object",
+        "required": ["records", "archived", "days", "services", "groupable"],
+        "properties": {
+          "records": {
+            "type": "integer"
+          },
+          "archived": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "fileBytes": {
+            "type": "integer"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "actions": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "service": {
+                  "type": "string"
+                },
+                "calls": {
+                  "type": "integer"
+                },
+                "refused": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "groupable": {
+            "type": "array",
+            "description": "Fields that groupBy takes",
+            "items": {
+              "type": "string"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["field", "message"],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

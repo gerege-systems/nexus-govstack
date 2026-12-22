@@ -1918,7 +1918,7 @@
       "post": {
         "summary": "Whose access token this is",
         "tags": ["oauth"],
-        "description": "For the platform's other blocks. individual_id is there only when the person agreed to the scope esignature, and their history says who learned it. Permission: identity.introspect.",
+        "description": "For the platform's other blocks. individual_id is there only when the person agreed to the scope esignature or registries, and their history says who learned it. Permission: identity.introspect.",
         "security": [
           {
             "key": []

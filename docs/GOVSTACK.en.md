@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Identity, Messaging, Consent and E-Signature are there. Each has requirements of its own, and they come one at a time, as
+Identity, Messaging, Consent, E-Signature and Registries are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -94,6 +94,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
 | Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
 | E-Signature | None published | PDFs and hashes are signed with the e-ID application, and checked. One-time keys in a hardware module are not here: [apps/esignature](../apps/esignature/README.en.md), [requirement by requirement](#e-signature) |
+| Registries | 48 of 57 scenarios | Databases, versions, rights, history and exchange work. Roles and groups of people are not there: [apps/registries](../apps/registries/README.en.md), [requirement by requirement, and why nine do not pass](#registries) |
 
 ### Identity
 
@@ -223,3 +224,52 @@ Not met, or not whole:
 - Administrators work through the API: the block's own page has only the keys and the audit log.
 - Several signatures on one record (`pending more signatures`) and `compatibleWithVersion`,
   which the specification calls unfinished, are not taken.
+
+### Registries
+
+The requirements of the
+[Digital Registries specification](https://github.com/GovStackWorkingGroup/bb-digital-registries/blob/main/spec/6-functional-requirements.md), and what shows each. The tests are in
+`apps/registries/registries_test.go`. "The page" is the analysts' page of the block, tried
+in a browser with a script that CI does not run.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| DRS-1 Create a registry: name, code, schema, metadata, life cycle | Partly | `TestGovStacksDatabaseAPI`, `TestStatisticsDocumentAndRetention`. Storage is always PostgreSQL: there is no choice of row, column or document store |
+| DRS-2 Several databases, linked by fields; click from a record to the linked ones | Partly | `TestLinksHold`. The page. No graph of many-to-many edges with properties |
+| DRS-3 Field types, also lists, groups, files, catalogues | Met | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`, `TestFiles` |
+| DRS-4 Publish, versions, old versions on the same data, what a change breaks | Met | `TestASchemaGrows` |
+| DRS-5, 31 An API for every database: hide, delete, copy, limit its services | Partly | `TestACallerSeesOnlyWhatWasGranted`. Several records are created or changed at once, but deleted one by one |
+| DRS-6 Rights by service, record and field, with conditions | Partly | `TestACallerSeesOnlyWhatWasGranted`, `TestAPersonSeesTheirOwn`. See below |
+| DRS-7 Everything logged, searchable and chained | Met | `TestTheLogIsAChain` |
+| DRS-8, 35, 37 Who has read a person's data, for that person too | Met | `TestAPersonSeesTheirOwn` |
+| DRS-9 Views of a database, also as open data (optional) | Met | `TestACallerSeesOnlyWhatWasGranted` |
+| DRS-10, 11 Schema out and in as JSON and YAML | Met | `TestASchemaGrows`. XLS, which is optional, is not there |
+| DRS-12, 26, 36 Statistics: over time, by field, of use | Met | `TestStatisticsDocumentAndRetention`. Other systems take the data by API or export; there are no dashboards to build, which are optional |
+| DRS-13, 14 Mark personal data and whose it is (optional) | Met | `TestAPersonSeesTheirOwn` |
+| DRS-15, 18 Secret fields, encrypted with the database's own key | Met | `TestSecretsAreForTheKey` |
+| DRS-16, 21 See the schema, the records, documents, changes and readers | Met | `TestTheLogIsAChain`, `TestFiles`. The page |
+| DRS-17 Properties of a field, and triggers | Partly | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`. JavaScript in triggers is not run |
+| DRS-19 Exchange between databases and with other systems | Met | `TestAutomations` |
+| DRS-20 Templates of schemas (optional) | Partly | `TestASchemaGrows`. A schema is copied or imported. There is no marketplace |
+| DRS-22, 23 Edit in the grid or the record; search, filter, order | Met | `TestAListIsSearched`. The page |
+| DRS-24, 25 Import and export | Met | `TestImportAndExport`. Spreadsheets are XLSX, not the old XLS |
+| DRS-27 Share a record by a link | Partly | `TestSharedLinks`. Chosen fields, for a time. See below |
+| DRS-28, 29, 30, 32 Make, publish and read databases by API | Met | `TestGovStacksDatabaseAPI`, `TestASchemaGrows` |
+| DRS-33 Create, read, update, delete, search by open API | Met | `TestARecordIsWrittenAndFound`, `TestAListIsSearched` |
+| DRS-34 A description of every API, with fields and examples | Met | `TestStatisticsDocumentAndRetention`, `TestTheOpenAPIDocumentIsTheRoutes` |
+
+Not met:
+
+- 6: a right is a key's, everybody's who signed in, or anyone's. Roles, groups of people, single
+  people with rights at the block, somebody acting for another (a guardian) and templates of rights
+  are not there. A consent's number is kept, and not checked at the Consent block.
+- 27: links that ask for a consent or a role, sending by email, QR codes and watermarks.
+- 5: deleting many records in one request.
+
+Nine of GovStack's scenarios do not pass:
+
+- 4 of `data_delete` leave `{id}` in the address unfilled and want a record deleted by it.
+- 4 of `data_update` send their request more than once. The first changes the record, and the
+  second looks for it by the value that it had before.
+- `db_modify` sends a schema with the types "some object" and "some string". Such a database could
+  not be used, so it is refused.

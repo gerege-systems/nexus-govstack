@@ -194,6 +194,10 @@ func (b *Block) migrate(ctx context.Context) error {
 // DB is the block's pool.
 func (b *Block) DB() *pgxpool.Pool { return b.db }
 
+// HTTP calls addresses that somebody gave the block. It reaches no private
+// network unless the operator allows it, and follows no redirect.
+func (b *Block) HTTP() *http.Client { return b.http }
+
 // Close gives the database's connections back.
 func (b *Block) Close() { b.db.Close() }
 
@@ -244,7 +248,7 @@ func (b *Block) headers(next http.Handler) http.Handler {
 	if ancestors == "" {
 		ancestors = "'none'"
 	}
-	policy := "frame-ancestors " + ancestors + "; default-src 'self'; script-src 'self' " + b.host + "; connect-src 'self'; object-src 'none'; base-uri 'none'"
+	policy := "frame-ancestors " + ancestors + "; default-src 'self'; script-src 'self' " + b.host + "; connect-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")

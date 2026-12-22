@@ -64,6 +64,8 @@
         <p>{{.T.nothing}}</p>
         {{- end}} {{- if .Signs}}
         <p>{{.T.signs}}</p>
+        {{- end}} {{- if .Registers}}
+        <p>{{.T.registers}}</p>
         {{- end}}
         <button type="submit">{{.T.yes}}</button>
         <button id="refuse" type="button" class="quiet">{{.T.no}}</button>
