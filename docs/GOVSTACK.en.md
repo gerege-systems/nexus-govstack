@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Identity, Messaging, Consent, E-Signature and Registries are there. Each has requirements of its own, and they come one at a time, as
+Identity, Messaging, Consent, E-Signature, Registries and Workflow are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -95,6 +95,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
 | E-Signature | None published | PDFs and hashes are signed with the e-ID application, and checked. One-time keys in a hardware module are not here: [apps/esignature](../apps/esignature/README.en.md), [requirement by requirement](#e-signature) |
 | Registries | 48 of 57 scenarios | Databases, versions, rights, history and exchange work. Roles and groups of people are not there: [apps/registries](../apps/registries/README.en.md), [requirement by requirement, and why nine do not pass](#registries) |
+| Workflow | 6 of 18 scenarios | Processes are drawn in BPMN and run, with people, other systems, messages and timers. Some of BPMN's rarer elements are not there: [apps/workflow](../apps/workflow/README.en.md), [requirement by requirement, and why twelve cannot pass](#workflow) |
 
 ### Identity
 
@@ -273,3 +274,45 @@ Nine of GovStack's scenarios do not pass:
   second looks for it by the value that it had before.
 - `db_modify` sends a schema with the types "some object" and "some string". Such a database could
   not be used, so it is refused.
+
+### Workflow
+
+The requirements of the
+[Workflow specification](https://github.com/GovStackWorkingGroup/bb-workflow/blob/main/spec/6-functional-requirements.md) and its cross-cutting ones, and what shows each. The tests are
+in `apps/workflow`. "The page" is the administrators' page of the block, which was walked through
+in a browser by a script run by hand and not in CI.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.1 Design processes in a user interface, and get BPMN from the diagram | Met | `TestAModelComesBackFromBPMN`. The page |
+| 6.1 Flow objects, data, connecting objects, swimlanes and artifacts | Met | `TestAModelComesBackFromBPMN`, `TestOtherToolsFiles`. Data, lanes, message flows and artifacts are drawn and change nothing in what runs, as in BPMN |
+| 6.1 Extended elements (recommended) | Partly | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestWhatCannotBeRunIsRefused`. See below |
+| 6.1 Gateways: exclusive, event-based, inclusive, parallel (recommended) | Met | `TestGateways`, `TestAnInclusiveJoinWaitsForWhatCanStillCome`, `TestAnEventGatewayTakesTheFirst` |
+| 6.1 Any program as a step, and scripts | Met | `TestACallIsMadeOnceAndTriedAgain`, `TestAProcessThatNeverWaitsIsStopped`. Programs are called over HTTPS, scripts are JavaScript |
+| 6.1 Embedded sub-processes that see the parent's data | Met | `TestSubProcessesSeeTheirParent` |
+| 6.1 Reusable sub-processes, with explicit mapping | Met | `TestAProcessCallsAnother`, `TestProcessesThatStartEachOtherEnd` |
+| 6.2 Run a process, also from a valid BPMN file | Met | `TestGovStack`, `TestDrafts`. A file with an element that does not run is refused |
+| 6.2 Start by API with data, and get a unique id, without waiting or waiting for the end | Met | `TestAnswersAtOnce`, `TestAStartThatIsRepeatedStartsOnce`. Waiting takes at most 50 seconds |
+| 6.2 Start by cron or timer, set in a user interface | Met | `TestTriggers`, `TestTimes`. The page |
+| 6.2 Start after another process was completed or failed | Met | `TestTriggers` |
+| 6.2 Integrate with messaging channels (recommended) | Met | `TestACallIsMadeOnceAndTriedAgain`. By a connection to the Messaging block |
+| 6.2 Messages between organizations and between their units | Met | `TestMessagesFindTheirInstance`, `TestAMessageAndItsWaitDoNotMiss`, `TestSignalsReachEverybody`. To another organization over HTTPS, not tried over a real X-Road |
+| 6.3 See and manage all processes; a dashboard of instances and of the system's health | Met | `TestSystemsSeeOnlyWhatIsTheirs`, `TestACallIsMadeOnceAndTriedAgain`. The page |
+| 6.4 Turn processes on and off, which then appear in the API | Met | `TestMessagesFindTheirInstance`, `TestGovStack`. The address is `/processes`, as in GovStack's API document |
+| 6.5 Provision users and privileges, compatible with OpenIAM | Partly | `TestSCIM`, `TestTasksAreForWhoeverIsInTheGroup`. By the standard, SCIM 2.0. Not tried with OpenIAM itself |
+| 5.1.1 Personal data is private | Met | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
+| 5.1.2 A log with time, user and affiliation | Met | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
+| 5.1.4 Several copies do nothing twice | Met | `TestTimersAreOnTimeAndOnce`, `TestAStartThatIsRepeatedStartsOnce`. A call can be repeated when a copy dies in the middle of it, with the same `Idempotency-Key` |
+
+Not met: of BPMN's extended elements, business rule tasks, event sub-processes, ad-hoc sub-processes,
+transactions and compensation, complex gateways, standard loops, and the events conditional, link and
+escalation. All of them are recommended. A file that has one is refused by name.
+
+Twelve of GovStack's 18 scenarios cannot pass, whatever answers them:
+
+- The 6 of `start-instance` and `stop-instance` use a step that is written down twice, so that their tool
+  does not know which one is meant. They would also ask `/processes/…/stop`, which GovStack's API
+  does not have.
+- 4 compare an answer's fields in a step that waits for a call which never comes, and run out of
+  time. The answers have all the fields that the step looks for.
+- 2 send the request that has just been answered 200 once more, and want 400.

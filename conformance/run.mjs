@@ -9,7 +9,8 @@
 // stands in between, with a certificate made here and the key in CONFORMANCE_KEY.
 // Identity's send a token that ran out in 2023: there the block listens on
 // another port, and what stands on 3333 puts the key in its place. So does
-// Registries, whose tests send no key either.
+// Registries, whose tests send no key either. Workflow's call https://localhost,
+// so what stands in front of it has the certificate, on port 443.
 //
 // The tests are GovStack's, at the commit in blocks.json, and are not changed
 // here. blocks.json lists the scenarios that pass. One that stops passing fails
@@ -72,8 +73,8 @@ const onward =
     req.pipe(request);
   };
 
-// The certificate is for this run only, and the tests are told to trust it.
-async function proxy(directory) {
+// The certificate is for this run only.
+function certificate(directory) {
   const [key, cert] = [join(directory, 'proxy.key'), join(directory, 'proxy.crt')];
   const subject = '-days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost';
   must(
@@ -81,16 +82,21 @@ async function proxy(directory) {
     [...`req -x509 -batch -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes ${subject}`.split(' '), '-keyout', key, '-out', cert],
     directory,
   );
-  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, onward(3333));
+  return { key: readFileSync(key), cert: readFileSync(cert) };
+}
+
+// The tests are told to trust the proxy's certificate.
+async function proxy(directory) {
+  const server = https.createServer(certificate(directory), onward(3333));
   await once(server.listen(0, '127.0.0.1'), 'listening');
   return server;
 }
 
 // In front of a block on another port, for tests that have the address written
 // in them and a key that nobody has.
-async function gateway({ port, keyed }) {
-  const server = http.createServer(onward(port, keyed));
-  await once(server.listen(3333), 'listening');
+async function gateway({ port, keyed, secure }, directory) {
+  const server = secure ? https.createServer(certificate(directory), onward(port, keyed)) : http.createServer(onward(port, keyed));
+  await once(server.listen(secure ?? 3333), 'listening');
   return server;
 }
 
@@ -110,7 +116,7 @@ const report = join(checkout, 'report.json');
 writeFileSync(report, '');
 // It exits with 1 when a scenario fails, which is judged below. What it prints is
 // every request and answer; only a run that never got that far is worth reading.
-const server = block.proxy ? await proxy(checkout) : block.gateway ? await gateway(block.gateway) : undefined;
+const server = block.proxy ? await proxy(checkout) : block.gateway ? await gateway(block.gateway, checkout) : undefined;
 const env = { ...process.env, ...(block.proxy && { REQUESTS_CA_BUNDLE: join(checkout, 'proxy.crt') }) };
 for (const [variable, value] of Object.entries(block.proxy ?? {})) {
   env[variable] = value.replace('{address}', `localhost:${server.address().port}`);

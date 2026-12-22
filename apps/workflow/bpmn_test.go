@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// everything has one of each that BPMN can say here.
+func everything(t *testing.T) *Model {
+	t.Helper()
+	m := drawn(t, `startEvent:s startEvent:due userTask:ask serviceTask:look exclusiveGateway:x sendTask:tell callActivity:other receiveTask:hear subProcess:sub startEvent:sub.s scriptTask:sub.t endEvent:sub.e
+		boundaryEvent:late endEvent:e endEvent:bad`, `
+		s>ask
+		due>ask
+		ask>look
+		look>x
+		x>tell amount > 5 && name !== "<&>"
+		x>other
+		tell>hear
+		other>hear
+		hear>sub
+		sub.s>sub.t
+		sub.t>sub.e
+		sub>e
+		late>bad`, func(m *Model) {
+		m.Description, m.Type, m.Closed = "Two lines\nof text", "Private", true
+		at := m.byID
+		at["s"].Fields = []Field{{Name: "amount", Title: "How much", Type: "number", Required: true}}
+		at["due"].Event = &Event{Kind: kindTimer, Every: "0 9 * * 1"}
+		at["ask"].Task = &Task{Assignee: "=vars.boss", Groups: []string{"clerks", "judges"}, Due: "P3D"}
+		at["ask"].Fields = []Field{{Name: "ok", Type: "yes-no"}, {Name: "why", Type: "choice", Options: []string{"a, b", "<c>"}}}
+		at["ask"].Loop = &Loop{Over: "people", Item: "who", Sequential: true, Collect: "form.ok", Into: "votes", Until: "votes.length > 3"}
+		at["look"].Call = &Call{Connection: "registries", Method: "POST", Path: "=`/data/${id}`", Headers: []Value{{"X-Reason", "'case'"}}, Body: "({\n  \"id\": id\n})", Retries: 3, Timeout: 20}
+		at["look"].Outputs = []Value{{"found", "response.body.content"}}
+		at["x"].Default = "f6"
+		at["tell"].Event, at["tell"].Send = &Event{Kind: kindMessage, Name: "told", Key: "id"}, &Send{"messaging", "/v1/send"}
+		at["other"].Calls, at["other"].Inputs = "p2", []Value{{"a", "1 + 1"}}
+		at["hear"].Event = &Event{Kind: kindMessage, Name: "told", Key: "id"}
+		script(m, "sub.t", "if (a < 1 && b) {\n  vars.c = '\"x\"'\n}")
+		at["late"].AttachedTo, at["late"].KeepsRunning, at["late"].Event = "sub", true, &Event{Kind: kindTimer, After: "PT1H"}
+		at["bad"].Event = &Event{Kind: kindError, Name: "LATE"}
+		m.Nodes = append(m.Nodes, &Node{ID: "pool", Type: "participant", Name: "Office", W: 2000, H: 400}, &Node{ID: "them", Type: "participant", Name: "Bank", Y: 500, W: 2000, H: 60},
+			&Node{ID: "l1", Type: "lane", Name: "Clerks", X: 30, W: 1970, H: 400}, &Node{ID: "note", Type: "textAnnotation", Name: "See the law", X: 10, W: 100, H: 30},
+			&Node{ID: "file", Type: "dataObjectReference", Name: "File", W: 36, H: 50}, &Node{ID: "store", Type: "dataStoreReference", Name: "Store", W: 50, H: 50})
+		m.Flows = append(m.Flows, &Flow{ID: "a1", Kind: flowAssociation, From: "note", To: "ask"}, &Flow{ID: "m1", Kind: flowMessage, From: "tell", To: "them", Name: "Bill"})
+		m.Flows[0].Points = [][2]int{{36, 118}, {200, 130}}
+	})
+	return m
+}
+
+func TestAModelComesBackFromBPMN(t *testing.T) {
+	m := everything(t)
+	file := m.writeBPMN()
+	back, err := readBPMN(bytes.NewReader(file))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, file)
+	}
+	if faults := back.check(); len(faults) > 0 {
+		t.Errorf("it is not valid any more: %v", faults)
+	}
+	for _, n := range m.Nodes {
+		if o := back.byID[n.ID]; o == nil || !reflect.DeepEqual(n, o) {
+			t.Errorf("%s: wrote %s and read %s", n.ID, encode(n), encode(o))
+		}
+	}
+	had := map[string]string{}
+	for _, f := range back.Flows {
+		had[f.ID] = string(encode(f))
+	}
+	for _, f := range m.Flows {
+		if had[f.ID] != string(encode(f)) {
+			t.Errorf("%s: wrote %s and read %s", f.ID, encode(f), had[f.ID])
+		}
+	}
+	if len(back.Nodes) != len(m.Nodes) || len(back.Flows) != len(m.Flows) || back.Description != m.Description || back.Type != m.Type || !back.Closed || !back.Executable {
+		t.Errorf("read %s", encode(back))
+	}
+	if file2 := back.writeBPMN(); len(file2) != len(file) {
+		t.Errorf("the second file is %d bytes and not %d", len(file2), len(file))
+	}
+}
+
+const file = `<?xml version="1.0" encoding="UTF-8"?><definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:c="http://camunda.org/schema/1.0/bpmn" id="d">
+	<message id="m" name="paid"/><process id="p" isExecutable="true"><startEvent id="s"/><sequenceFlow id="f" sourceRef="s" targetRef="e"/>%<endEvent id="e"/></process></definitions>`
+
+func TestWhatCannotBeRunIsRefused(t *testing.T) {
+	read := func(inner string) (*Model, error) {
+		return readBPMN(strings.NewReader(strings.Replace(file, "%", inner, 1)))
+	}
+	if m, err := read(""); err != nil || len(m.check()) > 0 || m.Name != "p" {
+		t.Errorf("a file without any names or places: %v %v", err, m.check())
+	}
+	for inner, want := range map[string]string{
+		`<businessRuleTask id="a"/>`:                               "businessRuleTask",
+		`<complexGateway id="a"/>`:                                 "complexGateway",
+		`<adHocSubProcess id="a"/>`:                                "adHocSubProcess",
+		`<transaction id="a"/>`:                                    "transaction",
+		`<somethingElse id="a"/>`:                                  "somethingElse",
+		`<choreographyTask id="a"/>`:                               "choreographyTask",
+		`<eventSubProcess id="a"/>`:                                "eventSubProcess",
+		`<complexBehaviour id="a"/>`:                               "complexBehaviour",
+		`<ioSpecificationX id="a"/>`:                               "ioSpecificationX",
+		`<subProcess id="a" triggeredByEvent="true"/>`:             "event sub-process",
+		`<endEvent id="a"><compensateEventDefinition/></endEvent>`: "compensateEventDefinition",
+		`<endEvent id="a"><messageEventDefinition messageRef="m"/><terminateEventDefinition/></endEvent>`: "several kinds",
+		`<task id="a"><standardLoopCharacteristics/></task>`:                                              "standardLoop",
+		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`:                        "groovy",
+		`<task id="a">`: "XML",
+	} {
+		if _, err := read(inner); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", inner, err)
+		}
+	}
+	for _, text := range []string{"", "text", "<a/>", `<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>`, strings.Repeat("<a>", 200), `<definitions xmlns="` + nsBPMN + `"/>`} {
+		if _, err := readBPMN(strings.NewReader(text)); err == nil {
+			t.Errorf("%.40q was read", text)
+		}
+	}
+}
+
+func TestFaultsAreNamed(t *testing.T) {
+	for want, change := range map[string]func(*Model){
+		"no start event":            func(m *Model) { m.Nodes, m.Flows = m.Nodes[2:], m.Flows[2:] },
+		"nothing leads to it":       func(m *Model) { m.Nodes = append(m.Nodes, &Node{ID: "z", Type: "task"}) },
+		"has a condition":           func(m *Model) { m.byID["x"].Default = "" },
+		"which connection":          func(m *Model) { m.byID["look"].Call = nil },
+		"the script":                func(m *Model) { m.byID["sub.t"].Script = "if (" },
+		"output found":              func(m *Model) { m.byID["look"].Outputs[0].Value = "a b" },
+		"not a name for a value":    func(m *Model) { m.byID["look"].Outputs[0].Name = "a-b" },
+		"the condition":             func(m *Model) { m.Flows[4].Condition = "amount >" },
+		"cross the edge":            func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "sub.t", To: "e"}) },
+		"another element's too":     func(m *Model) { m.Nodes[1].ID = "s" },
+		"leads from or to nothing":  func(m *Model) { m.Flows[3].To = "nowhere" },
+		"has no name":               func(m *Model) { m.byID["hear"].Event.Name = "" },
+		"not a duration":            func(m *Model) { m.byID["late"].Event.After = "an hour" },
+		"a moment, a duration or":   func(m *Model) { m.byID["late"].Event.At = "2030-01-01" },
+		"the error has no code":     func(m *Model) { m.byID["bad"].Event.Name = "" },
+		"on the edge":               func(m *Model) { m.byID["late"].AttachedTo = "x" },
+		"nothing to choose from":    func(m *Model) { m.byID["ask"].Fields[1].Options = nil },
+		"which process it calls":    func(m *Model) { m.byID["other"].Calls = "" },
+		"has a name for its item":   func(m *Model) { m.byID["ask"].Loop.Into = "" },
+		"one start event":           func(m *Model) { m.byID["sub.s"].Event = &Event{Kind: kindTimer, After: "P1D"} },
+		"not executed":              func(m *Model) { m.Executable = false },
+		"cannot be run":             func(m *Model) { m.byID["look"].Type = "magicTask" },
+		"leads to a start":          func(m *Model) { m.Flows[2].To = "s" },
+		"started at a moment or in": func(m *Model) { m.byID["due"].Event = &Event{Kind: kindTimer, After: "PT1M"} },
+	} {
+		m := everything(t)
+		change(m)
+		found := false
+		for _, f := range m.check() {
+			found = found || strings.Contains(f.Message, want)
+		}
+		if !found {
+			t.Errorf("%q is not among %v", want, m.check())
+		}
+	}
+}
+
+// The files of GovStack's own tests and of other designers are read as they are.
+func TestOtherToolsFiles(t *testing.T) {
+	names, err := os.ReadDir("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		raw, err := os.ReadFile("testdata/" + name.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := readBPMN(bytes.NewReader(raw))
+		if err != nil {
+			t.Errorf("%s: %v", name.Name(), err)
+			continue
+		}
+		if faults := m.check(); len(faults) > 0 {
+			t.Errorf("%s: %v", name.Name(), faults)
+		}
+	}
+}

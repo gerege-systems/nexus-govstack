@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.workflow",
+  "type": "external",
+  "name": "Workflow",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://workflow.example.mn/",
+    "sso_client_id": "app_gerege_workflow",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://workflow.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://workflow.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "workflow.manage",
+      "name": "Manage Workflow",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "workflow_home",
+      "label": "Workflow",
+      "labels": {
+        "mn": "Workflow"
+      },
+      "external_url": "https://workflow.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

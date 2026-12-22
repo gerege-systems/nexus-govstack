@@ -1,0 +1,413 @@
+package main
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// drawn makes a model of elements, "type:id", and arrows, "a>b" with a condition
+// after a space. x.y is y inside the sub-process x.
+func drawn(t *testing.T, elements, arrows string, more func(*Model)) *Model {
+	t.Helper()
+	m := &Model{Key: "p", Name: "P", Executable: true}
+	for i, text := range strings.Fields(elements) {
+		kind, id, _ := strings.Cut(text, ":")
+		parent := ""
+		if up, _, nested := strings.Cut(id, "."); nested {
+			parent = up
+		}
+		m.Nodes = append(m.Nodes, &Node{ID: id, Type: kind, Parent: parent, X: i * 100, Y: 100, W: 80, H: 60})
+	}
+	for i, text := range strings.Split(arrows, "\n") {
+		way, condition, _ := strings.Cut(strings.TrimSpace(text), " ")
+		if way == "" {
+			continue
+		}
+		from, to, _ := strings.Cut(way, ">")
+		m.Flows = append(m.Flows, &Flow{ID: fmt.Sprintf("f%d", i), From: from, To: to, Condition: condition})
+	}
+	m.index()
+	if more != nil {
+		more(m)
+		m.index()
+	}
+	if faults := m.check(); len(faults) > 0 {
+		t.Fatalf("the model is not valid: %v", faults)
+	}
+	return m
+}
+
+func script(m *Model, id, text string) { m.byID[id].Script = text }
+
+// begun runs a process from its start with these values.
+func begun(t *testing.T, m *Model, vars map[string]any) *running {
+	t.Helper()
+	n := 0
+	x := &running{m: m, st: begin(m), now: time.Now(), newID: func() string { n++; return fmt.Sprintf("w%d", n) }, started: map[string]any{}}
+	if vars != nil {
+		x.st.Scopes[root].Vars = vars
+	}
+	x.spawn(m.plainStart("").ID, root)
+	x.on(t)
+	return x
+}
+
+func (x *running) on(t *testing.T) {
+	t.Helper()
+	if err := x.run(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (x *running) at() []string {
+	out := []string{}
+	for _, t := range x.st.Tokens {
+		out = append(out, t.Node+"/"+t.For)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (x *running) value(name string) any { return x.st.Scopes[root].Vars[name] }
+
+func (x *running) standsAt(t *testing.T, want ...string) {
+	t.Helper()
+	if got := x.at(); !slices.Equal(got, want) {
+		t.Fatalf("it stands at %v and not at %v; values %v; ended %q %s", got, want, x.st.Scopes[root].Vars, x.ended, x.error)
+	}
+}
+
+func (x *running) isOver(t *testing.T, how string) {
+	t.Helper()
+	if x.ended != how {
+		t.Fatalf("it is %q and not %q: it stands at %v, %s; values %v", x.ended, how, x.at(), x.error, x.st.Scopes[root].Vars)
+	}
+}
+
+// do finishes the work of the first token that stands in an element.
+func (x *running) do(t *testing.T, node string, extra, plain map[string]any) {
+	t.Helper()
+	for _, k := range x.st.Tokens {
+		if k.Node == node {
+			if err := x.answered(k, extra, plain); err != nil {
+				t.Fatal(err)
+			}
+			x.on(t)
+			return
+		}
+	}
+	t.Fatalf("nothing stands in %s but %v", node, x.at())
+}
+
+func (x *running) come(t *testing.T, node string, values map[string]any) {
+	t.Helper()
+	for _, w := range x.st.Waits {
+		if w.Node == node {
+			if err := x.happened(w, values); err != nil {
+				t.Fatal(err)
+			}
+			x.on(t)
+			return
+		}
+	}
+	t.Fatalf("nothing waits at %s", node)
+}
+
+func TestGateways(t *testing.T) {
+	m := drawn(t, "startEvent:s exclusiveGateway:x scriptTask:big scriptTask:small exclusiveGateway:j parallelGateway:fork userTask:a userTask:b parallelGateway:join endEvent:e", `
+		s>x
+		x>big amount > 100
+		x>small
+		big>j
+		small>j
+		j>fork
+		fork>a
+		fork>b
+		a>join
+		b>join
+		join>e`, func(m *Model) {
+		m.byID["x"].Default = "f3"
+		script(m, "big", "vars.size = 'big'")
+		script(m, "small", "vars.size = 'small'; vars.seen = amount")
+	})
+	x := begun(t, m, map[string]any{"amount": 500.0})
+	if x.value("size") != "big" {
+		t.Errorf("the condition took the wrong way: %v", x.value("size"))
+	}
+	x.standsAt(t, "a/task", "b/task")
+	x.do(t, "a", nil, nil)
+	x.standsAt(t, "b/task", "join/join")
+	x.do(t, "b", nil, nil)
+	x.isOver(t, "completed")
+	if x = begun(t, m, map[string]any{"amount": 5.0}); x.value("size") != "small" || x.value("seen") != 5.0 {
+		t.Errorf("the default flow was not taken: %v", x.st.Scopes[root].Vars)
+	}
+	// Two tokens by one arrow are not one by each.
+	two := drawn(t, "startEvent:s parallelGateway:f task:a task:b exclusiveGateway:one userTask:u parallelGateway:join endEvent:e", `
+		s>f
+		f>a
+		f>b
+		f>u
+		a>one
+		b>one
+		one>join
+		u>join
+		join>e`, nil)
+	y := begun(t, two, nil)
+	y.standsAt(t, "join/join", "join/join", "u/task")
+	y.do(t, "u", nil, nil)
+	y.standsAt(t, "join/join")
+}
+
+func TestAnInclusiveJoinWaitsForWhatCanStillCome(t *testing.T) {
+	m := drawn(t, "startEvent:s inclusiveGateway:i userTask:a userTask:b userTask:c inclusiveGateway:join endEvent:e", `
+		s>i
+		i>a vars.a
+		i>b vars.b
+		i>c vars.c
+		a>join
+		b>join
+		c>join
+		join>e`, nil)
+	x := begun(t, m, map[string]any{"a": true, "b": true, "c": false})
+	x.standsAt(t, "a/task", "b/task")
+	x.do(t, "a", nil, nil)
+	x.standsAt(t, "b/task", "join/join")
+	x.do(t, "b", nil, nil)
+	x.isOver(t, "completed")
+	x = begun(t, m, map[string]any{"c": true})
+	x.do(t, "c", nil, nil)
+	x.isOver(t, "completed")
+	x = begun(t, m, map[string]any{})
+	x.standsAt(t, "i/repair") // no way out
+}
+
+func TestAnEventGatewayTakesTheFirst(t *testing.T) {
+	m := drawn(t, "startEvent:s eventBasedGateway:g intermediateCatchEvent:paid intermediateCatchEvent:late scriptTask:yes scriptTask:no endEvent:e", `
+		s>g
+		g>paid
+		g>late
+		paid>yes
+		late>no
+		yes>e
+		no>e`, func(m *Model) {
+		m.byID["paid"].Event = &Event{Kind: kindMessage, Name: "paid", Key: "invoice"}
+		m.byID["late"].Event = &Event{Kind: kindTimer, After: "P3D"}
+		script(m, "yes", "vars.got = amount")
+		script(m, "no", "vars.got = 'late'")
+	})
+	x := begun(t, m, map[string]any{"invoice": 7.0})
+	if len(x.st.Waits) != 2 || x.st.Waits[0].Key != "7" || time.Until(x.st.Waits[1].Due) < 71*time.Hour {
+		t.Fatalf("it waits for %+v", x.st.Waits)
+	}
+	x.come(t, "paid", map[string]any{"amount": 90.0})
+	x.isOver(t, "completed")
+	if x.value("got") != 90.0 || len(x.st.Waits) != 0 {
+		t.Errorf("it got %v and waits for %v", x.value("got"), x.st.Waits)
+	}
+	x = begun(t, m, map[string]any{"invoice": "7"})
+	x.come(t, "late", map[string]any{})
+	if x.isOver(t, "completed"); x.value("got") != "late" {
+		t.Errorf("it got %v", x.value("got"))
+	}
+}
+
+func TestSubProcessesSeeTheirParent(t *testing.T) {
+	m := drawn(t, "startEvent:s subProcess:sub startEvent:sub.s scriptTask:sub.t userTask:sub.u endEvent:sub.e endEvent:e boundaryEvent:late scriptTask:l endEvent:e2", `
+		s>sub
+		sub.s>sub.t
+		sub.t>sub.u
+		sub.u>sub.e
+		sub>e
+		late>l
+		l>e2`, func(m *Model) {
+		m.byID["sub"].Inputs = []Value{{"mine", "total * 2"}}
+		m.byID["sub"].Outputs = []Value{{"given", "mine + 1"}}
+		script(m, "sub.t", "vars.mine += 1; vars.total = 5; vars.fresh = true")
+		script(m, "l", "vars.late = true")
+		m.byID["late"].AttachedTo, m.byID["late"].Event = "sub", &Event{Kind: kindTimer, After: "PT1H"}
+	})
+	x := begun(t, m, map[string]any{"total": 10.0})
+	x.standsAt(t, "sub.u/task", "sub/scope")
+	if x.value("total") != 5.0 || x.value("mine") != nil || x.value("fresh") != true {
+		t.Errorf("the values are %v", x.st.Scopes[root].Vars)
+	}
+	x.do(t, "sub.u", nil, nil)
+	x.isOver(t, "completed")
+	if x.value("given") != 22.0 {
+		t.Errorf("the sub-process gave %v", x.value("given"))
+	}
+	x = begun(t, m, map[string]any{"total": 10.0})
+	x.effects = nil
+	x.come(t, "late", nil)
+	x.isOver(t, "completed")
+	if x.value("late") != true || x.value("given") != nil || len(x.effects) != 1 || x.effects[0].kind != "drop" || len(x.st.Scopes) != 1 {
+		t.Errorf("an interrupted sub-process leaves %v, %v", x.st.Scopes, x.effects)
+	}
+}
+
+func TestLoops(t *testing.T) {
+	m := drawn(t, "startEvent:s userTask:ask endEvent:e", "s>ask\nask>e", func(m *Model) {
+		m.byID["ask"].Loop = &Loop{Over: "people", Item: "who", Collect: "({who: who, says: vars.says})", Into: "answers"}
+		m.byID["ask"].Outputs = []Value{{"says", "form.says"}}
+		m.byID["ask"].Task = &Task{Assignee: "=who"}
+	})
+	x := begun(t, m, map[string]any{"people": []any{"a", "b", "c"}})
+	x.standsAt(t, "ask/scope", "ask/task", "ask/task", "ask/task")
+	if got := x.effects[1].job.(taskJob).Assignee; got != "b" {
+		t.Errorf("the second is asked of %s", got)
+	}
+	for _, says := range []string{"x", "y", "z"} {
+		for _, k := range x.st.Tokens {
+			if k.Round {
+				if err := x.answered(k, map[string]any{"form": map[string]any{"says": says}}, nil); err != nil {
+					t.Fatal(err)
+				}
+				x.on(t)
+				break
+			}
+		}
+	}
+	x.isOver(t, "completed")
+	if want := []any{map[string]any{"who": "a", "says": "x"}, map[string]any{"who": "b", "says": "y"}, map[string]any{"who": "c", "says": "z"}}; !reflect.DeepEqual(x.value("answers"), want) {
+		t.Errorf("it collected %v", x.value("answers"))
+	}
+
+	m.byID["ask"].Loop.Sequential, m.byID["ask"].Loop.Until = true, "vars.says === 'enough'"
+	x = begun(t, m, map[string]any{"people": []any{"a", "b", "c"}})
+	x.standsAt(t, "ask/scope", "ask/task")
+	first := x.st.Tokens[1]
+	if err := x.answered(first, map[string]any{"form": map[string]any{"says": "enough"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	x.on(t)
+	x.isOver(t, "completed")
+	if x = begun(t, m, map[string]any{"people": []any{}}); x.ended != "completed" || len(x.value("answers").([]any)) != 0 {
+		t.Errorf("a loop over nothing: %v", x.at())
+	}
+	if x = begun(t, m, map[string]any{"people": "many"}); x.at()[0] != "ask/repair" {
+		t.Errorf("a loop over a text: %v", x.at())
+	}
+}
+
+func TestErrorsGoToWhoeverTakesThem(t *testing.T) {
+	m := drawn(t, "startEvent:s subProcess:sub startEvent:sub.s scriptTask:sub.t endEvent:sub.e endEvent:sub.bad exclusiveGateway:sub.x endEvent:e boundaryEvent:poor boundaryEvent:any endEvent:e2 endEvent:e3", `
+		s>sub
+		sub.s>sub.t
+		sub.t>sub.x
+		sub.x>sub.e money > 0
+		sub.x>sub.bad
+		sub>e
+		poor>e2
+		any>e3`, func(m *Model) {
+		m.byID["sub.x"].Default = "f5"
+		m.byID["sub.bad"].Event = &Event{Kind: kindError, Name: "POOR"}
+		script(m, "sub.t", "if (money > 100) throw {code: 'RICH', message: 'too much'}; if (money > 50) nothing.here()")
+		m.byID["poor"].AttachedTo, m.byID["poor"].Event, m.byID["poor"].Outputs = "sub", &Event{Kind: kindError, Name: "POOR"}, []Value{{"why", "'poor'"}}
+		m.byID["any"].AttachedTo, m.byID["any"].Event, m.byID["any"].Outputs = "sub", &Event{Kind: kindError}, []Value{{"why", "error.code + ' ' + error.message"}}
+	})
+	for money, want := range map[float64]any{1: nil, 0: "poor", 200: "RICH too much"} {
+		x := begun(t, m, map[string]any{"money": money})
+		if x.isOver(t, "completed"); x.value("why") != want {
+			t.Errorf("with %v: %v, want %v", money, x.value("why"), want)
+		}
+	}
+	if x := begun(t, m, map[string]any{"money": 60.0}); !strings.HasPrefix(asText(x.value("why")), "SCRIPT ReferenceError") {
+		t.Errorf("a broken script: %v", x.value("why"))
+	}
+
+	// Without anybody to take it, an error end fails the process, and anything
+	// else waits to be repaired.
+	alone := drawn(t, "startEvent:s scriptTask:t endEvent:e", "s>t\nt>e", func(m *Model) {
+		script(m, "t", "if (!vars.ok) throw new Error('no')")
+		m.byID["e"].Event = &Event{Kind: kindError, Name: "BAD"}
+	})
+	x := begun(t, alone, nil)
+	x.standsAt(t, "t/repair")
+	x.st.set(root, "ok", true)
+	x.again(x.st.Tokens[0])
+	x.on(t)
+	if x.isOver(t, "failed"); x.code != "BAD" {
+		t.Errorf("it failed with %s", x.code)
+	}
+}
+
+func TestATerminateEndStopsTheRest(t *testing.T) {
+	m := drawn(t, "startEvent:s parallelGateway:f userTask:slow task:quick endEvent:all endEvent:e", "s>f\nf>slow\nf>quick\nslow>e\nquick>all", func(m *Model) {
+		m.byID["all"].Event = &Event{Kind: kindTerminate}
+	})
+	x := begun(t, m, nil)
+	if x.isOver(t, "completed"); len(x.st.Tokens) != 0 || x.effects[len(x.effects)-1].kind != "drop" {
+		t.Errorf("left are %v, %v", x.at(), x.effects)
+	}
+}
+
+func TestAReminderDoesNotEndTheTask(t *testing.T) {
+	m := drawn(t, "startEvent:s userTask:u endEvent:e boundaryEvent:remind sendTask:mail endEvent:e2", "s>u\nu>e\nremind>mail\nmail>e2", func(m *Model) {
+		m.byID["remind"].AttachedTo, m.byID["remind"].KeepsRunning, m.byID["remind"].Event = "u", true, &Event{Kind: kindTimer, Every: "R2/P1D"}
+		m.byID["mail"].Event, m.byID["mail"].Send = &Event{Kind: kindMessage, Name: "remind"}, &Send{Connection: "messaging", Path: "/v1/messages"}
+	})
+	x := begun(t, m, nil)
+	due := x.st.Waits[0].Due
+	x.come(t, "remind", nil)
+	x.standsAt(t, "mail/call", "u/task")
+	if next := x.st.Waits[0].Due; next.Sub(due) < 23*time.Hour {
+		t.Errorf("the next reminder is at %v, after %v", next, due)
+	}
+	x.come(t, "remind", nil)
+	if len(x.st.Waits) != 0 {
+		t.Errorf("a third reminder would come: %+v", x.st.Waits[0])
+	}
+	x.do(t, "mail", nil, nil)
+	x.do(t, "u", nil, nil)
+	x.standsAt(t, "mail/call")
+}
+
+func TestAProcessThatNeverWaitsIsStopped(t *testing.T) {
+	m := drawn(t, "startEvent:s task:a exclusiveGateway:x endEvent:e", "s>a\na>x\nx>a true\nx>e", func(m *Model) { m.byID["x"].Default = "f3" })
+	if x := begun(t, m, nil); x.at()[0] != "a/repair" && x.at()[0] != "x/repair" {
+		t.Errorf("it stands at %v", x.at())
+	}
+	for name, text := range map[string]string{"time": "for (;;) {}", "memory": "var a = []; for (;;) a.push(new Array(1000).join('x') + a.length)", "depth": "(function f() { f() })()"} {
+		began := time.Now()
+		if _, _, err := run(scriptOf(text), nil, nil); err == nil || time.Since(began) > 3*time.Second {
+			t.Errorf("%s: %v after %v", name, err, time.Since(began))
+		}
+	}
+	for _, text := range []string{"require('fs')", "process.exit(1)", "fetch('http://localhost')"} {
+		if _, _, err := run(scriptOf(text), nil, nil); err == nil {
+			t.Errorf("%s did something", text)
+		}
+	}
+}
+
+func TestTimes(t *testing.T) {
+	now := time.Date(2026, 1, 31, 10, 0, 0, 0, time.UTC)
+	for text, want := range map[string]string{"PT90M": "2026-01-31T11:30:00Z", "P1M": "2026-03-03T10:00:00Z", "P1Y2M3DT4H5M6S": "2027-04-03T14:05:06Z", "P2W": "2026-02-14T10:00:00Z",
+		"2026-12-31": "2026-12-31T00:00:00Z", "2026-12-31T09:00:00+08:00": "2026-12-31T01:00:00Z", "2026-12-31T09:00": "2026-12-31T09:00:00Z"} {
+		if at, err := moment(text, now); err != nil || at.UTC().Format(time.RFC3339) != want {
+			t.Errorf("%s is %v %v, want %s", text, at, err, want)
+		}
+	}
+	for _, text := range []string{"", "P", "PT", "P1DT", "P1.5D", "tomorrow", "2026-13-01"} {
+		if at, err := moment(text, now); err == nil {
+			t.Errorf("%q is %v", text, at)
+		}
+	}
+	zone = time.FixedZone("UB", 8*3600)
+	defer func() { zone = time.UTC }()
+	for text, want := range map[string]string{"0 9 * * 1-5": "2026-02-02T01:00:00Z", "R/PT1H": "2026-01-31T11:00:00Z", "R3/P1D": "2026-02-01T10:00:00Z"} {
+		if at, _, err := cycle(text, now, -1); err != nil || at.UTC().Format(time.RFC3339) != want {
+			t.Errorf("%s is next at %v %v, want %s", text, at.UTC(), err, want)
+		}
+	}
+	for _, text := range []string{"", "R/PT1S", "R0/P1D", "* * *", "@every 1s", "TZ=UTC 0 9 * * *", "0 0 31 2 *"} {
+		if at, _, err := cycle(text, now, -1); err == nil {
+			t.Errorf("%q is at %v", text, at)
+		}
+	}
+}

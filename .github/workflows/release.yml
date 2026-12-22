@@ -57,7 +57,7 @@ jobs:
             -t "$IMAGE:$VERSION" .
           docker push "$IMAGE:$VERSION"
           # Each building block is an image of its own; the sample is not one.
-          for block in messaging consent identity esignature registries; do
+          for block in messaging consent identity esignature registries workflow; do
             docker build --pull -f apps/Dockerfile --build-arg BLOCK="$block" \
               --label org.opencontainers.image.version="$VERSION" \
               --label org.opencontainers.image.revision="$GITHUB_SHA" \

@@ -1,0 +1,5154 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Workflow",
+    "version": "0.1.0",
+    "description": "GovStack's Workflow building block: it runs processes that are drawn in BPMN 2.0. /processes and /instances are GovStack's API; /v1 is what its requirements ask for besides, and /scim/v2 provisions people and groups. The block announces instance.changed and task.created.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "paths": {
+    "/processes": {
+      "get": {
+        "summary": "Discover processes",
+        "tags": [
+          "run"
+        ],
+        "description": "The newest version of each that is turned on. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Process"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a process",
+        "tags": [
+          "design"
+        ],
+        "description": "It is published at once. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessDefinition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Process"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/processes/{processId}": {
+      "parameters": [
+        {
+          "name": "processId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a process",
+        "tags": [
+          "run"
+        ],
+        "description": "By the id of a version, or by its key for the newest. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Process"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Publish a new version",
+        "tags": [
+          "design"
+        ],
+        "description": "Instances that run go on by the version that they began with. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessDefinition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a process",
+        "tags": [
+          "design"
+        ],
+        "description": "One that was ever run is only turned off. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/processes/{processId}/start": {
+      "parameters": [
+        {
+          "name": "processId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Start a process",
+        "tags": [
+          "run"
+        ],
+        "description": "Answers 201 at once. With wait it answers 200 with the values when the instance ends, or 202 when it has not by then. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "For how many seconds",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "With the same one the same system gets the instance that it started, and not another",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartProcessPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Ended, when it was waited for",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not ended in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/instances": {
+      "get": {
+        "summary": "List instances",
+        "tags": [
+          "run"
+        ],
+        "description": "The newest first, at most 1000. As GovStack's tests spell it. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "processId",
+            "in": "query",
+            "required": false,
+            "description": "An id of a version, or a key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "suspended",
+                "failed",
+                "completed",
+                "stopped"
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The initTime of the last one on the page before",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Instance"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/instances/": {
+      "get": {
+        "summary": "List instances",
+        "tags": [
+          "run"
+        ],
+        "description": "The newest first, at most 1000. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "processId",
+            "in": "query",
+            "required": false,
+            "description": "An id of a version, or a key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "suspended",
+                "failed",
+                "completed",
+                "stopped"
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The initTime of the last one on the page before",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Instance"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/instances/{instanceId}": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read how an instance is doing",
+        "tags": [
+          "run"
+        ],
+        "description": "Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/instances/{instanceId}/stop": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Stop an instance",
+        "tags": [
+          "run"
+        ],
+        "description": "What it called and asked is stopped with it. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Stopped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances/{instanceId}/values": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read an instance's values",
+        "tags": [
+          "run"
+        ],
+        "description": "Only for the system that started it. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "values"
+                  ],
+                  "properties": {
+                    "values": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change values of an instance",
+        "tags": [
+          "manage"
+        ],
+        "description": "Null takes one away. The log has their names. Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "values"
+                ],
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "changed"
+                  ],
+                  "properties": {
+                    "changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/messages": {
+      "post": {
+        "summary": "Send a message",
+        "tags": [
+          "run"
+        ],
+        "description": "It is for the one instance that waits for its name and key, or starts the process that begins with it. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "Which instance: the value of its key"
+                  },
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "keepSeconds": {
+                    "type": "integer",
+                    "description": "How long it is kept for one that does not wait yet",
+                    "maximum": 604800
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "instance",
+                    "kept"
+                  ],
+                  "properties": {
+                    "instance": {
+                      "type": "string",
+                      "description": "What took it"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/signals": {
+      "post": {
+        "summary": "Send a signal",
+        "tags": [
+          "run"
+        ],
+        "description": "It is for everybody who waits for it. Permission: workflow.run.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "instances"
+                  ],
+                  "properties": {
+                    "instances": {
+                      "type": "integer",
+                      "description": "How many it reached"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/processes": {
+      "get": {
+        "summary": "List processes",
+        "tags": [
+          "design"
+        ],
+        "description": "With drafts, and those that are turned off. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "processes"
+                  ],
+                  "properties": {
+                    "processes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Kept"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save a new draft",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Model"
+              }
+            },
+            "application/xml": {}
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checked"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/check": {
+      "post": {
+        "summary": "Check a process",
+        "tags": [
+          "design"
+        ],
+        "description": "Nothing is saved. BPMN comes back as the designer has it. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Model"
+              }
+            },
+            "application/xml": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "model",
+                    "faults"
+                  ],
+                  "properties": {
+                    "model": {
+                      "$ref": "#/components/schemas/Model"
+                    },
+                    "faults": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Fault"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/processes/{key}": {
+      "parameters": [
+        {
+          "name": "key",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a process with its draft",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Turn a process on or off",
+        "tags": [
+          "design"
+        ],
+        "description": "And say who may start it, and how long what is ended is kept. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "starters": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "keepDays": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a process",
+        "tags": [
+          "design"
+        ],
+        "description": "Only one that never ran. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/processes/{key}/draft": {
+      "parameters": [
+        {
+          "name": "key",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Save the draft",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Model"
+              }
+            },
+            "application/xml": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checked"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/processes/{key}/publish": {
+      "parameters": [
+        {
+          "name": "key",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Publish the draft",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "version"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/processes/{key}/bpmn": {
+      "parameters": [
+        {
+          "name": "key",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a process as a BPMN 2.0 file",
+        "tags": [
+          "design"
+        ],
+        "description": "The draft, or a version. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/xml": {}
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/triggers": {
+      "get": {
+        "summary": "List what starts processes by themselves",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "triggers"
+                  ],
+                  "properties": {
+                    "triggers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Trigger"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Start a process at a time, or after another",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "nextAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/triggers/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a trigger",
+        "tags": [
+          "design"
+        ],
+        "description": "Not one of a diagram: that is changed there. Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "nextAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a trigger",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/connections": {
+      "get": {
+        "summary": "List the systems that processes call",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "connections"
+                  ],
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Connection"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/connections/{name}": {
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Save a connection",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "name"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a connection",
+        "tags": [
+          "design"
+        ],
+        "description": "Permission: workflow.design.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/overview": {
+      "get": {
+        "summary": "See how everything is doing",
+        "tags": [
+          "manage"
+        ],
+        "description": "Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances": {
+      "get": {
+        "summary": "List instances with their number",
+        "tags": [
+          "manage"
+        ],
+        "description": "Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "processId",
+            "in": "query",
+            "required": false,
+            "description": "An id of a version, or a key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "suspended",
+                "failed",
+                "completed",
+                "stopped"
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The initTime of the last one on the page before",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "count",
+                    "instances"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "instances": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Instance"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances/{instanceId}": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Look into an instance",
+        "tags": [
+          "manage"
+        ],
+        "description": "Its values, where it stands, and what happened. That somebody looked is logged. Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inspected"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances/{instanceId}/suspend": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Suspend an instance",
+        "tags": [
+          "manage"
+        ],
+        "description": "Its timers, calls and tasks wait. Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances/{instanceId}/resume": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Let an instance go on",
+        "tags": [
+          "manage"
+        ],
+        "description": "Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/instances/{instanceId}/retry": {
+      "parameters": [
+        {
+          "name": "instanceId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Try again what went wrong",
+        "tags": [
+          "manage"
+        ],
+        "description": "Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "One place. All that are stuck, when it is left out"
+                  },
+                  "skip": {
+                    "type": "boolean",
+                    "description": "Go on as if it had been done"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/log": {
+      "get": {
+        "summary": "Read the log",
+        "tags": [
+          "manage"
+        ],
+        "description": "The newest 100 lines first. Permission: workflow.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "process",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "instance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The id of the last line on the page before",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "log"
+                  ],
+                  "properties": {
+                    "log": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Line"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/tasks": {
+      "get": {
+        "summary": "List tasks of a person",
+        "tags": [
+          "tasks"
+        ],
+        "description": "Theirs, and those of their groups that nobody has taken. Permission: workflow.tasks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "process",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "closed",
+            "in": "query",
+            "required": false,
+            "description": "Those that are done",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "tasks"
+                  ],
+                  "properties": {
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Task"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a task with its form",
+        "tags": [
+          "tasks"
+        ],
+        "description": "Permission: workflow.tasks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/claim": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Take a task of a group",
+        "tags": [
+          "tasks"
+        ],
+        "description": "Permission: workflow.tasks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/release": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Give a task back to its group",
+        "tags": [
+          "tasks"
+        ],
+        "description": "Permission: workflow.tasks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/complete": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Finish a task",
+        "tags": [
+          "tasks"
+        ],
+        "description": "Permission: workflow.tasks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "description": "Of its fields",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskWhole"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/ServiceProviderConfig": {
+      "get": {
+        "summary": "What of SCIM there is",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/ResourceTypes": {
+      "get": {
+        "summary": "What SCIM keeps here",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Users": {
+      "get": {
+        "summary": "List users",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "One comparison, like userName eq \"bat\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a user",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Users/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a user",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace a user",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a user",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a user",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Groups": {
+      "get": {
+        "summary": "List groups",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "One comparison, like displayName eq \"clerks\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          },
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a group",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Groups/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a group",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace a group",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a group",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a group",
+        "tags": [
+          "people"
+        ],
+        "description": "Permission: workflow.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-WorkflowBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Property": {
+        "type": "object",
+        "required": [
+          "code",
+          "value"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "value": {}
+        }
+      },
+      "ProcessDefinition": {
+        "type": "object",
+        "required": [
+          "name",
+          "processBody"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "None",
+              "Private",
+              "Public"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "isExecutable": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "processBody": {
+            "type": "array",
+            "description": "Of one process {\"code\":\"bpmn\"} with its BPMN 2.0 file. In the list the fields that its start asks for, with their types",
+            "items": {
+              "$ref": "#/components/schemas/Property"
+            }
+          }
+        }
+      },
+      "Process": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProcessDefinition"
+          },
+          {
+            "type": "object",
+            "description": "The definition is there twice: GovStack's document has it inside, and its tests look for it outside.",
+            "required": [
+              "id",
+              "key",
+              "processDefinition"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Of this version",
+                "format": "uuid"
+              },
+              "key": {
+                "type": "string",
+                "description": "The process's id in BPMN, which is the same for all its versions"
+              },
+              "processDefinition": {
+                "$ref": "#/components/schemas/ProcessDefinition"
+              }
+            }
+          }
+        ]
+      },
+      "StartProcessPayload": {
+        "type": "object",
+        "properties": {
+          "processStartedBy": {
+            "type": "string",
+            "description": "Who starts it, by their user name. The header X-WorkflowBB-User comes before it"
+          },
+          "InstanceValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Property"
+            }
+          },
+          "values": {
+            "type": "object",
+            "description": "The same as an object, with values of any kind",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Instance": {
+        "type": "object",
+        "required": [
+          "id",
+          "processRef",
+          "process",
+          "version",
+          "initTime",
+          "lastChangeTime",
+          "state",
+          "suspended",
+          "ended"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "processRef": {
+            "type": "string",
+            "description": "The version that it runs by",
+            "format": "uuid"
+          },
+          "process": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "initTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastChangeTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "description": "failed can be ended or not: one that waits to be repaired goes on when it is",
+            "enum": [
+              "running",
+              "suspended",
+              "failed",
+              "completed",
+              "stopped"
+            ]
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "ended": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "description": "Only for the system that started it"
+          },
+          "values": {
+            "type": "object",
+            "description": "Only of one that was waited for, or looked at by who may manage",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Value": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "A JavaScript expression"
+          }
+        }
+      },
+      "Field": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "yes-no",
+              "date",
+              "choice"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "timer",
+              "message",
+              "signal",
+              "error",
+              "terminate"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Of the message or the signal; an error's code"
+          },
+          "key": {
+            "type": "string",
+            "description": "An expression that says which of several waiting instances a message is for"
+          },
+          "at": {
+            "type": "string",
+            "description": "A moment"
+          },
+          "after": {
+            "type": "string",
+            "description": "A duration, PT15M"
+          },
+          "every": {
+            "type": "string",
+            "description": "R3/PT10M, or a cron line"
+          }
+        }
+      },
+      "Node": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "x",
+          "y"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Its name in BPMN, such as userTask"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The sub-process that it is in"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "w": {
+            "type": "integer"
+          },
+          "h": {
+            "type": "integer"
+          },
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "attachedTo": {
+            "type": "string"
+          },
+          "keepsRunning": {
+            "type": "boolean"
+          },
+          "default": {
+            "type": "string",
+            "description": "The flow that is taken when no condition holds"
+          },
+          "script": {
+            "type": "string"
+          },
+          "call": {
+            "type": "object",
+            "required": [
+              "connection",
+              "method",
+              "path"
+            ],
+            "properties": {
+              "connection": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "GET",
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "After = an expression"
+              },
+              "headers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Value"
+                }
+              },
+              "body": {
+                "type": "string",
+                "description": "An expression"
+              },
+              "retries": {
+                "type": "integer",
+                "maximum": 20
+              },
+              "timeout": {
+                "type": "integer",
+                "description": "In seconds",
+                "maximum": 60
+              }
+            }
+          },
+          "send": {
+            "type": "object",
+            "description": "Where a message goes. Without a connection it is for the processes here",
+            "properties": {
+              "connection": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "assignee": {
+                "type": "string"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "due": {
+                "type": "string"
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          },
+          "calls": {
+            "type": "string",
+            "description": "The process of a call activity"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            }
+          },
+          "loop": {
+            "type": "object",
+            "required": [
+              "over"
+            ],
+            "properties": {
+              "over": {
+                "type": "string",
+                "description": "An expression: a list, or how many times"
+              },
+              "item": {
+                "type": "string"
+              },
+              "sequential": {
+                "type": "boolean"
+              },
+              "collect": {
+                "type": "string"
+              },
+              "into": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Flow": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Nothing for a sequence flow",
+            "enum": [
+              "",
+              "association",
+              "message"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string",
+            "description": "An expression"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "Model": {
+        "type": "object",
+        "description": "A process as the designer has it. BPMN can be sent in its place, as application/xml.",
+        "required": [
+          "key",
+          "name",
+          "isExecutable",
+          "nodes",
+          "flows"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "isExecutable": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            }
+          }
+        }
+      },
+      "Fault": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Checked": {
+        "type": "object",
+        "required": [
+          "key",
+          "faults"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "faults": {
+            "type": "array",
+            "description": "What keeps it from being published",
+            "items": {
+              "$ref": "#/components/schemas/Fault"
+            }
+          }
+        }
+      },
+      "Kept": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "enabled",
+          "starters",
+          "keepDays",
+          "version"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "starters": {
+            "type": "array",
+            "description": "Groups whose people may start it. None is everybody",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keepDays": {
+            "type": "integer",
+            "description": "How long an ended instance is kept. 0 is for ever"
+          },
+          "version": {
+            "type": "integer",
+            "description": "0 when it is only a draft"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "running": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "ended": {
+            "type": "integer"
+          },
+          "draftIsNewer": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KeptWhole": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Kept"
+          },
+          {
+            "type": "object",
+            "required": [
+              "draft",
+              "faults",
+              "versions"
+            ],
+            "properties": {
+              "draft": {
+                "$ref": "#/components/schemas/Model"
+              },
+              "faults": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Fault"
+                }
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "publishedBy": {
+                      "type": "string"
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "TriggerIn": {
+        "type": "object",
+        "required": [
+          "process"
+        ],
+        "properties": {
+          "process": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string",
+            "description": "A moment. One of at, every and after"
+          },
+          "every": {
+            "type": "string",
+            "description": "R/PT1H, or a cron line"
+          },
+          "after": {
+            "type": "string",
+            "description": "Another process"
+          },
+          "on": {
+            "type": "string",
+            "description": "How that one ended",
+            "enum": [
+              "completed",
+              "failed",
+              "both"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "description": "What it is started with. After another process the expressions see its values",
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            }
+          }
+        }
+      },
+      "Trigger": {
+        "type": "object",
+        "required": [
+          "id",
+          "process",
+          "kind",
+          "enabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "process": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "timer",
+              "message",
+              "signal",
+              "after"
+            ]
+          },
+          "element": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of the diagram that it belongs to"
+          },
+          "name": {
+            "type": "string",
+            "description": "Of the message, the signal, or the process before"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "every": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            }
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectionIn": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "An https address, which the paths of calls come after"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Sent with each call, such as Authorization. Those from before stay, when it is left out"
+          }
+        }
+      },
+      "Connection": {
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "headers"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "description": "Only their names",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "action",
+          "actor"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "process": {
+            "type": "string"
+          },
+          "element": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "affiliation": {
+            "type": "string",
+            "description": "INSTANCE/CLASS/MEMBER of the Information Mediator"
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Inspected": {
+        "type": "object",
+        "required": [
+          "instance",
+          "model",
+          "places",
+          "log",
+          "children"
+        ],
+        "properties": {
+          "instance": {
+            "$ref": "#/components/schemas/Instance"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "startedBy": {
+            "type": "string"
+          },
+          "startedAs": {
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "token",
+                "element",
+                "for"
+              ],
+              "properties": {
+                "token": {
+                  "type": "string"
+                },
+                "element": {
+                  "type": "string"
+                },
+                "for": {
+                  "type": "string",
+                  "description": "What it stands there for",
+                  "enum": [
+                    "join",
+                    "wait",
+                    "task",
+                    "call",
+                    "child",
+                    "scope",
+                    "repair"
+                  ]
+                },
+                "error": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "waits": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Instance"
+            }
+          }
+        }
+      },
+      "Overview": {
+        "type": "object",
+        "required": [
+          "running",
+          "failed",
+          "healthy"
+        ],
+        "properties": {
+          "running": {
+            "type": "integer"
+          },
+          "suspended": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "stopped": {
+            "type": "integer"
+          },
+          "openTasks": {
+            "type": "integer"
+          },
+          "lateTasks": {
+            "type": "integer"
+          },
+          "jobs": {
+            "type": "integer"
+          },
+          "lateJobs": {
+            "type": "integer",
+            "description": "That should have been done five minutes ago"
+          },
+          "lateTimers": {
+            "type": "integer"
+          },
+          "failedTriggers": {
+            "type": "integer"
+          },
+          "healthy": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "started": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                },
+                "failed": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "all": {
+                  "type": "integer"
+                },
+                "open": {
+                  "type": "integer"
+                },
+                "failed": {
+                  "type": "integer"
+                },
+                "averageSeconds": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "instance",
+          "process",
+          "name",
+          "groups",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "process": {
+            "type": "string"
+          },
+          "element": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "done",
+              "cancelled",
+              null
+            ]
+          }
+        }
+      },
+      "TaskWhole": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "type": "object",
+            "required": [
+              "fields"
+            ],
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Field"
+                }
+              },
+              "values": {
+                "type": "object",
+                "description": "Of the fields, as far as they are known",
+                "additionalProperties": true
+              },
+              "shows": {
+                "type": "object",
+                "description": "What the process gives to look at",
+                "additionalProperties": true
+              }
+            }
+          }
+        ]
+      },
+      "ScimRef": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          },
+          "$ref": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ScimUser": {
+        "type": "object",
+        "required": [
+          "userName"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "object",
+            "properties": {
+              "formatted": {
+                "type": "string"
+              },
+              "familyName": {
+                "type": "string"
+              },
+              "givenName": {
+                "type": "string"
+              }
+            }
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimRef"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScimGroup": {
+        "type": "object",
+        "required": [
+          "displayName"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimRef"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScimList": {
+        "type": "object",
+        "required": [
+          "totalResults",
+          "Resources"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalResults": {
+            "type": "integer"
+          },
+          "startIndex": {
+            "type": "integer"
+          },
+          "itemsPerPage": {
+            "type": "integer"
+          },
+          "Resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "ScimPatch": {
+        "type": "object",
+        "required": [
+          "Operations"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "Operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "op"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "description": "add, replace or remove"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Such as active, name.givenName, or members[value eq \"…\"]"
+                },
+                "value": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

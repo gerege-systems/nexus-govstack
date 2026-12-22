@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Identity, Messaging, Consent, E-Signature, Registries тав бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Identity, Messaging, Consent, E-Signature, Registries, Workflow зургаа бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -90,6 +90,7 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | Consent | 4 тестээс 4 | Заавал байх үүргүүд ажиллаж байна, нэг зүйл нээлттэй: [apps/consent](../apps/consent/README.md), [шаардлага тус бүрээр](#consent) |
 | E-Signature | Нийтлээгүй | PDF, hash дээр e-ID аппаар гарын үсэг зуруулж, шалгаж байна. Тусгай төхөөрөмж дэх нэг удаагийн түлхүүр энд байхгүй: [apps/esignature](../apps/esignature/README.md), [шаардлага тус бүрээр](#e-signature) |
 | Registries | 57 тестээс 48 | Бүртгэл, хувилбар, эрх, түүх, солилцоо ажиллаж байна. Хүмүүсийн үүрэг, бүлэг байхгүй: [apps/registries](../apps/registries/README.md), [шаардлага тус бүрээр, мөн ес яагаад давахгүй нь](#registries) |
+| Workflow | 18 тестээс 6 | Процессыг BPMN-ээр зурж, хүн, өөр систем, мессеж, цагтай нь ажиллуулна. BPMN-ийн ховор зарим элемент байхгүй: [apps/workflow](../apps/workflow/README.md), [шаардлага тус бүрээр, мөн 12 яагаад давах боломжгүй нь](#workflow) |
 
 ### Identity
 
@@ -262,3 +263,44 @@ GovStack-ийн ес тест давахгүй:
   дараагийнх нь өмнөх утгаар нь хайгаад олохгүй.
 - `db_modify` нь "some object", "some string" гэсэн төрөлтэй схем илгээдэг. Тийм бүртгэлийг ашиглах
   боломжгүй тул хүлээж авахгүй.
+
+### Workflow
+
+[Workflow тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-workflow/blob/main/spec/6-functional-requirements.md) шаардлага, түүний нийтлэг шаардлагууд ба нотолгоо. Тестүүд
+`apps/workflow`-д бий. "Блокийн хуудас" нь админы хуудас бөгөөд түүнийг хөтөч дээр скриптээр туршсан,
+CI-д ажилладаггүй.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.1 Процессыг хуудсанд зурах, зургаас BPMN гаргах | Хангасан | `TestAModelComesBackFromBPMN`. Блокийн хуудас |
+| 6.1 Алхам, баримт, сум, эгнээ, тайлбар | Хангасан | `TestAModelComesBackFromBPMN`, `TestOtherToolsFiles`. Баримт, эгнээ, мессежийн сум, тайлбар нь BPMN-ийн адил зөвхөн зурагдана |
+| 6.1 Өргөтгөсөн элементүүд (зөвлөмж) | Хэсэгчлэн | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestWhatCannotBeRunIsRefused`. Доор үзнэ үү |
+| 6.1 Салаа: аль нэг, түрүүлсэн үйл явдал, хэд хэдэн, зэрэг (зөвлөмж) | Хангасан | `TestGateways`, `TestAnInclusiveJoinWaitsForWhatCanStillCome`, `TestAnEventGatewayTakesTheFirst` |
+| 6.1 Ямар ч програмыг алхам болгох, скрипт | Хангасан | `TestACallIsMadeOnceAndTriedAgain`, `TestAProcessThatNeverWaitsIsStopped`. Програмыг HTTPS-ээр дуудна, скрипт нь JavaScript |
+| 6.1 Эцгийнхээ утгыг хардаг дэд процесс | Хангасан | `TestSubProcessesSeeTheirParent` |
+| 6.1 Дахин ашиглах процесс, утгыг нь зааж дамжуулах | Хангасан | `TestAProcessCallsAnother`, `TestProcessesThatStartEachOtherEnd` |
+| 6.2 Процессыг, мөн зөв BPMN файлыг ажиллуулах | Хангасан | `TestGovStack`, `TestDrafts`. Ажиллахгүй элементтэй файлыг авахгүй |
+| 6.2 API-аар утгатай нь эхлүүлж дугаар авах, хүлээхгүйгээр ч, дуустал нь ч | Хангасан | `TestAnswersAtOnce`, `TestAStartThatIsRepeatedStartsOnce`. Хамгийн ихдээ 50 секунд хүлээнэ |
+| 6.2 Cron, цагаар эхлүүлэх, хуудсанд тохируулах | Хангасан | `TestTriggers`, `TestTimes`. Блокийн хуудас |
+| 6.2 Өөр процесс дууссан эсвэл гацсаны дараа эхлүүлэх | Хангасан | `TestTriggers` |
+| 6.2 Мессежийн сувагтай холбох (зөвлөмж) | Хангасан | `TestACallIsMadeOnceAndTriedAgain`. Messaging блок руу холболтоор |
+| 6.2 Байгууллага хооронд, нэгж хооронд мессеж | Хангасан | `TestMessagesFindTheirInstance`, `TestAMessageAndItsWaitDoNotMiss`, `TestSignalsReachEverybody`. Өөр байгууллага руу HTTPS-ээр. Бодит X-Road дээр туршаагүй |
+| 6.3 Бүх процессыг харах, удирдах, явц ба системийн төлөвийн самбар | Хангасан | `TestSystemsSeeOnlyWhatIsTheirs`, `TestACallIsMadeOnceAndTriedAgain`. Блокийн хуудас |
+| 6.4 Процессыг асаах, унтраах, API-д харагдах | Хангасан | `TestMessagesFindTheirInstance`, `TestGovStack`. Хаяг нь GovStack-ийн API баримтынх шиг `/processes` |
+| 6.5 Хэрэглэгч, эрх шинэчлэх, OpenIAM-тай нийцтэй | Хэсэгчлэн | `TestSCIM`, `TestTasksAreForWhoeverIsInTheGroup`. SCIM 2.0 стандартаар. OpenIAM-тай өөртэй нь туршаагүй |
+| 5.1.1 Хувийн мэдээллийг хамгаалах | Хангасан | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
+| 5.1.2 Цаг, хэрэглэгч, байгууллагатай лог | Хангасан | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
+| 5.1.4 Хэд хэдэн хуулбар нэг зүйлийг хоёр хийхгүй | Хангасан | `TestTimersAreOnTimeAndOnce`, `TestAStartThatIsRepeatedStartsOnce`. Дуудлагын дунд хуулбар унтарвал ижил `Idempotency-Key`-тэй давтагдаж болно |
+
+Хангаагүй: BPMN-ийн өргөтгөсөн элементүүдээс business rule task, event sub-process, ad-hoc
+sub-process, transaction, compensation, complex gateway, standard loop, мөн conditional, link, escalation
+үйл явдал. Бүгд зөвлөмж. Ийм элементтэй файлыг нэрийг нь хэлээд авахгүй.
+
+GovStack-ийн 18 тестээс 12 нь юу хариулснаас үл хамааран давах боломжгүй:
+
+- `start-instance`, `stop-instance`-ийн 6 нь хоёр удаа тодорхойлсон алхам ашигладаг тул тестийн хэрэгсэл
+  алийг нь ажиллуулахаа мэдэхгүй. Дээр нь GovStack-ийн API-д байхгүй `/processes/…/stop` хаягийг
+  дууддаг.
+- 4 нь хариуны талбаруудыг хэзээ ч ирэхгүй дуудлага хүлээдэг алхмаар шалгадаг тул хугацаа нь дуусдаг.
+  Түүний хайдаг бүх талбар хариунд байгаа.
+- 2 нь сая 200 хариу авсан хүсэлтээ дахин илгээгээд 400 хүлээдэг.

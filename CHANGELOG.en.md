@@ -31,4 +31,5 @@ The first open source version, under Apache 2.0.
 - The Identity building block on eidmongolia.mn (`apps/identity`).
 - The E-Signature building block on eidmongolia.mn (`apps/esignature`).
 - The Digital Registries building block (`apps/registries`).
+- The Workflow building block, with a process engine and a BPMN designer of its own (`apps/workflow`).
 - Example deployment, backup and restore scripts, and an OpenAPI document.

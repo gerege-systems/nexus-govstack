@@ -13,3 +13,4 @@ coverage.*
 /apps/identity/identity
 /apps/esignature/esignature
 /apps/registries/registries
+/apps/workflow/workflow

@@ -184,5 +184,22 @@
       "db_read.feature:15#4 User successfully obtains database information with database schema",
       "db_read.feature:5#1 User successfully obtains database information with database schema smoke type test"
     ]
+  },
+  "workflow": {
+    "repository": "https://github.com/GovStackWorkingGroup/bb-workflow",
+    "commit": "96b467556600b5df0616d196896c88135caa1a0c",
+    "tests": "test/api-suite",
+    "gateway": {
+      "port": 3334,
+      "secure": 443
+    },
+    "passing": [
+      "detail-instance.feature:5#1 A GovStack user wants to see the details of a workflow process instance",
+      "detail-process.feature:5#1 A GovStack user wants to see the details of a workflow process",
+      "list-instances.feature:16#1 Unable to retrieve a list of available workflow processes",
+      "list-instances.feature:5#1 A GovStack user wants to see a list of historical workflow process instances",
+      "list-processes.feature:16#1 Unable to retrieve a list of available workflow processes",
+      "list-processes.feature:5#1 Another GovStack user wants to see which workflow processes are available"
+    ]
   }
 }

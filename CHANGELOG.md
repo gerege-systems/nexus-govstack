@@ -30,4 +30,5 @@ Apache 2.0 лицензтэй анхны нээлттэй эхийн хувил�
 - eidmongolia.mn дээр ажиллах Identity building block (`apps/identity`).
 - eidmongolia.mn дээр ажиллах E-Signature building block (`apps/esignature`).
 - Digital Registries building block (`apps/registries`).
+- Workflow building block, өөрийн процессын хөдөлгүүр, BPMN зурагчтай (`apps/workflow`).
 - Жишээ суулгац, нөөцлөх ба сэргээх скрипт, OpenAPI баримт.

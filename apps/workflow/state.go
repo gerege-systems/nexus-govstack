@@ -1,0 +1,956 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// state is where an instance stands: its tokens, what they wait for, and the
+// values of the process and of each sub-process in it. It is kept as one sealed
+// piece, and is changed only by whoever has the instance's row locked.
+type state struct {
+	Last   int               `json:"last"` // the last number that was given to anything here
+	Tokens []*token          `json:"tokens"`
+	Scopes map[string]*scope `json:"scopes"`
+	Waits  []*wait           `json:"waits"`
+}
+
+// token is a place where the process is.
+type token struct {
+	ID    string `json:"id"`
+	Node  string `json:"node"`
+	Scope string `json:"scope"`
+	Via   string `json:"via,omitempty"`  // the flow by which it came to a join
+	For   string `json:"for,omitempty"`  // why it stands
+	Work  string `json:"work,omitempty"` // the task or the job it stands for
+	Round bool   `json:"round,omitempty"`
+	Loop  *loop  `json:"loop,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// Why a token stands.
+const (
+	forJoin   = "join"
+	forWait   = "wait"  // for one of its waits
+	forTask   = "task"  // for a person
+	forCall   = "call"  // for another system
+	forChild  = "child" // for the process it called
+	forScope  = "scope" // for what is inside it
+	forRepair = "repair"
+)
+
+type loop struct {
+	Items []any `json:"items"`
+	Next  int   `json:"next"`
+	Done  int   `json:"done"`
+	Out   []any `json:"out,omitempty"`
+}
+
+// scope holds values. The root has the process's; a sub-process and a round of
+// a loop have their own, and see those around them.
+type scope struct {
+	Parent string         `json:"parent,omitempty"`
+	Owner  string         `json:"owner,omitempty"` // the token that waits for it to end
+	Vars   map[string]any `json:"vars"`
+}
+
+const root = "0"
+
+// wait is what makes a token go on, or a boundary event happen.
+type wait struct {
+	ID    string    `json:"id"`
+	Token string    `json:"token"`
+	Node  string    `json:"node"`
+	Kind  string    `json:"kind"`
+	Name  string    `json:"name,omitempty"`
+	Key   string    `json:"key,omitempty"`
+	Due   time.Time `json:"due,omitzero"`
+	Left  int       `json:"left,omitempty"`
+}
+
+func (s *state) number() string {
+	s.Last++
+	return strconv.Itoa(s.Last)
+}
+
+func (s *state) token(id string) *token {
+	for _, t := range s.Tokens {
+		if t.ID == id {
+			return t
+		}
+	}
+	return nil
+}
+
+func (s *state) wait(id string) *wait {
+	for _, w := range s.Waits {
+		if w.ID == id {
+			return w
+		}
+	}
+	return nil
+}
+
+// vars are the values that a scope sees.
+func (s *state) vars(id string) map[string]any {
+	c := s.Scopes[id]
+	if c == nil {
+		return map[string]any{}
+	}
+	if c.Parent == "" {
+		return clone(c.Vars)
+	}
+	all := s.vars(c.Parent)
+	maps.Copy(all, c.Vars)
+	return all
+}
+
+// set writes a value where it is, or else as one of the whole process.
+func (s *state) set(id, name string, v any) {
+	for at := id; at != ""; at = s.Scopes[at].Parent {
+		c := s.Scopes[at]
+		if _, there := c.Vars[name]; there || c.Parent == "" {
+			c.Vars[name] = v
+			return
+		}
+	}
+}
+
+func (s *state) unset(id, name string) {
+	for at := id; at != ""; at = s.Scopes[at].Parent {
+		if _, there := s.Scopes[at].Vars[name]; there {
+			delete(s.Scopes[at].Vars, name)
+			return
+		}
+	}
+}
+
+func (s *state) in(id string) (out []*token) {
+	for _, t := range s.Tokens {
+		if t.Scope == id {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+const (
+	maxSteps  = 10_000
+	maxRounds = 1000
+	maxTokens = 5000
+)
+
+// step is a line of the log that comes of running.
+type step struct {
+	element, action string
+	detail          map[string]any
+}
+
+// effect is what has to be done outside the state, in the same transaction.
+type effect struct {
+	kind  string // job, task, drop
+	token string
+	work  string // the job's or the task's id
+	job   any
+	node  *Node
+}
+
+// running moves an instance until all its tokens stand. It touches nothing but
+// the state: what else is to be done is in effects.
+type running struct {
+	m       *Model
+	st      *state
+	now     time.Time
+	started map[string]any // about the instance, for scripts
+	newID   func() string
+
+	queue   []*token
+	count   int
+	steps   []step
+	effects []effect
+	ended   string // completed or failed
+	error   string
+	code    string // of the error that ended it
+}
+
+func begin(m *Model) *state {
+	return &state{Scopes: map[string]*scope{root: {Vars: map[string]any{}}}, Last: 0}
+}
+
+func (x *running) log(element, action string, detail map[string]any) {
+	x.steps = append(x.steps, step{element, action, detail})
+}
+
+func (x *running) more(extra map[string]any) map[string]any {
+	all := map[string]any{"now": x.now.UTC().Format(time.RFC3339), "instance": x.started}
+	maps.Copy(all, extra)
+	return all
+}
+
+func (x *running) eval(text, scope string, extra map[string]any) (any, error) {
+	return evaluate(text, x.st.vars(scope), x.more(extra))
+}
+
+// spawn puts a new token in an element, which is entered in its turn.
+func (x *running) spawn(node, scope string) *token {
+	t := &token{ID: x.st.number(), Node: node, Scope: scope}
+	x.st.Tokens = append(x.st.Tokens, t)
+	x.queue = append(x.queue, t)
+	return t
+}
+
+func (x *running) again(t *token) {
+	t.For, t.Work, t.Error = "", "", ""
+	x.queue = append(x.queue, t)
+}
+
+// run enters elements until there is nothing more to enter.
+func (x *running) run() error {
+	for x.ended == "" {
+		if len(x.queue) == 0 {
+			if !x.joinInclusive() {
+				return nil
+			}
+			continue
+		}
+		t := x.queue[0]
+		x.queue = x.queue[1:]
+		if x.st.token(t.ID) == nil {
+			continue
+		}
+		if x.count++; x.count > maxSteps || len(x.st.Tokens) > maxTokens {
+			x.stuck(t, thrown{"TOO_MANY_STEPS", "the process goes round without ever waiting"})
+			return nil
+		}
+		if err := x.enter(t); err != nil {
+			if err = x.trouble(t, err); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (x *running) enter(t *token) error {
+	n := x.m.byID[t.Node]
+	if n == nil {
+		return fmt.Errorf("there is no element %s", t.Node)
+	}
+	x.unwait(t.ID)
+	if n.activity() && !t.Round {
+		for _, b := range x.m.on[n.ID] {
+			if b.event(kindError) {
+				continue
+			}
+			if err := x.wait(t, b); err != nil {
+				return err
+			}
+		}
+		if n.Loop != nil {
+			return x.startLoop(t, n)
+		}
+	}
+	if n.Type != "parallelGateway" && n.Type != "inclusiveGateway" {
+		x.log(n.ID, "entered", nil)
+	}
+	switch n.Type {
+	case "scriptTask":
+		before := x.st.vars(t.Scope)
+		_, after, err := run(scriptOf(n.Script), before, x.more(nil))
+		if err != nil {
+			return err
+		}
+		set, gone := changes(before, after)
+		for name, v := range set {
+			x.st.set(t.Scope, name, v)
+		}
+		for _, name := range gone {
+			x.st.unset(t.Scope, name)
+		}
+	case "userTask":
+		return x.ask(t, n)
+	case "serviceTask":
+		return x.call(t, n)
+	case "sendTask", "intermediateThrowEvent":
+		if waits, err := x.send(t, n); waits || err != nil {
+			return err
+		}
+	case "receiveTask", "intermediateCatchEvent":
+		t.For = forWait
+		return x.wait(t, n)
+	case "callActivity":
+		values, err := x.values(n.Inputs, t.Scope, nil)
+		if err != nil {
+			return err
+		}
+		t.For, t.Work = forChild, x.newID()
+		x.effects = append(x.effects, effect{kind: "job", token: t.ID, work: t.Work, job: startJob{Process: n.Calls, Values: values}, node: n})
+		return nil
+	case "subProcess":
+		values, err := x.values(n.Inputs, t.Scope, nil)
+		if err != nil {
+			return err
+		}
+		x.open(t, values, x.m.starts(n.ID)[0].ID)
+		return nil
+	case "eventBasedGateway":
+		t.For = forWait
+		for _, f := range x.m.out[n.ID] {
+			if err := x.wait(t, x.m.byID[f.To]); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "parallelGateway":
+		if len(x.m.in[n.ID]) > 1 {
+			t.For = forJoin
+			return x.join(t, n)
+		}
+	case "inclusiveGateway":
+		if len(x.m.in[n.ID]) > 1 {
+			t.For = forJoin
+			return nil // joinInclusive sees when it can go on
+		}
+	case "endEvent":
+		return x.end(t, n)
+	}
+	return x.leave(t)
+}
+
+// open begins what is inside a token.
+func (x *running) open(t *token, values map[string]any, node string) *token {
+	t.For = forScope
+	id := x.st.number()
+	x.st.Scopes[id] = &scope{Parent: t.Scope, Owner: t.ID, Vars: values}
+	return x.spawn(node, id)
+}
+
+func (x *running) values(all []Value, scope string, extra map[string]any) (map[string]any, error) {
+	out := map[string]any{}
+	for _, v := range all {
+		value, err := x.eval(v.Value, scope, extra)
+		if err != nil {
+			return nil, named(err, v.Name)
+		}
+		out[v.Name] = value
+	}
+	return out, nil
+}
+
+// named says which value an error is about.
+func named(err error, name string) error {
+	var e thrown
+	if errors.As(err, &e) && e.Code == "SCRIPT" {
+		return thrown{e.Code, name + ": " + e.Message}
+	}
+	return err
+}
+
+// keep writes what an element answered, as its outputs say.
+func (x *running) keep(t *token, n *Node, extra map[string]any, plain map[string]any) error {
+	values := plain
+	if len(n.Outputs) > 0 {
+		var err error
+		if values, err = x.values(n.Outputs, t.Scope, extra); err != nil {
+			return err
+		}
+	}
+	for name, v := range values {
+		x.st.set(t.Scope, name, v)
+	}
+	return nil
+}
+
+func (x *running) wait(t *token, n *Node) error {
+	e := n.Event
+	w := &wait{ID: x.st.number(), Token: t.ID, Node: n.ID, Kind: e.Kind, Name: e.Name}
+	vars := x.st.vars(t.Scope)
+	switch {
+	case e.Kind == kindTimer && e.Every != "":
+		text, err := textual(e.Every, vars)
+		if err != nil {
+			return err
+		}
+		if w.Due, w.Left, err = cycle(text, x.now, -1); err != nil {
+			return thrown{"TIMER", err.Error()}
+		}
+	case e.Kind == kindTimer:
+		text, err := textual(e.At+e.After, vars)
+		if err != nil {
+			return err
+		}
+		if w.Due, err = moment(text, x.now); err != nil {
+			return thrown{"TIMER", err.Error()}
+		}
+	case e.Kind == kindMessage && e.Key != "":
+		v, err := x.eval(e.Key, t.Scope, nil)
+		if err != nil {
+			return err
+		}
+		if w.Key = asText(v); w.Key == "" {
+			return thrown{"MESSAGE", "the key of what " + n.title() + " waits for is empty"}
+		}
+	}
+	x.st.Waits = append(x.st.Waits, w)
+	return nil
+}
+
+func (x *running) unwait(token string) {
+	x.st.Waits = slices.DeleteFunc(x.st.Waits, func(w *wait) bool { return w.Token == token })
+}
+
+// happened is that what was waited for came.
+func (x *running) happened(w *wait, values map[string]any) error {
+	t, n := x.st.token(w.Token), x.m.byID[w.Node]
+	if t == nil || n == nil {
+		return fmt.Errorf("wait %s is of nothing", w.ID)
+	}
+	if n.Type == "boundaryEvent" {
+		return x.boundary(t, n, w, values)
+	}
+	if t.Node != n.ID { // it stood at an event-based gateway
+		t.Node = n.ID
+		x.log(n.ID, "entered", nil)
+	}
+	x.unwait(t.ID)
+	if err := x.keep(t, n, map[string]any{"message": values}, values); err != nil {
+		return x.trouble(t, err)
+	}
+	return x.leave(t)
+}
+
+func (x *running) boundary(t *token, n *Node, w *wait, values map[string]any) error {
+	b := &token{ID: x.st.number(), Node: n.ID, Scope: t.Scope}
+	x.st.Tokens = append(x.st.Tokens, b)
+	x.log(n.ID, "entered", nil)
+	switch {
+	case !n.KeepsRunning:
+		x.remove(t)
+		x.log(t.Node, "interrupted", map[string]any{"by": n.ID})
+	case w.Kind == kindTimer && w.Left != 1 && n.Event.Every != "":
+		text, err := textual(n.Event.Every, x.st.vars(t.Scope))
+		if err != nil {
+			return x.trouble(t, err)
+		}
+		if w.Due, _, err = cycle(text, w.Due, 1); err != nil {
+			return x.trouble(t, thrown{"TIMER", err.Error()})
+		}
+		if w.Due.Before(x.now) { // the block was not there for some rounds
+			w.Due, _, _ = cycle(text, x.now, 1)
+		}
+		if w.Left > 0 {
+			w.Left--
+		}
+	case w.Kind == kindTimer:
+		x.st.Waits = slices.DeleteFunc(x.st.Waits, func(o *wait) bool { return o == w })
+	}
+	extra := map[string]any{"message": values}
+	if w.Kind == kindError {
+		extra = values
+	}
+	if err := x.keep(b, n, extra, values); err != nil {
+		return x.trouble(b, err)
+	}
+	return x.leave(b)
+}
+
+// remove takes a token away, and everything that was going on for it.
+func (x *running) remove(t *token) {
+	x.unwait(t.ID)
+	if t.Work != "" {
+		x.effects = append(x.effects, effect{kind: "drop", token: t.ID, work: t.Work})
+	}
+	x.st.Tokens = slices.DeleteFunc(x.st.Tokens, func(o *token) bool { return o == t })
+	for id, c := range x.st.Scopes {
+		if c.Owner == t.ID {
+			x.clear(id)
+			delete(x.st.Scopes, id)
+		}
+	}
+}
+
+func (x *running) clear(scope string) {
+	for _, t := range x.st.in(scope) {
+		x.remove(t)
+	}
+}
+
+// leave goes on from an element by its arrows.
+func (x *running) leave(t *token) error {
+	n := x.m.byID[t.Node]
+	x.unwait(t.ID)
+	t.For, t.Work, t.Error, t.Loop = "", "", "", nil
+	if n.activity() {
+		x.log(n.ID, "left", nil)
+	}
+	if t.Round {
+		return x.consume(t)
+	}
+	ways, err := x.ways(t, n)
+	if err != nil {
+		return x.trouble(t, err)
+	}
+	if len(ways) == 0 {
+		return x.consume(t)
+	}
+	for i, f := range ways {
+		to := t
+		if i > 0 {
+			to = &token{ID: x.st.number(), Scope: t.Scope}
+			x.st.Tokens = append(x.st.Tokens, to)
+		}
+		to.Node, to.Via = f.To, f.ID
+		x.queue = append(x.queue, to)
+	}
+	return nil
+}
+
+func (x *running) ways(t *token, n *Node) ([]*Flow, error) {
+	var ways []*Flow
+	var other *Flow
+	for _, f := range x.m.out[n.ID] {
+		if f.ID == n.Default {
+			other = f
+			continue
+		}
+		if f.Condition != "" {
+			v, err := x.eval(f.Condition, t.Scope, nil)
+			if err != nil {
+				return nil, named(err, "the condition of "+f.ID)
+			}
+			if !truthy(v) {
+				continue
+			}
+		}
+		ways = append(ways, f)
+		if n.Type == "exclusiveGateway" {
+			break
+		}
+	}
+	if len(ways) == 0 && other != nil {
+		ways = append(ways, other)
+	}
+	if len(ways) == 0 && len(x.m.out[n.ID]) > 0 {
+		return nil, thrown{"NO_WAY", "no condition of " + n.title() + " holds, and it has no default flow"}
+	}
+	return ways, nil
+}
+
+// consume ends a token, and with the last one of a scope what it was inside of.
+func (x *running) consume(t *token) error {
+	scope := t.Scope
+	x.remove(t)
+	if len(x.st.in(scope)) > 0 {
+		return nil
+	}
+	return x.close(scope)
+}
+
+func (x *running) close(id string) error {
+	if id == root {
+		x.ended = "completed"
+		return nil
+	}
+	c := x.st.Scopes[id]
+	owner := x.st.token(c.Owner)
+	if owner == nil {
+		return fmt.Errorf("scope %s has no owner", id)
+	}
+	n := x.m.byID[owner.Node]
+	if owner.Loop != nil {
+		return x.roundDone(owner, n, id)
+	}
+	err := x.keepFrom(owner, n, id)
+	delete(x.st.Scopes, id)
+	if err != nil {
+		return x.trouble(owner, err)
+	}
+	return x.leave(owner)
+}
+
+// keepFrom writes the outputs of a sub-process, which see its own values.
+func (x *running) keepFrom(t *token, n *Node, scope string) error {
+	values, err := x.values(n.Outputs, scope, nil)
+	if err != nil {
+		return err
+	}
+	for name, v := range values {
+		x.st.set(t.Scope, name, v)
+	}
+	return nil
+}
+
+func (x *running) startLoop(t *token, n *Node) error {
+	over, err := x.eval(n.Loop.Over, t.Scope, nil)
+	if err != nil {
+		return named(err, "the loop")
+	}
+	l := &loop{Out: []any{}}
+	switch v := over.(type) {
+	case []any:
+		l.Items = v
+	case float64:
+		if v < 0 || v > maxRounds || v != float64(int(v)) {
+			return thrown{"LOOP", fmt.Sprintf("%v is not how many times something is done", v)}
+		}
+		l.Items = make([]any, int(v))
+		for i := range l.Items {
+			l.Items[i] = float64(i + 1)
+		}
+	default:
+		return thrown{"LOOP", "what the loop goes over is neither a list nor a number"}
+	}
+	if len(l.Items) > maxRounds {
+		return thrown{"LOOP", fmt.Sprintf("the loop has more than %d rounds", maxRounds)}
+	}
+	x.log(n.ID, "loop", map[string]any{"rounds": len(l.Items)})
+	t.Loop, t.For = l, forScope
+	if len(l.Items) == 0 {
+		return x.loopDone(t, n)
+	}
+	for l.Next < len(l.Items) {
+		x.round(t, n)
+		if n.Loop.Sequential {
+			break
+		}
+	}
+	return nil
+}
+
+func (x *running) round(t *token, n *Node) {
+	values := map[string]any{"round": float64(t.Loop.Next + 1)}
+	if n.Loop.Item != "" {
+		values[n.Loop.Item] = t.Loop.Items[t.Loop.Next]
+	}
+	t.Loop.Next++
+	x.open(t, values, n.ID).Round = true
+}
+
+func (x *running) roundDone(t *token, n *Node, id string) error {
+	l := t.Loop
+	l.Done++
+	if n.Loop.Collect != "" {
+		v, err := x.eval(n.Loop.Collect, id, nil)
+		if err != nil {
+			return x.trouble(t, named(err, "what the loop collects"))
+		}
+		l.Out = append(l.Out, v)
+	}
+	over := l.Done == len(l.Items)
+	if n.Loop.Until != "" && !over {
+		v, err := x.eval(n.Loop.Until, id, map[string]any{"done": l.Done, "collected": l.Out})
+		if err != nil {
+			return x.trouble(t, named(err, "when the loop ends"))
+		}
+		over = truthy(v)
+	}
+	delete(x.st.Scopes, id)
+	if over {
+		return x.loopDone(t, n)
+	}
+	if n.Loop.Sequential {
+		x.round(t, n)
+	}
+	return nil
+}
+
+func (x *running) loopDone(t *token, n *Node) error {
+	for id, c := range x.st.Scopes { // rounds that need not end any more
+		if c.Owner == t.ID {
+			x.clear(id)
+			delete(x.st.Scopes, id)
+		}
+	}
+	if n.Loop.Into != "" {
+		x.st.set(t.Scope, n.Loop.Into, t.Loop.Out)
+	}
+	return x.leave(t)
+}
+
+// join goes on when a token has come by every arrow.
+func (x *running) join(t *token, n *Node) error {
+	first := map[string]*token{}
+	for _, o := range x.st.in(t.Scope) {
+		if o.Node == n.ID && o.For == forJoin && first[o.Via] == nil {
+			first[o.Via] = o
+		}
+	}
+	if len(first) < len(x.m.in[n.ID]) {
+		return nil
+	}
+	x.log(n.ID, "entered", nil)
+	return x.merge(t, first)
+}
+
+// merge makes one token of several that came to a gateway.
+func (x *running) merge(t *token, all map[string]*token) error {
+	for _, o := range all {
+		if o != t {
+			x.remove(o)
+		}
+	}
+	return x.leave(t)
+}
+
+// joinInclusive finds an inclusive gateway to which nothing more can come, and
+// goes on from it. A token elsewhere holds it up when it could still come by an
+// arrow by which none has, and not as well by one by which one has.
+func (x *running) joinInclusive() bool {
+	for _, t := range x.st.Tokens {
+		n := x.m.byID[t.Node]
+		if t.For != forJoin || n.Type != "inclusiveGateway" {
+			continue
+		}
+		here := map[string]*token{}
+		for _, o := range x.st.in(t.Scope) {
+			if o.Node == n.ID && o.For == forJoin && here[o.Via] == nil {
+				here[o.Via] = o
+			}
+		}
+		if here[t.Via] != t {
+			continue
+		}
+		held := false
+		for _, o := range x.st.in(t.Scope) {
+			if o.Node == n.ID && o.For == forJoin {
+				continue
+			}
+			free, taken := false, false
+			for via := range x.m.reaches(o.Node, n.ID) {
+				if here[via] == nil {
+					free = true
+				} else {
+					taken = true
+				}
+			}
+			if free && !taken {
+				held = true
+				break
+			}
+		}
+		if held {
+			continue
+		}
+		x.log(n.ID, "entered", nil)
+		if err := x.merge(t, here); err != nil {
+			x.stuck(t, err)
+		}
+		return true
+	}
+	return false
+}
+
+// reaches are the arrows into a gateway by which something could come from an
+// element, without passing through the gateway.
+func (m *Model) reaches(from, gateway string) map[string]bool {
+	found, seen, open := map[string]bool{}, map[string]bool{from: true}, []string{from}
+	for len(open) > 0 {
+		at := open[0]
+		open = open[1:]
+		out := slices.Clone(m.out[at])
+		for _, b := range m.on[at] {
+			out = append(out, m.out[b.ID]...)
+		}
+		for _, f := range out {
+			if f.To == gateway {
+				found[f.ID] = true
+			} else if !seen[f.To] {
+				seen[f.To] = true
+				open = append(open, f.To)
+			}
+		}
+	}
+	return found
+}
+
+func (x *running) end(t *token, n *Node) error {
+	switch {
+	case n.event(kindError):
+		return thrown{n.Event.Name, ""}
+	case n.event(kindTerminate):
+		scope := t.Scope
+		x.clear(scope)
+		return x.close(scope)
+	case n.Event != nil:
+		if waits, err := x.send(t, n); waits || err != nil {
+			return err
+		}
+	}
+	return x.consume(t)
+}
+
+// send sends the message or the signal of an element, and reports whether the
+// token waits until another system has taken it.
+func (x *running) send(t *token, n *Node) (bool, error) {
+	if n.Event == nil {
+		return false, nil
+	}
+	values, err := x.values(n.Inputs, t.Scope, nil)
+	if err != nil {
+		return false, err
+	}
+	if n.event(kindSignal) {
+		x.effects = append(x.effects, effect{kind: "job", work: x.newID(), job: signalJob{Name: n.Event.Name, Values: values}, node: n})
+		return false, nil
+	}
+	key := ""
+	if n.Event.Key != "" {
+		v, err := x.eval(n.Event.Key, t.Scope, nil)
+		if err != nil {
+			return false, err
+		}
+		key = asText(v)
+	}
+	m := messageJob{Name: n.Event.Name, Key: key, Values: values}
+	if n.Send == nil || n.Send.Connection == "" {
+		x.effects = append(x.effects, effect{kind: "job", work: x.newID(), job: m, node: n})
+		return false, nil
+	}
+	t.For, t.Work = forCall, x.newID()
+	x.effects = append(x.effects, effect{kind: "job", token: t.ID, work: t.Work, node: n,
+		job: callJob{Connection: n.Send.Connection, Method: "POST", Path: n.Send.Path, Body: map[string]any{"name": m.Name, "key": m.Key, "values": m.Values}, HasBody: true, Retries: 10, Timeout: 30}})
+	return true, nil
+}
+
+func (x *running) call(t *token, n *Node) error {
+	c := n.Call
+	vars := x.st.vars(t.Scope)
+	path, err := textual(c.Path, vars)
+	if err != nil {
+		return named(err, "the path")
+	}
+	job := callJob{Connection: c.Connection, Method: c.Method, Path: path, Headers: map[string]string{}, Retries: c.Retries, Timeout: c.Timeout}
+	if job.Timeout == 0 {
+		job.Timeout = 30
+	}
+	for _, h := range c.Headers {
+		v, err := x.eval(h.Value, t.Scope, nil)
+		if err != nil {
+			return named(err, h.Name)
+		}
+		job.Headers[h.Name] = asText(v)
+	}
+	if c.Body != "" {
+		if job.Body, err = x.eval(c.Body, t.Scope, nil); err != nil {
+			return named(err, "the body")
+		}
+		job.HasBody = true
+	}
+	t.For, t.Work = forCall, x.newID()
+	x.effects = append(x.effects, effect{kind: "job", token: t.ID, work: t.Work, job: job, node: n})
+	return nil
+}
+
+func (x *running) ask(t *token, n *Node) error {
+	task := n.Task
+	if task == nil {
+		task = &Task{}
+	}
+	vars := x.st.vars(t.Scope)
+	assignee, err := textual(task.Assignee, vars)
+	if err != nil {
+		return named(err, "the assignee")
+	}
+	groups := task.Groups
+	if lane := x.m.laneOf(n); len(groups) == 0 && assignee == "" && lane != "" {
+		groups = []string{lane}
+	}
+	a := taskJob{Name: n.title(), Assignee: assignee, Groups: groups, Fields: n.Fields, Values: map[string]any{}}
+	if task.Due != "" {
+		text, err := textual(task.Due, vars)
+		if err != nil {
+			return named(err, "when it is due")
+		}
+		due, err := moment(text, x.now)
+		if err != nil {
+			return thrown{"TIMER", err.Error()}
+		}
+		a.Due = &due
+	}
+	if a.Shows, err = x.values(n.Inputs, t.Scope, nil); err != nil {
+		return err
+	}
+	for _, f := range n.Fields {
+		if v, there := vars[f.Name]; there {
+			a.Values[f.Name] = v
+		}
+	}
+	t.For, t.Work = forTask, x.newID()
+	x.effects = append(x.effects, effect{kind: "task", token: t.ID, work: t.Work, job: a, node: n})
+	return nil
+}
+
+// answered is that the task, the call or the process that a token stood for is
+// done.
+func (x *running) answered(t *token, extra, plain map[string]any) error {
+	n := x.m.byID[t.Node]
+	t.Work = ""
+	if err := x.keep(t, n, extra, plain); err != nil {
+		return x.trouble(t, err)
+	}
+	if n.Type == "endEvent" {
+		return x.consume(t)
+	}
+	return x.leave(t)
+}
+
+// trouble looks for a boundary event that takes the error, around the token and
+// then around everything it is inside of. Without one an error that the process
+// throws at its end ends it, and any other waits for somebody to repair it.
+func (x *running) trouble(t *token, err error) error {
+	var e thrown
+	if !errors.As(err, &e) {
+		return err
+	}
+	for at := t; at != nil; at = x.st.token(x.st.Scopes[at.Scope].Owner) {
+		if at.Round {
+			continue // its loop has the boundary events
+		}
+		var taker *Node
+		for _, b := range x.m.on[at.Node] {
+			if b.event(kindError) && b.Event.Name == e.Code {
+				taker = b
+				break
+			}
+			if b.event(kindError) && b.Event.Name == "" {
+				taker = b
+			}
+		}
+		if taker != nil {
+			x.log(at.Node, "error", map[string]any{"code": e.Code})
+			return x.boundary(at, taker, &wait{Kind: kindError}, map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}})
+		}
+	}
+	if x.m.byID[t.Node].Type == "endEvent" && x.m.byID[t.Node].event(kindError) {
+		x.log(t.Node, "error", map[string]any{"code": e.Code})
+		x.clear(root)
+		x.ended, x.error, x.code = "failed", e.Error(), e.Code
+		return nil
+	}
+	x.stuck(t, err)
+	return nil
+}
+
+// stuck leaves a token where something went wrong. Somebody sees to it, and has
+// it tried again.
+func (x *running) stuck(t *token, err error) {
+	x.unwait(t.ID)
+	for id, c := range x.st.Scopes {
+		if c.Owner == t.ID {
+			x.clear(id)
+			delete(x.st.Scopes, id)
+		}
+	}
+	if t.Work != "" {
+		x.effects = append(x.effects, effect{kind: "drop", token: t.ID, work: t.Work})
+	}
+	t.For, t.Work, t.Error, t.Loop = forRepair, "", cut(strings.TrimSpace(err.Error()), 500), nil
+	var e thrown
+	errors.As(err, &e)
+	x.log(t.Node, "failed", map[string]any{"code": e.Code})
+}
