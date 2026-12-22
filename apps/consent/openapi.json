@@ -1,0 +1,3016 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Consent",
+    "version": "0.1.0",
+    "description": "GovStack's Consent building block: what an organisation asks people's data for, who agreed and when, and the proof of both. The paths and objects are those of GovStack's Consent BB API 1.1.0-rc1, slash at the end included. An id that is not one is answered 400, one that is not there 404. X-ConsentBB-User may say which person at the calling system asked; it goes into the revision and the audit log. What the block announces: data-agreement.changed, consent-record.changed (to keys with consent.verify) and individuals.notify (to keys with consent.record).",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "paths": {
+    "/config/policy/": {
+      "post": {
+        "summary": "Make a policy",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "policy": {
+                    "$ref": "#/components/schemas/Policy"
+                  }
+                },
+                "required": [
+                  "policy"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/Policy"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/policy/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A policy",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revisionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/Policy"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change a policy",
+        "tags": [
+          "config"
+        ],
+        "description": "Agreements keep the revision they refer to. Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "policy": {
+                    "$ref": "#/components/schemas/Policy"
+                  }
+                },
+                "required": [
+                  "policy"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/Policy"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a policy",
+        "tags": [
+          "config"
+        ],
+        "description": "409 while an agreement refers to it. Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/policy/{id}/revisions/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A policy and its revisions, the newest first",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/Policy"
+                    },
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Revision"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/policies/": {
+      "get": {
+        "summary": "The policies",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Policy"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/data-agreement/": {
+      "post": {
+        "summary": "Make an agreement",
+        "tags": [
+          "config"
+        ],
+        "description": "Announces data-agreement.changed, unless it is a draft. Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataAgreement": {
+                    "$ref": "#/components/schemas/DataAgreement"
+                  }
+                },
+                "required": [
+                  "dataAgreement"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "$ref": "#/components/schemas/DataAgreement"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/data-agreement/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "An agreement",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "$ref": "#/components/schemas/DataAgreement"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change an agreement",
+        "tags": [
+          "config"
+        ],
+        "description": "The consents there are stay with the revision they were given to. Announces data-agreement.changed, and individuals.notify for those who agreed. Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataAgreement": {
+                    "$ref": "#/components/schemas/DataAgreement"
+                  }
+                },
+                "required": [
+                  "dataAgreement"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "$ref": "#/components/schemas/DataAgreement"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Terminate an agreement",
+        "tags": [
+          "config"
+        ],
+        "description": "Consents given to it no longer count. Its revisions stay. Announces the same as a change. Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/data-agreements/": {
+      "get": {
+        "summary": "The agreements that are not terminated",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DataAgreement"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/individual/": {
+      "post": {
+        "summary": "Make an individual, or find the one with the same external id",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "individual": {
+                    "$ref": "#/components/schemas/Individual"
+                  }
+                },
+                "required": [
+                  "individual"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individual": {
+                      "$ref": "#/components/schemas/Individual"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/individual/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "An individual",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individual": {
+                      "$ref": "#/components/schemas/Individual"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/individuals/": {
+      "get": {
+        "summary": "The individuals",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: consent.config.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individuals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Individual"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/webhook/": {
+      "post": {
+        "summary": "Subscribe to the events",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "webhook": {
+                    "$ref": "#/components/schemas/GovStackWebhook"
+                  }
+                },
+                "required": [
+                  "webhook"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "webhook": {
+                      "$ref": "#/components/schemas/GovStackWebhook"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/webhook/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "One of the caller's webhooks",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "webhook": {
+                      "$ref": "#/components/schemas/GovStackWebhook"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change or disable a webhook",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "webhook": {
+                    "$ref": "#/components/schemas/GovStackWebhook"
+                  }
+                },
+                "required": [
+                  "webhook"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "webhook": {
+                      "$ref": "#/components/schemas/GovStackWebhook"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a webhook",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/config/webhooks/": {
+      "get": {
+        "summary": "The caller's webhooks",
+        "tags": [
+          "config"
+        ],
+        "description": "Permission: webhooks.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "webhooks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GovStackWebhook"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/": {
+      "post": {
+        "summary": "Make an individual, or find the one with the same external id",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "individual": {
+                    "$ref": "#/components/schemas/Individual"
+                  }
+                },
+                "required": [
+                  "individual"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individual": {
+                      "$ref": "#/components/schemas/Individual"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "An individual",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individual": {
+                      "$ref": "#/components/schemas/Individual"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change who an individual is elsewhere",
+        "tags": [
+          "service"
+        ],
+        "description": "409 once they have consent records. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "individual": {
+                    "$ref": "#/components/schemas/Individual"
+                  }
+                },
+                "required": [
+                  "individual"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individual": {
+                      "$ref": "#/components/schemas/Individual"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individuals/": {
+      "get": {
+        "summary": "The individuals",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "individuals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Individual"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/notification/": {
+      "get": {
+        "summary": "Whether the individual wants to be told of changes",
+        "tags": [
+          "service"
+        ],
+        "description": "Not in GovStack's document. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/Notification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Turn the individual's notifications on or off",
+        "tags": [
+          "service"
+        ],
+        "description": "Not in GovStack's document. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notification": {
+                    "$ref": "#/components/schemas/Notification"
+                  }
+                },
+                "required": [
+                  "notification"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/Notification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/data-agreement/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "An agreement, to show to a person",
+        "tags": [
+          "service"
+        ],
+        "description": "404 for a draft. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "$ref": "#/components/schemas/DataAgreement"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/policy/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A policy, to show to a person",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revisionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/Policy"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/verification/data-agreements/": {
+      "get": {
+        "summary": "The active agreements",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreements": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DataAgreement"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/verification/consent-records/": {
+      "get": {
+        "summary": "The consents in force",
+        "tags": [
+          "service"
+        ],
+        "description": "A record in this list is a yes to an agreement that is still active. The individual can be named in the header instead of the query. Permission: consent.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dataAgreementId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "individualId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecords": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConsentRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/verification/consent-record/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A record as it is now, a yes or a no",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.verify.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/data-agreement/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Agree, without a signature",
+        "tags": [
+          "service"
+        ],
+        "description": "409 when revisionId is not the agreement's latest: the person has not seen what they would agree to. The same answer again changes nothing. Announces consent-record.changed. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          },
+          {
+            "name": "individualId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "optIn",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "false to record that the person said no"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "The individual's record that counts for an agreement",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/data-agreement/{id}/all/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "All the individual's records for an agreement",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecords": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConsentRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/consent-record/draft/": {
+      "post": {
+        "summary": "A record and a signature to be signed, not kept",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          },
+          {
+            "name": "individualId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "dataAgreementId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "revisionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "optIn",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "false to record that the person said no"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "signature": {
+                      "$ref": "#/components/schemas/Signature"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/consent-record/": {
+      "post": {
+        "summary": "Keep a draft that was signed",
+        "tags": [
+          "service"
+        ],
+        "description": "Announces consent-record.changed. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "consentRecord": {
+                    "$ref": "#/components/schemas/ConsentRecord"
+                  },
+                  "signature": {
+                    "$ref": "#/components/schemas/Signature"
+                  }
+                },
+                "required": [
+                  "consentRecord",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    },
+                    "signature": {
+                      "$ref": "#/components/schemas/Signature"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "The individual's records that count, one for each agreement",
+        "tags": [
+          "service"
+        ],
+        "description": "Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecords": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConsentRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/consent-record/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Take a consent back, or give it again",
+        "tags": [
+          "service"
+        ],
+        "description": "Only optIn is read. The record is not signed any more. Announces consent-record.changed. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "consentRecord": {
+                    "$ref": "#/components/schemas/ConsentRecord"
+                  }
+                },
+                "required": [
+                  "consentRecord"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/consent-record/{id}/signature/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Make the signature of a record, ready to be signed",
+        "tags": [
+          "service"
+        ],
+        "description": "verificationMethod, verificationArtifact, verificationSignedBy and verificationSignedAs are read. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signature": {
+                    "$ref": "#/components/schemas/Signature"
+                  }
+                },
+                "required": [
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signature": {
+                      "$ref": "#/components/schemas/Signature"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Sign it",
+        "tags": [
+          "service"
+        ],
+        "description": "signature and verificationJwsHeader are read. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signature": {
+                    "$ref": "#/components/schemas/Signature"
+                  }
+                },
+                "required": [
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signature": {
+                      "$ref": "#/components/schemas/Signature"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/service/individual/record/": {
+      "delete": {
+        "summary": "Forget the individual",
+        "tags": [
+          "service"
+        ],
+        "description": "Deletes their records of forgettable agreements, with what the revisions say of them. Permission: consent.record.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Individual"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/consent-records/": {
+      "get": {
+        "summary": "All records",
+        "tags": [
+          "audit"
+        ],
+        "description": "Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dataAgreementId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "individualId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecords": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConsentRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/consent-record/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "A record with its signature",
+        "tags": [
+          "audit"
+        ],
+        "description": "Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consentRecord": {
+                      "$ref": "#/components/schemas/ConsentRecord"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/data-agreements/": {
+      "get": {
+        "summary": "All agreements, the terminated too",
+        "tags": [
+          "audit"
+        ],
+        "description": "Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreements": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DataAgreement"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/data-agreement/{id}/": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "An agreement",
+        "tags": [
+          "audit"
+        ],
+        "description": "Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dataAgreement": {
+                      "$ref": "#/components/schemas/DataAgreement"
+                    },
+                    "revision": {
+                      "$ref": "#/components/schemas/Revision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/revisions/": {
+      "get": {
+        "summary": "Every object's history, filtered and sorted",
+        "tags": [
+          "audit"
+        ],
+        "description": "Not in GovStack's document. Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "schemaName",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Policy",
+                "DataAgreement",
+                "ConsentRecord"
+              ]
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "individualId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "authorizedByOther",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A part of the person's or system's name"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "-timestamp"
+            },
+            "description": "timestamp, schemaName, objectId or authorizedByOther; - before it turns it round"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Revision"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/verification/": {
+      "get": {
+        "summary": "Check the chain of all revisions",
+        "tags": [
+          "audit"
+        ],
+        "description": "Not in GovStack's document. Keep head, and ask next time from there: that shows also if the newest were cut off. Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The revision to go on from"
+          },
+          {
+            "name": "chainHash",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The chainHash that was kept of it"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "checked": {
+                      "type": "integer"
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "head": {
+                      "type": "object",
+                      "properties": {
+                        "revisionId": {
+                          "type": "string"
+                        },
+                        "chainHash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "wrong": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WrongRevision"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Check a revision that somebody shared",
+        "tags": [
+          "audit"
+        ],
+        "description": "Not in GovStack's document. Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "$ref": "#/components/schemas/Revision"
+                  }
+                },
+                "required": [
+                  "revision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "latest": {
+                      "type": "boolean",
+                      "description": "The object has not changed since"
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/audit/keys/": {
+      "get": {
+        "summary": "The public keys that revisions are signed with",
+        "tags": [
+          "audit"
+        ],
+        "description": "Not in GovStack's document. Permission: consent.audit.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SigningKey"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Individual": {
+        "name": "X-ConsentBB-IndividualId",
+        "in": "header",
+        "required": false,
+        "description": "The individual that the request is about. Needed, except where the query may name them",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "Offset": {
+        "name": "offset",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 100
+        }
+      }
+    },
+    "schemas": {
+      "Policy": {
+        "type": "object",
+        "description": "The rules of an organisation that agreements refer to.",
+        "required": [
+          "name",
+          "version",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the block"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where this version can be read",
+            "format": "uri"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "industrySector": {
+            "type": "string"
+          },
+          "dataRetentionPeriodDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "geographicRestriction": {
+            "type": "string"
+          },
+          "storageLocation": {
+            "type": "string"
+          }
+        }
+      },
+      "Controller": {
+        "type": "object",
+        "description": "The organisation that answers for the data.",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "DataAgreementAttribute": {
+        "type": "object",
+        "description": "One thing about a person that the agreement covers.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the block"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sensitivity": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      },
+      "DataAgreementLifecycle": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "Draft",
+              "Complete"
+            ]
+          }
+        }
+      },
+      "DataAgreement": {
+        "type": "object",
+        "description": "One purpose that people are asked to agree to.",
+        "required": [
+          "version",
+          "purpose",
+          "lawfulBasis",
+          "dpia"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the block"
+          },
+          "version": {
+            "type": "string"
+          },
+          "controller": {
+            "$ref": "#/components/schemas/Controller"
+          },
+          "policy": {
+            "description": "With an id, a policy there is; without, a new one. In an answer, as it was in policyRevision.",
+            "$ref": "#/components/schemas/Policy"
+          },
+          "policyRevision": {
+            "type": "string",
+            "description": "Not in GovStack's document. The revision of the policy; without it the latest"
+          },
+          "purpose": {
+            "type": "string",
+            "description": "What the person is asked for, as they are shown it"
+          },
+          "lawfulBasis": {
+            "type": "string",
+            "enum": [
+              "consent",
+              "legal_obligation",
+              "contract",
+              "vital_interest",
+              "public_task",
+              "legitimate_interest"
+            ]
+          },
+          "dataUse": {
+            "type": "string",
+            "enum": [
+              "data_source",
+              "data_using_service"
+            ]
+          },
+          "dpia": {
+            "type": "string",
+            "description": "The data protection impact assessment"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "New consent can be given. Only a complete agreement can be active"
+          },
+          "forgettable": {
+            "type": "boolean",
+            "description": "Its records are deleted when a person asks to be forgotten"
+          },
+          "lifecycle": {
+            "$ref": "#/components/schemas/DataAgreementLifecycle"
+          },
+          "dataAttributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataAgreementAttribute"
+            },
+            "description": "Not in GovStack's document"
+          },
+          "notifyIndividuals": {
+            "type": "boolean",
+            "description": "Not in GovStack's document. Whether the people who agreed are told of a change",
+            "default": true
+          },
+          "compatibleWithVersion": {
+            "type": "null",
+            "description": "Not taken"
+          },
+          "signature": {
+            "type": "null",
+            "description": "Not taken: the block signs every revision"
+          }
+        }
+      },
+      "Individual": {
+        "type": "object",
+        "description": "A person.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the block",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string",
+            "description": "Who this is in another system. Encrypted in the database"
+          },
+          "externalIdType": {
+            "type": "string"
+          },
+          "identityProviderId": {
+            "type": "string"
+          }
+        }
+      },
+      "Revision": {
+        "type": "object",
+        "description": "One state of an object, chained to the one before and signed by the block.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "schemaName": {
+            "type": "string",
+            "enum": [
+              "Policy",
+              "DataAgreement",
+              "ConsentRecord"
+            ]
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "signedWithoutObjectId": {
+            "type": "boolean"
+          },
+          "serializedSnapshot": {
+            "type": "string",
+            "description": "The object as JSON, with who changed it and when. Not there when the person asked to be forgotten"
+          },
+          "serializedHash": {
+            "type": "string",
+            "description": "SHA-256 of serializedSnapshot, in hexadecimal"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "authorizedByIndividual": {
+            "$ref": "#/components/schemas/Individual"
+          },
+          "authorizedByOther": {
+            "type": "string",
+            "description": "The person, if X-ConsentBB-User said, and the system"
+          },
+          "successor": {
+            "description": "The next revision of the object; only its id",
+            "$ref": "#/components/schemas/Revision"
+          },
+          "predecessorHash": {
+            "type": "string",
+            "description": "serializedHash of the object's revision before"
+          },
+          "predecessorSignature": {
+            "type": "string"
+          },
+          "previousChainHash": {
+            "type": "string",
+            "description": "Not in GovStack's document. chainHash of the revision before, of whatever object"
+          },
+          "chainHash": {
+            "type": "string",
+            "description": "Not in GovStack's document. SHA-256 of previousChainHash, a line feed and serializedHash"
+          },
+          "signature": {
+            "type": "string",
+            "description": "Not in GovStack's document. Ed25519 over the text of chainHash, in base64"
+          },
+          "signingKey": {
+            "type": "string",
+            "description": "Not in GovStack's document. Which of /audit/keys/ signed"
+          }
+        }
+      },
+      "Signature": {
+        "type": "object",
+        "description": "A person's signature of their consent. Encrypted in the database.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Given by the block"
+          },
+          "payload": {
+            "type": "string",
+            "description": "What is signed: the JSON of the fields below"
+          },
+          "signature": {
+            "type": "string",
+            "description": "jws-x5c: the signature of the JWS in base64url. attested: whatever stands for it"
+          },
+          "verificationMethod": {
+            "type": "string",
+            "description": "jws-x5c is checked by the block: an RS, PS or ES signature whose verificationJwsHeader has the certificate (x5c). attested is anything else a person did, for which the calling system answers",
+            "enum": [
+              "jws-x5c",
+              "attested"
+            ]
+          },
+          "verificationPayload": {
+            "type": "string",
+            "description": "The JSON of the consent: agreement, revision, its hash, individual, optIn"
+          },
+          "verificationPayloadHash": {
+            "type": "string",
+            "description": "SHA-256 of verificationPayload, in hexadecimal"
+          },
+          "verificationArtifact": {
+            "type": "string",
+            "description": "Needed for attested: what the person did, or a scan of it"
+          },
+          "verificationSignedBy": {
+            "type": "string",
+            "description": "For jws-x5c the serial number in the certificate's subject"
+          },
+          "verificationSignedAs": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "delegate"
+            ]
+          },
+          "verificationJwsHeader": {
+            "type": "string",
+            "description": "The JWS's protected header in base64url"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signedWithoutObjectReference": {
+            "type": "boolean"
+          },
+          "objectType": {
+            "type": "string",
+            "enum": [
+              "revision"
+            ]
+          },
+          "objectReference": {
+            "type": "string",
+            "description": "The record's revision; empty before the record is kept"
+          }
+        }
+      },
+      "ConsentRecord": {
+        "type": "object",
+        "description": "One person's answer to one revision of an agreement.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dataAgreement": {
+            "description": "As it was in dataAgreementRevision",
+            "$ref": "#/components/schemas/DataAgreement"
+          },
+          "dataAgreementRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "dataAgreementRevisionHash": {
+            "type": "string"
+          },
+          "individual": {
+            "description": "Only the id",
+            "$ref": "#/components/schemas/Individual"
+          },
+          "optIn": {
+            "type": "boolean",
+            "description": "False when the person said no, or took their consent back"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unsigned",
+              "signed"
+            ]
+          },
+          "signature": {
+            "$ref": "#/components/schemas/Signature"
+          }
+        }
+      },
+      "GovStackWebhook": {
+        "type": "object",
+        "description": "A subscription to every event of the block. /webhooks does the same and lets events be chosen.",
+        "required": [
+          "payloadUrl"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payloadUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/json"
+            ]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "secretKey": {
+            "type": "string",
+            "description": "Made by the block and shown when the webhook is made or changed. One that is sent is not used"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WrongRevision": {
+        "type": "object",
+        "properties": {
+          "revisionId": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SigningKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string",
+            "description": "Ed25519, in base64"
+          },
+          "algorithm": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

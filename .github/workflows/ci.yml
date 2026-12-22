@@ -199,6 +199,26 @@ jobs:
           done
           echo "$arrived messages arrived"
           [ "$arrived" -gt 0 ]
+          pkill -x messaging
+      # GovStack's tests read policy 1 and agreement 1, which are made here.
+      - name: Consent
+        env:
+          ENVIRONMENT: test
+          DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/consent?sslmode=disable
+          PORT: "3333"
+          CONFORMANCE_KEY: conformance12345
+        run: |
+          set -euo pipefail
+          export BLOCK_SECRET=$(openssl rand -hex 32)
+          psql "${DATABASE_URL/consent/nexus}" -qc 'CREATE DATABASE consent'
+          (cd apps/consent && go build -o "$RUNNER_TEMP/consent" .)
+          echo "$CONFORMANCE_KEY" | "$RUNNER_TEMP/consent" key add -name "GovStack's tests" -can consent.config,consent.record -stdin
+          nohup "$RUNNER_TEMP/consent" > "$RUNNER_TEMP/consent.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3333/ready
+          curl -fsS http://localhost:3333/config/data-agreement/ -H "Authorization: Bearer $CONFORMANCE_KEY" -H 'Content-Type: application/json' \
+            -d '{"dataAgreement":{"version":"1.0","purpose":"Registration in a health app","lawfulBasis":"consent","dpia":"Assessed","active":true,
+                 "policy":{"name":"Privacy policy","version":"1.0","url":"https://example.org/policy/1.0"}}}' | jq -e '.dataAgreement.id == "1"'
+          node conformance/run.mjs consent
       - name: A building block as a container
         run: |
           set -euo pipefail

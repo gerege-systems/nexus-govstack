@@ -87,6 +87,7 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 | `web` | React вэб |
 | `apps/notes` | Гуравдагч этгээдийнхтэй ижил нөхцөлөөр бичсэн жишээ app |
 | `apps/messaging` | GovStack-ийн Messaging building block: имэйл, SMS |
+| `apps/consent` | GovStack-ийн Consent building block: хүний мэдээлэл ашиглах зөвшөөрөл ба түүний нотолгоо |
 | `apps/sample` | GovStack-ийн хоосон building block, `apps/new-block.sh` түүнийг хуулж шинэ блок үүсгэнэ |
 | `conformance` | GovStack-ийн өөрийнх нь API тестүүд, аль нь давсны жагсаалт |
 | `catalog` | Дагалдах app-ын каталог |

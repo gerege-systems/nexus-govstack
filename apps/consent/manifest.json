@@ -1,0 +1,43 @@
+{
+  "id": "mn.gerege.consent",
+  "type": "external",
+  "name": "Consent",
+  "version": "0.1.0",
+  "platform": ">=1.0.0",
+  "dependencies": [],
+  "surfaces": [
+    "workspace"
+  ],
+  "external": {
+    "launch_url": "https://consent.example.mn/",
+    "sso_client_id": "app_gerege_consent",
+    "scopes": [
+      "openid",
+      "roles"
+    ],
+    "redirect_uris": [
+      "https://consent.example.mn/callback"
+    ],
+    "embed": "iframe",
+    "health_url": "https://consent.example.mn/healthz"
+  },
+  "permissions": [
+    {
+      "code": "consent.manage",
+      "name": "Manage Consent",
+      "description": "Allows opening the block's administration"
+    }
+  ],
+  "menus": [
+    {
+      "id": "consent_home",
+      "label": "Consent",
+      "labels": {
+        "mn": "Consent"
+      },
+      "external_url": "https://consent.example.mn/",
+      "icon": "blocks",
+      "order": 50
+    }
+  ]
+}

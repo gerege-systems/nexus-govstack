@@ -46,5 +46,21 @@
       "status_email.feature:87#1 User cannot check the status of emails sent in batch due to unallowed method in the request",
       "status_email.feature:88#1 User cannot check the status of emails sent in batch due to unallowed method in the request"
     ]
+  },
+  "consent": {
+    "repository": "https://github.com/GovStackWorkingGroup/bb-consent",
+    "commit": "7af4b62a1c0b0d7073d42b37c71b0f08bea63dda",
+    "tests": "test/gherkin",
+    "runner": "behave",
+    "proxy": {
+      "CONSENTBB_API_HOST": "{address}",
+      "CONSENTBB_API_PATH": "/"
+    },
+    "passing": [
+      "data_agreement.feature:18#1 Retrieve data agreement configuration by valid ID -- @1.1 Valid data",
+      "data_agreement.feature:28#1 Attempt to retrieve data agreement configuration with invalid ID -- @1.1 ",
+      "data_agreement.feature:29#1 Attempt to retrieve data agreement configuration with invalid ID -- @1.2 ",
+      "smoke.feature:13#1 The Platform and Its API Exists"
+    ]
   }
 }

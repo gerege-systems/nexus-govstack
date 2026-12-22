@@ -77,7 +77,7 @@ OpenAPI тодорхойлолт ([openapi.json](openapi.json): зам, пара
 
 ## Building block-ууд
 
-Эхнийх нь Messaging. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
+Messaging, Consent хоёр бэлэн. Блок бүр өөрийн шаардлагатай бөгөөд нэг суурь
 дээр, нэг нэгээр нь үйлчилгээ болгож хийнэ: [BLOCKS.md](BLOCKS.md).
 
 GovStack зарим блокийн API тестийг нийтэлсэн. CI тэдгээрийг өөрчлөлгүй ажиллуулдаг бөгөөд
@@ -87,6 +87,7 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | --- | --- | --- |
 | Identity | 85 тестээс 1 | Платформын OpenID Connect үйлчилгээ хариулж байна. Client удирдах, түрийвч холбох хэсэг болон тестүүдийн ашигладаг хаягууд блоктой хамт хийгдэнэ |
 | Messaging | 33 тестээс 33 | Заавал байх зургаан үүрэг ажиллаж байна: [apps/messaging](../apps/messaging/README.md), [шаардлага тус бүрээр](#messaging) |
+| Consent | 4 тестээс 4 | Заавал байх үүргүүд ажиллаж байна, нэг зүйл нээлттэй: [apps/consent](../apps/consent/README.md), [шаардлага тус бүрээр](#consent) |
 
 ### Messaging
 
@@ -107,3 +108,32 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 үүнийг 5.1.8 шаарддаг), төгсгөл хоорондын шифрлэлт (5.1.9; агуулга өгөгдлийн санд болон мэйл
 сервер хүртэл шифрлэгдсэн), хугацаат цуваа хэлбэрийн, хадгалах хугацаатай аудит (5.1.10),
 бүтэцгүй өгөгдөлд Elasticsearch (5.1.20).
+
+### Consent
+
+[Consent тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-consent/blob/main/spec/6-functional-requirements.md) шаардлагууд ба нотолгоо.
+Тестүүд `apps/consent/consent_test.go`-д бий.
+
+| Шаардлага | Байдал | Нотолгоо |
+| --- | --- | --- |
+| 6.1 Байгаа эсвэл шинэ бодлогоор гэрээ үүсгэх, хувилбарыг хянах | Хангасан | `TestAnAgreementIsUnderVersionControl` |
+| 6.1 Гэрээг харах, өөрчлөх, дуусгавар болгох | Хангасан | `TestAnAgreementIsUnderVersionControl` |
+| 6.1 Гэрээ, бодлого, бичлэгийн өөрчлөлт бүр гарын үсэгтэй, засвал мэдэгдэх хувилбарт | Хангасан | `TestRevisionsCannotBeTamperedWith`, `TestManyAtOnceMakeOneChain` |
+| 6.1 Иргэнд мэдэгдэхийг асаах, унтраах (зөвлөмж: мэдэгдэх) | Хангасан | `TestPeopleAreToldOfAChangeUnlessItIsTurnedOff` |
+| 6.1 Админы үйлдэл бүрийг логд бичих | Хангасан | `TestAnAgreementIsUnderVersionControl` |
+| 6.2 Гэрээг харах, зөвшөөрөх эсвэл гарын үсэг зурах, татгалзах | Хангасан | `TestAPersonAgreesAndTakesItBack`, `TestAPersonSignsWithTheirCertificate` |
+| 6.2 Иргэний үйлдэл бүрийг логд бичих | Хангасан | `TestAPersonAgreesAndTakesItBack` |
+| 6.2 Иргэн мэдэгдлийг асаах, унтраах | Хангасан | `TestPeopleAreToldOfAChangeUnlessItIsTurnedOff` |
+| 6.3 Засвал мэдэгдэх лог, хуваалцсан гэрээг харах, шалгах | Хангасан | `TestRevisionsCannotBeTamperedWith` |
+| 6.3 Бүх зүйлийн хувилбарын түүхийг шүүх, эрэмбэлэх | Хангасан | `TestAnAuditorFiltersAndSorts` |
+| 5.1.1 Хувийн мэдээллийг нууцлах | Хангасан | `TestWhoAPersonIsElsewhereIsNotReadable`, `TestAKeyOpensOnlyItsPartOfTheBlock` |
+| 5.1.2 Өөрчлөлт бүрийг цаг, хүн, байгууллагатай нь | Хангасан | `TestAnAgreementIsUnderVersionControl`. Дуудаж байгаа систем ажилтнаа `X-ConsentBB-User`-т нэрлэнэ |
+
+Хангаагүй, эсвэл дутуу зүйлс:
+
+- 5.2.1 түлхүүр юу хийж болохыг Identity блок хэлэхийг шаарддаг. Identity блок хийгдтэл энэ
+  блок түлхүүр, эрхийг өөрөө хадгална.
+- Блок өөрчлөлтийг хэнд мэдэгдэхийг зарлана. Мессежийг нь хаягийг нь мэддэг систем илгээнэ.
+- Админ API-аар ажиллана. Блокийн өөрийнх нь хуудсанд зөвхөн түлхүүр, аудит бий.
+- Нэг бичлэгт хэд хэдэн гарын үсэг (`pending more signatures`), мөн `compatibleWithVersion`-ыг
+  авахгүй. Тодорхойлолтод нь энэ хоёр дуусаагүй байгаа.

@@ -27,4 +27,5 @@ The first open source version, under Apache 2.0.
 - A base for GovStack building blocks (`backend/pkg/blocksdk`, `apps/new-block.sh`), and
   GovStack's own API tests in CI.
 - The Messaging building block (`apps/messaging`).
+- The Consent building block (`apps/consent`).
 - Example deployment, backup and restore scripts, and an OpenAPI document.

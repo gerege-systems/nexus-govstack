@@ -66,6 +66,19 @@ type Event struct {
 // written in tx: a change that is rolled back is never announced, and one that
 // is kept always is, even if the block stops in between.
 func (b *Block) Publish(ctx context.Context, tx pgx.Tx, clientID, eventType string, data any) error {
+	return b.publish(ctx, tx, eventType, data, `client_id = $1`, clientID)
+}
+
+// Broadcast is Publish for an event that is no one client's: it goes to every
+// client whose key has the permission.
+func (b *Block) Broadcast(ctx context.Context, tx pgx.Tx, permission, eventType string, data any) error {
+	return b.publish(ctx, tx, eventType, data,
+		`client_id IN (SELECT id FROM block_clients WHERE revoked_at IS NULL AND $1 = ANY (permissions))`, permission)
+}
+
+// publish writes the event for the subscriptions that to, a condition on $1,
+// chooses.
+func (b *Block) publish(ctx context.Context, tx pgx.Tx, eventType string, data any, to, arg string) error {
 	if !slices.Contains(b.opts.Events, eventType) {
 		return fmt.Errorf("blocksdk: %q is not one of the block's events", eventType)
 	}
@@ -79,12 +92,12 @@ func (b *Block) Publish(ctx context.Context, tx pgx.Tx, clientID, eventType stri
 	}
 	// Without a subscriber there is nothing to keep.
 	if _, err := tx.Exec(ctx, `WITH wanted AS (
-			SELECT id FROM block_subscriptions WHERE client_id = $1 AND $2 = ANY (events)
+			SELECT id FROM block_subscriptions WHERE `+to+` AND NOT disabled AND $2 = ANY (events)
 		), event AS (
 			INSERT INTO block_events (type, body) SELECT $2, $3 WHERE EXISTS (SELECT 1 FROM wanted) RETURNING id
 		)
 		INSERT INTO block_deliveries (event_id, subscription_id) SELECT event.id, wanted.id FROM event, wanted`,
-		clientID, eventType, b.Seal(body, eventAbout)); err != nil {
+		arg, eventType, b.Seal(body, eventAbout)); err != nil {
 		return fmt.Errorf("blocksdk: publish: %w", err)
 	}
 	return nil
@@ -284,30 +297,92 @@ type Subscription struct {
 	ID        string    `json:"id"`
 	URL       string    `json:"url"`
 	Events    []string  `json:"events"`
+	Disabled  bool      `json:"disabled"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+const subscriptionColumns = `id::text, url, events, disabled, created_at`
+
+// Subscriptions are the client's, the oldest first.
+func (b *Block) Subscriptions(ctx context.Context, c Client) ([]Subscription, error) {
+	rows, err := b.db.Query(ctx, `SELECT `+subscriptionColumns+` FROM block_subscriptions WHERE client_id = $1 ORDER BY created_at, id`, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Subscription])
+}
+
+// ErrInvalidWebhook is a subscription that cannot be made. The text of an
+// error that wraps it is for the subscriber.
+var ErrInvalidWebhook = errors.New("the webhook is not valid")
+
+// ErrNoWebhook is a subscription that is not there, or is another client's.
+var ErrNoWebhook = errors.New("no such webhook")
+
+// Subscribe keeps s for the client: a new subscription, or the changed one
+// that s.ID names. The secret is what its events are signed with.
+func (b *Block) Subscribe(ctx context.Context, c Client, s Subscription) (kept Subscription, secret string, err error) {
+	if err := webhookURL(s.URL); err != nil {
+		return kept, "", err
+	}
+	if len(s.Events) == 0 {
+		return kept, "", fmt.Errorf("%w: events needs at least one of: %s", ErrInvalidWebhook, strings.Join(b.opts.Events, ", "))
+	}
+	for _, e := range s.Events {
+		if !slices.Contains(b.opts.Events, e) {
+			return kept, "", fmt.Errorf("%w: no event %q; there are: %s", ErrInvalidWebhook, e, strings.Join(b.opts.Events, ", "))
+		}
+	}
+	err = pgx.BeginFunc(ctx, b.db, func(tx pgx.Tx) error {
+		action, sql, args := "webhook.add", `INSERT INTO block_subscriptions (client_id, url, events, disabled) VALUES ($1, $2, $3, $4)`, []any{c.ID, s.URL, s.Events, s.Disabled}
+		if s.ID != "" {
+			action, sql, args = "webhook.change", `UPDATE block_subscriptions SET url = $2, events = $3, disabled = $4 WHERE client_id = $1 AND id::text = $5`, append(args, s.ID)
+		}
+		rows, err := tx.Query(ctx, sql+` RETURNING `+subscriptionColumns, args...)
+		if err != nil {
+			return err
+		}
+		if kept, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Subscription]); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNoWebhook
+			}
+			return err
+		}
+		return Audit(ctx, tx, Entry{Actor: c.Actor(), Action: action, Target: "webhook:" + kept.ID,
+			Detail: map[string]any{"events": kept.Events, "disabled": kept.Disabled}})
+	})
+	return kept, b.signingSecret(kept.ID), err
+}
+
+// Unsubscribe removes a subscription and what was still to be sent to it.
+func (b *Block) Unsubscribe(ctx context.Context, c Client, id string) error {
+	return pgx.BeginFunc(ctx, b.db, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `DELETE FROM block_subscriptions WHERE id::text = $1 AND client_id = $2`, id, c.ID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNoWebhook
+		}
+		return Audit(ctx, tx, Entry{Actor: c.Actor(), Action: "webhook.remove", Target: "webhook:" + id})
+	})
 }
 
 func webhookURL(raw string) error {
 	u, err := url.Parse(raw)
 	switch {
 	case err != nil || u.Host == "" || u.User != nil || u.Fragment != "" || len(raw) > 2000:
-		return errInvalid("url is not an address a webhook can be sent to")
+		return fmt.Errorf("%w: url is not an address one can be sent to", ErrInvalidWebhook)
 	// Plain http is for a private network that the operator opened.
 	case u.Scheme == "https", u.Scheme == "http" && netguard.AllowPrivate():
 		return nil
 	}
-	return errInvalid("url must be https")
+	return fmt.Errorf("%w: url must be https", ErrInvalidWebhook)
 }
 
 func (b *Block) webhookRoutes(r chi.Router) {
 	r.Get("/webhooks", b.For(PermWebhooks, func(w http.ResponseWriter, r *http.Request, c Client) {
-		rows, err := b.db.Query(r.Context(), `SELECT id::text, url, events, created_at FROM block_subscriptions
-			WHERE client_id = $1 ORDER BY created_at`, c.ID)
-		if err != nil {
-			Broken(w, r, err)
-			return
-		}
-		all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Subscription])
+		all, err := b.Subscriptions(r.Context(), c)
 		if err != nil {
 			Broken(w, r, err)
 			return
@@ -316,23 +391,14 @@ func (b *Block) webhookRoutes(r chi.Router) {
 	}))
 	r.Post("/webhooks", b.For(PermWebhooks, b.subscribe))
 	r.Delete("/webhooks/{id}", b.For(PermWebhooks, func(w http.ResponseWriter, r *http.Request, c Client) {
-		id, found := chi.URLParam(r, "id"), false
-		if err := pgx.BeginFunc(r.Context(), b.db, func(tx pgx.Tx) error {
-			tag, err := tx.Exec(r.Context(), `DELETE FROM block_subscriptions WHERE id::text = $1 AND client_id = $2`, id, c.ID)
-			if err != nil || tag.RowsAffected() == 0 {
-				return err
-			}
-			found = true
-			return Audit(r.Context(), tx, Entry{Actor: c.Actor(), Action: "webhook.remove", Target: "webhook:" + id})
-		}); err != nil {
+		switch err := b.Unsubscribe(r.Context(), c, chi.URLParam(r, "id")); {
+		case errors.Is(err, ErrNoWebhook):
+			Fail(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		case err != nil:
 			Broken(w, r, err)
-			return
+		default:
+			w.WriteHeader(http.StatusNoContent)
 		}
-		if !found {
-			Fail(w, http.StatusNotFound, "NOT_FOUND", "no such webhook")
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
 	}))
 	r.Get("/webhooks/{id}/deliveries", b.For(PermWebhooks, b.deliveries))
 	r.Post("/webhooks/{id}/retry", b.For(PermWebhooks, func(w http.ResponseWriter, r *http.Request, c Client) {
@@ -356,38 +422,19 @@ func (b *Block) subscribe(w http.ResponseWriter, r *http.Request, c Client) {
 	if !Read(w, r, &body) {
 		return
 	}
-	err := webhookURL(body.URL)
-	if len(body.Events) == 0 && err == nil {
-		err = errInvalid("events needs at least one of: " + strings.Join(b.opts.Events, ", "))
-	}
-	for _, e := range body.Events {
-		if err == nil && !slices.Contains(b.opts.Events, e) {
-			err = errInvalid(fmt.Sprintf("no event %q; there are: %s", e, strings.Join(b.opts.Events, ", ")))
-		}
-	}
-	if err != nil {
+	s, secret, err := b.Subscribe(r.Context(), c, Subscription{URL: body.URL, Events: body.Events})
+	switch {
+	case errors.Is(err, ErrInvalidWebhook):
 		Fail(w, http.StatusBadRequest, "INVALID_WEBHOOK", err.Error())
 		return
-	}
-	var s Subscription
-	if err := pgx.BeginFunc(r.Context(), b.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(r.Context(), `INSERT INTO block_subscriptions (client_id, url, events) VALUES ($1, $2, $3)
-			RETURNING id::text, url, events, created_at`, c.ID, body.URL, body.Events)
-		if err != nil {
-			return err
-		}
-		if s, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Subscription]); err != nil {
-			return err
-		}
-		return Audit(r.Context(), tx, Entry{Actor: c.Actor(), Action: "webhook.add", Target: "webhook:" + s.ID, Detail: map[string]any{"events": s.Events}})
-	}); err != nil {
+	case err != nil:
 		Broken(w, r, err)
 		return
 	}
 	Answer(w, http.StatusCreated, struct {
 		Subscription
 		Secret string `json:"secret"`
-	}{s, b.signingSecret(s.ID)})
+	}{s, secret})
 }
 
 func (b *Block) deliveries(w http.ResponseWriter, r *http.Request, c Client) {

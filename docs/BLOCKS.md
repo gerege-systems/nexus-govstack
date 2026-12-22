@@ -72,7 +72,8 @@ curl https://messaging.example.mn/webhooks -H "Authorization: Bearer $KEY" \
   -d '{"url": "https://tax.example.mn/hooks/messaging", "events": ["record.created"]}'
 ```
 
-Хариунд зөвхөн энд харагдах `secret` ирнэ. Систем зөвхөн өөрт нь хамаатай үйл явдлыг авна.
+Хариунд зөвхөн энд харагдах `secret` ирнэ. Систем зөвхөн өөрт нь хамаатай,
+эсвэл эрх нь хүрэх үйл явдлыг авна.
 
 - Хэлбэр нь [Standard Webhooks](https://www.standardwebhooks.com): `webhook-id`,
   `webhook-timestamp`, `webhook-signature` (HMAC-SHA256). Бусад хэл дээрх бэлэн сангууд нь
@@ -98,3 +99,6 @@ node conformance/run.mjs messaging
 Давсан тестүүдийн жагсаалт `conformance/blocks.json`-д бий. Жагсаалтад байгаа тест унавал CI
 унана. Жагсаалтад байхгүй тест давж эхэлсэн ч CI унана. Ингэснээр жагсаалт үргэлж үнэн байна.
 Шинээр тест давуулсан бол `--update`-тэй ажиллуулж, жагсаалтыг commit хийнэ.
+
+Consent-ийн тестүүд зөвхөн HTTPS-ээр, түлхүүргүй ханддаг. Тиймээс энэ команд блокийн өмнө жижиг
+proxy тавьж, `CONFORMANCE_KEY` дэх түлхүүрийг нэмж өгнө.

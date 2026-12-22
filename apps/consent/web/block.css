@@ -1,0 +1,133 @@
+:root {
+  color-scheme: light dark;
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --line: #d9dee5;
+  --primary: #1f5fbf;
+  --danger: #b42318;
+  --page: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6e9ee;
+    --muted: #a3acb9;
+    --line: #333b47;
+    --primary: #7aa7ff;
+    --danger: #ff8a80;
+    --page: #14181f;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+h1 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+h2 {
+  font-size: 1.0625rem;
+  margin: 1.5rem 0 0.25rem;
+}
+.hint {
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+fieldset label {
+  font-weight: 400;
+}
+.key {
+  padding: 0.75rem;
+  border: 1px solid var(--primary);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+#status {
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+#status.failed {
+  color: var(--danger);
+}
+form {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+label {
+  font-weight: 600;
+}
+input:not([type='checkbox']) {
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+button {
+  justify-self: start;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  border: 1px solid var(--primary);
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+}
+button.quiet {
+  background: transparent;
+  color: var(--danger);
+  border-color: transparent;
+  padding: 0.25rem 0.5rem;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+li p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+li time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

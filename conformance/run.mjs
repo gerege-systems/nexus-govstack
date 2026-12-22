@@ -5,12 +5,18 @@
 //   node conformance/run.mjs identity
 //   node conformance/run.mjs identity --update   # after a scenario starts to pass
 //
+// Consent's tests speak only HTTPS and send no key. For those a small proxy
+// stands in between, with a certificate made here and the key in CONFORMANCE_KEY.
+//
 // The tests are GovStack's, at the commit in blocks.json, and are not changed
 // here. blocks.json lists the scenarios that pass. One that stops passing fails
 // the run, and so does one that starts to and is not listed: the list is the
 // evidence docs/GOVSTACK.md points to, so it has to be true both ways.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +35,49 @@ function must(command, args, cwd) {
   if (status !== 0) throw error ?? new Error(`${command} ${args.join(' ')} exited with ${status}`);
 }
 
+// The two tools GovStack's tests are written for. Each installs what the tests
+// need, says how to run them, and names a scenario by its place in its file.
+const runners = {
+  cucumber: {
+    install: (tests) => must('yarn', ['install', '--frozen-lockfile', '--ignore-scripts', '--ignore-engines', '--silent'], tests),
+    command: (tests, report) => [join(tests, 'node_modules/.bin/cucumber-js'), ['--format', `json:${report}`]],
+    place: (feature, e) => `${feature.uri}:${e.line}`,
+    why: (message) => message?.split('\n')[0],
+  },
+  behave: {
+    install: (tests) => {
+      must('python3', ['-m', 'venv', 'venv'], tests);
+      must('venv/bin/pip', ['install', '-q', '--disable-pip-version-check', '-r', 'requirements.txt'], tests);
+    },
+    command: (tests, report) => [join(tests, 'venv/bin/behave'), ['--format', 'json', '--outfile', report]],
+    place: (_, e) => e.location,
+    why: (message) => [message ?? ''].flat().join('\n').trim().split('\n').at(-1), // a traceback
+  },
+};
+const runner = runners[block.runner ?? 'cucumber'];
+
+// The certificate is for this run only, and the tests are told to trust it.
+async function proxy(directory) {
+  const [key, cert] = [join(directory, 'proxy.key'), join(directory, 'proxy.crt')];
+  const subject = '-days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost';
+  must(
+    'openssl',
+    [...`req -x509 -batch -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes ${subject}`.split(' '), '-keyout', key, '-out', cert],
+    directory,
+  );
+  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) => {
+    const headers = { ...req.headers, authorization: `Bearer ${process.env.CONFORMANCE_KEY}` };
+    const onward = http.request({ host: 'localhost', port: 3333, method: req.method, path: req.url, headers }, (answer) => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    });
+    onward.on('error', () => res.writeHead(502).end());
+    req.pipe(onward);
+  });
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  return server;
+}
+
 // One checkout for each commit, so that a changed pin never runs old tests.
 const checkout = join(process.env.CONFORMANCE_CACHE ?? join(tmpdir(), 'govstack-tests'), `${name}-${block.commit}`);
 const tests = join(checkout, block.tests);
@@ -37,7 +86,7 @@ if (!existsSync(join(checkout, 'ready'))) {
   must('git', ['init', '-q'], checkout);
   must('git', ['fetch', '-q', '--depth', '1', block.repository, block.commit], checkout);
   must('git', ['checkout', '-q', '--force', 'FETCH_HEAD'], checkout);
-  must('yarn', ['install', '--frozen-lockfile', '--ignore-scripts', '--ignore-engines', '--silent'], tests);
+  runner.install(tests);
   writeFileSync(join(checkout, 'ready'), '');
 }
 
@@ -45,25 +94,35 @@ const report = join(checkout, 'report.json');
 writeFileSync(report, '');
 // It exits with 1 when a scenario fails, which is judged below. What it prints is
 // every request and answer; only a run that never got that far is worth reading.
-const run = spawnSync(join(tests, 'node_modules/.bin/cucumber-js'), ['--format', `json:${report}`], { cwd: tests, encoding: 'utf8', maxBuffer: 1 << 28 });
+const server = block.proxy ? await proxy(checkout) : undefined;
+const env = { ...process.env, ...(server && { REQUESTS_CA_BUNDLE: join(checkout, 'proxy.crt') }) };
+for (const [variable, value] of Object.entries(block.proxy ?? {})) {
+  env[variable] = value.replace('{address}', `localhost:${server.address().port}`);
+}
+const run = spawn(...runner.command(tests, report), { cwd: tests, env, stdio: ['ignore', 'ignore', 'pipe'] });
+let stderr = '';
+run.stderr.setEncoding('utf8').on('data', (text) => (stderr = (stderr + text).slice(-4000)));
+await once(run, 'close');
+server?.close();
+server?.closeAllConnections();
 const raw = readFileSync(report, 'utf8');
 if (!raw) {
-  console.error(run.stderr.slice(-4000));
-  throw run.error ?? new Error('the tests did not run');
+  console.error(stderr);
+  throw new Error('the tests did not run');
 }
 
 const seen = {};
 const results = JSON.parse(raw).flatMap((feature) =>
-  feature.elements
+  (feature.elements ?? [])
     .filter((e) => e.type === 'scenario')
     .map((e) => {
       // The rows of an outline share a line and a name: number them.
-      const place = `${feature.uri.replace(/^features\//, '')}:${e.line}`;
+      const place = runner.place(feature, e).replace(/^features\//, '');
       const row = (seen[place] = (seen[place] ?? 0) + 1);
       return {
         id: `${place}#${row} ${e.name}`,
-        passed: e.steps.every((s) => s.result.status === 'passed'),
-        why: e.steps.find((s) => s.result.status !== 'passed')?.result.error_message?.split('\n')[0] ?? '',
+        passed: e.steps.every((s) => s.result?.status === 'passed'),
+        why: runner.why(e.steps.find((s) => s.result?.status !== 'passed')?.result?.error_message) ?? '',
       };
     }),
 );

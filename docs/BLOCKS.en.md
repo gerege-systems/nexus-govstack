@@ -71,7 +71,8 @@ curl https://messaging.example.mn/webhooks -H "Authorization: Bearer $KEY" \
   -d '{"url": "https://tax.example.mn/hooks/messaging", "events": ["record.created"]}'
 ```
 
-The answer has the `secret`, shown here only. A client gets only the events that concern it.
+The answer has the `secret`, shown here only. A client gets only the events that
+concern it, or that its permissions let it know of.
 
 - The form is [Standard Webhooks](https://www.standardwebhooks.com): `webhook-id`,
   `webhook-timestamp` and `webhook-signature`, an HMAC-SHA256. Its libraries in other
@@ -97,3 +98,6 @@ node conformance/run.mjs messaging
 `conformance/blocks.json` lists the scenarios that pass. CI fails when one stops passing,
 and also when one starts to and is not listed, so the list is always true. After making a
 scenario pass, run it with `--update` and commit the list.
+
+Consent's tests speak only HTTPS and send no key. The command puts a small proxy before the
+block for them, which adds the key in `CONFORMANCE_KEY`.

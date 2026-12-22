@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
@@ -61,6 +62,11 @@ func (b *Block) Fingerprint(data []byte) []byte {
 	mac.Write(data)
 	return mac.Sum(nil)
 }
+
+// SigningKey signs what the block says is so, for anybody who has its public
+// half to check. It follows BLOCK_SECRET: whoever keeps signatures for years
+// keeps the public keys with them.
+func (b *Block) SigningKey() ed25519.PrivateKey { return ed25519.NewKeyFromSeed(b.derive("signing")) }
 
 type job struct {
 	name     string

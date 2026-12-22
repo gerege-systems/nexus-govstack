@@ -82,7 +82,7 @@ materials with every release.
 
 ## Building blocks
 
-Messaging is the first. Each has requirements of its own, and they come one at a time, as
+Messaging and Consent are there. Each has requirements of its own, and they come one at a time, as
 services made on one base: [BLOCKS.en.md](BLOCKS.en.md).
 
 GovStack publishes API tests for some blocks. CI runs them unchanged, and
@@ -92,6 +92,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | --- | --- | --- |
 | Identity | 1 of 85 scenarios | The platform's OpenID Connect provider answers. Client management, linked wallets and the addresses the tests use come with the block |
 | Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
+| Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
 
 ### Messaging
 
@@ -113,3 +114,34 @@ these are not met: a database without UPDATE and DELETE (5.1.1; the block erases
 has arrived, which 5.1.8 asks for), end-to-end encryption (5.1.9; texts are encrypted in the
 database and on the way to the relay), audit logs in a time-series format with a term (5.1.10),
 and Elasticsearch for unstructured data (5.1.20).
+
+### Consent
+
+The requirements of the
+[Consent specification](https://github.com/GovStackWorkingGroup/bb-consent/blob/main/spec/6-functional-requirements.md), and what shows each. The tests are in
+`apps/consent/consent_test.go`.
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| 6.1 Create an agreement on an existing or a new policy, under version control | Met | `TestAnAgreementIsUnderVersionControl` |
+| 6.1 View, update and terminate an agreement | Met | `TestAnAgreementIsUnderVersionControl` |
+| 6.1 Every change of agreements, policies and records in a signed, tamper-proof revision | Met | `TestRevisionsCannotBeTamperedWith`, `TestManyAtOnceMakeOneChain` |
+| 6.1 Turn the notification of people on or off (and, recommended, send it) | Met | `TestPeopleAreToldOfAChangeUnlessItIsTurnedOff` |
+| 6.1 Log all administrative functions | Met | `TestAnAgreementIsUnderVersionControl` |
+| 6.2 See the agreement, agree or sign, opt out | Met | `TestAPersonAgreesAndTakesItBack`, `TestAPersonSignsWithTheirCertificate` |
+| 6.2 Log every act of the person | Met | `TestAPersonAgreesAndTakesItBack` |
+| 6.2 The person turns notifications on or off | Met | `TestPeopleAreToldOfAChangeUnlessItIsTurnedOff` |
+| 6.3 Tamper-proof logs; view and verify a shared agreement | Met | `TestRevisionsCannotBeTamperedWith` |
+| 6.3 Filter and sort every object's revisions | Met | `TestAnAuditorFiltersAndSorts` |
+| 5.1.1 Personal data kept private | Met | `TestWhoAPersonIsElsewhereIsNotReadable`, `TestAKeyOpensOnlyItsPartOfTheBlock` |
+| 5.1.2 Each change with its time, user and affiliation | Met | `TestAnAgreementIsUnderVersionControl`; the calling system names its user in `X-ConsentBB-User` |
+
+Not met, or not whole:
+
+- 5.2.1 wants the Identity block to say what a key may do. Here the block itself keeps the keys
+  and their permissions, until the Identity block is made.
+- The block announces who is to be told of a change. The message itself is sent by the system
+  that has their addresses.
+- Administrators work through the API: the block's own page has only the keys and the audit log.
+- Several signatures on one record (`pending more signatures`) and `compatibleWithVersion`,
+  which the specification calls unfinished, are not taken.
