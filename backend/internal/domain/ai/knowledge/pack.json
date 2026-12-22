@@ -1,7 +1,7 @@
 [
  {
   "title": "Gerege Nexus",
-  "content": "A platform for digital public services: one sign-in, workspaces for people and\norganisations, an app registry with OAuth 2.0 / OpenID Connect, consent, an\nassistant that works through the apps a person let in, files, notifications and\nan audit trail. Go and PostgreSQL behind a React application, in one container.\n\nIt is being built towards the [GovStack](https://govstack.global) building block\nspecifications. [docs/GOVSTACK.md](docs/GOVSTACK.md) says which requirements are\nmet, with the evidence, and which are not yet. It has not been assessed by\nGovStack.",
+  "content": "[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)\n[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)\n\nA platform for digital public services: one sign-in, workspaces for people and\norganisations, an app registry with OAuth 2.0 / OpenID Connect, consent, an\nassistant that works through the apps a person let in, files, notifications and\nan audit trail. Go and PostgreSQL behind a React application, in one container.\n\nIt is being built towards the [GovStack](https://govstack.global) building block\nspecifications. [docs/GOVSTACK.md](docs/GOVSTACK.md) says which requirements are\nmet, with the evidence, and which are not yet. It has not been assessed by\nGovStack.",
   "source": "README.md"
  },
  {
@@ -21,7 +21,7 @@
  },
  {
   "title": "Gerege Nexus › Documentation",
-  "content": "| Document | About |\n| --- | --- |\n| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, configuring, upgrading, rolling back |\n| [OPERATIONS.md](docs/OPERATIONS.md) | Backups, restoring, keys, logs, monitoring |\n| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |\n| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack requirements and evidence |\n| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests, reporting a vulnerability |\n| [SECURITY.md](docs/SECURITY.md), [APPS.md](docs/APPS.md), [NAMING.md](docs/NAMING.md) | Threat model, apps, naming (in Mongolian) |",
+  "content": "| Document | About |\n| --- | --- |\n| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing, configuring, upgrading, rolling back |\n| [OPERATIONS.md](docs/OPERATIONS.md) | Backups, restoring, keys, logs, monitoring |\n| [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |\n| [GOVSTACK.md](docs/GOVSTACK.md) | GovStack requirements and evidence |\n| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests |\n| [Security policy](.github/SECURITY.md) | Reporting a vulnerability |\n| [CHANGELOG.md](CHANGELOG.md) | What changed for operators and callers |\n| [SECURITY.md](docs/SECURITY.md), [APPS.md](docs/APPS.md), [NAMING.md](docs/NAMING.md) | Threat model, apps, naming (in Mongolian) |",
   "source": "README.md"
  },
  {

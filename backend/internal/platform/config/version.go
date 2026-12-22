@@ -20,9 +20,8 @@ package config
 // build reports; whatever is injected must be valid semver, because manifest
 // validation parses it.
 //
-// It is the release this source is. CI checks it against the newest
-// `## [x.y.z]` heading in CHANGELOG.md, so a release cannot ship carrying an
-// older release's number (it said 1.1.0 through 1.32.0).
+// It is the release this source is. The release workflow refuses a tag that
+// says otherwise, so a release cannot ship carrying another one's number.
 var PlatformVersion = "1.197.0"
 
 // ProductVersion is the version of the product this binary is — a

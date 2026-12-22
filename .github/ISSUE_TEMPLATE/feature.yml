@@ -1,0 +1,21 @@
+name: Something is missing
+description: A feature, or a GovStack requirement that is not met
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs it, and what for?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would it do?
+    validations:
+      required: true
+  - type: input
+    id: requirement
+    attributes:
+      label: GovStack requirement
+      description: The building block, version and number, when there is one

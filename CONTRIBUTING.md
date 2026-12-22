@@ -42,5 +42,9 @@ go run ./cmd/knowledge-pack                          # what the assistant knows
 
 ## Reporting a vulnerability
 
-Not in a public issue: use “Report a vulnerability” on the repository's Security
-page. Say what you did, what happened and what you expected.
+Not in a public issue: see the [security policy](.github/SECURITY.md).
+
+## Conduct
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Contributions are
+made under the [Apache License 2.0](LICENSE).

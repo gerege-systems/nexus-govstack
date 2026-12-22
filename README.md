@@ -1,5 +1,8 @@
 # Gerege Nexus
 
+[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
+
 A platform for digital public services: one sign-in, workspaces for people and
 organisations, an app registry with OAuth 2.0 / OpenID Connect, consent, an
 assistant that works through the apps a person let in, files, notifications and
@@ -56,7 +59,9 @@ npm ci && npm test && npm run build
 | [OPERATIONS.md](docs/OPERATIONS.md) | Backups, restoring, keys, logs, monitoring |
 | [openapi.json](docs/openapi.json) | The HTTP API, generated from the router |
 | [GOVSTACK.md](docs/GOVSTACK.md) | GovStack requirements and evidence |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests, reporting a vulnerability |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, style, tests |
+| [Security policy](.github/SECURITY.md) | Reporting a vulnerability |
+| [CHANGELOG.md](CHANGELOG.md) | What changed for operators and callers |
 | [SECURITY.md](docs/SECURITY.md), [APPS.md](docs/APPS.md), [NAMING.md](docs/NAMING.md) | Threat model, apps, naming (in Mongolian) |
 
 ## Licence
