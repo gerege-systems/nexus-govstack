@@ -1,6 +1,6 @@
 // What runs: how everything is doing, each instance with its picture, and the
 // tasks that wait for people.
-import { api, area, button, cells, check, dialog, h, input, labelled, parsed, say, select, sure, table, when } from './ui.js';
+import { api, area, button, cells, check, dialog, h, input, labelled, named, say, select, sure, table, when } from './ui.js';
 import { arrange, draw, isActivity, title } from './diagram.js';
 
 export const states = { running: 'явж байна', suspended: 'түр зогссон', failed: 'гацсан', completed: 'дууссан', stopped: 'зогсоосон' };
@@ -236,7 +236,7 @@ export async function instance(show, go, id) {
     h('form', {}, labelled('Процессын утга (JSON)', values, 'Утгыг үзсэн болон өөрчилснийг лог бүртгэнэ.')),
     !i.ended &&
       button('Утгыг хадгалах', async () => {
-        const now = parsed(values.value, 'Утга') || {};
+        const now = named(values.value, 'Утга');
         for (const k of Object.keys(i.values)) if (!(k in now)) now[k] = null;
         await api(`${at}/values`, 'PUT', { values: now });
         await again();
@@ -366,12 +366,24 @@ export function begin(p, go) {
   const start = p.draft.nodes.find((n) => n.type === 'startEvent' && !n.parent && !n.event);
   if (!start) throw new Error('Энэ процесс зөвхөн мессежээр эсвэл цагаар эхэлдэг.');
   const f = form(start.fields || []);
-  const more = area('', { rows: 4 });
+  const other = 'Өөр утга';
+  // The browser says it at the field, and does not send the form.
+  const more = area('', {
+    rows: 4,
+    oninput() {
+      more.setCustomValidity('');
+      try {
+        named(more.value, other);
+      } catch (e) {
+        more.setCustomValidity(e.message);
+      }
+    },
+  });
   dialog(
     `Эхлүүлэх: ${p.name}`,
-    [f.el, labelled('Өөр утга (JSON)', more, 'Заавал биш. Жишээ нь: {"amount": 1000}')],
+    [f.el, labelled(`${other} (JSON)`, more, 'Заавал биш. Жишээ нь: {"amount": 1000}')],
     async () => {
-      const i = await api(`/processes/${encodeURIComponent(p.key)}/start`, 'POST', { values: { ...parsed(more.value, 'Өөр утга'), ...f.value() } });
+      const i = await api(`/processes/${encodeURIComponent(p.key)}/start`, 'POST', { values: { ...named(more.value, other), ...f.value() } });
       await go.instance(i.id);
     },
     'Эхлүүлэх',

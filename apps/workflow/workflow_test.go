@@ -16,8 +16,10 @@ import (
 	"time"
 
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/go-chi/chi/v5"
 )
 
 func TestTheManifestIsValid(t *testing.T) {
@@ -755,9 +757,33 @@ func TestSystemsSeeOnlyWhatIsTheirs(t *testing.T) {
 	if line.str("log", 0, "affiliation") != "MN/GOV/1001" || line.str("log", 0, "person") != "saraa" || !strings.HasPrefix(line.str("log", 0, "actor"), "client:") {
 		t.Errorf("the log has %v", line)
 	}
+	if o := w.do(200, "GET", "/v1/processes", ""); o.len("processes") != 1 || o.str("processes", 0, "key") != "p" {
+		t.Errorf("the designer lists %v", o)
+	}
 	o := w.do(200, "GET", "/v1/overview", "")
 	if o.get("failed") != 1.0 || o.get("healthy") != true || o.len("days") != 14 || o.str("processes", 0, "key") != "p" {
 		t.Errorf("the overview is %v", o)
+	}
+}
+
+// An administrator who starts a process at the block's page has said who they
+// are by signing in, whether or not the platform gave the block their name. A
+// system still has to say it.
+func TestAnAdministratorStartsAProcessByHand(t *testing.T) {
+	w := newWorld(t)
+	w.publish("p", "startEvent:s endEvent:e", "s>e", nil)
+	start := func(admin bool) (any, error) {
+		route := chi.NewRouteContext()
+		route.URLParams.Add("processId", "p")
+		req := httptest.NewRequest("POST", "/processes/p/start", strings.NewReader(`{"values":{}}`))
+		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, route))
+		return w.g.startProcess(request{Request: req, W: httptest.NewRecorder(), By: blockapi.Who{Actor: "user:1"}, Admin: admin})
+	}
+	if _, err := start(true); err != nil {
+		t.Errorf("an administrator was refused: %v", err)
+	}
+	if _, err := start(false); err == nil {
+		t.Error("a system started a process for nobody")
 	}
 }
 

@@ -308,7 +308,7 @@ const processColumns = `SELECT p.key, p.name, p.enabled, p.starters, p.keep_days
 	FROM processes p LEFT JOIN LATERAL (SELECT version, published_at, model FROM versions WHERE process_key = p.key ORDER BY version DESC LIMIT 1) v ON true`
 
 func (g *workflow) listProcesses(r request) (any, error) {
-	rows, err := g.DB().Query(r.Context(), processColumns+` ORDER BY p.UserName, p.key`)
+	rows, err := g.DB().Query(r.Context(), processColumns+` ORDER BY p.name, p.key`)
 	if err != nil {
 		return nil, err
 	}
