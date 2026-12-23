@@ -59,6 +59,7 @@ import (
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
 	workspace "github.com/gerege-systems/nexus-govstack/backend/internal/server/app"
+	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
 	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -208,6 +209,7 @@ func Run(opts Options) error {
 	if err := config.ValidateProduction(); err != nil {
 		return fmt.Errorf("invalid production configuration: %w", err)
 	}
+	catalog.AllowLoopbackHTTP = !config.IsProduction()
 	if err := outbound.Check(); err != nil {
 		return err
 	}

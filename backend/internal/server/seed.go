@@ -52,7 +52,7 @@ const (
 	demoWorkspaceID = "00000000-0000-0000-0000-000000000001"
 	demoUserID      = "00000000-0000-0000-0000-000000000002"
 	demoRoleID      = "00000000-0000-0000-0000-000000000003"
-	demoEmail       = "admin@example.com"
+	demoEmail       = config.DemoEmail
 	demoPassword    = "Password123!"
 
 	// A second workspace for the same person, because one is not enough to

@@ -4,7 +4,9 @@ package config
 
 import (
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -123,3 +125,21 @@ func LocaleFromRequest(r *http.Request) string { return nexus.LocaleFromRequest(
 // caller can seed there; ValidateProduction says so once at startup
 // (reportRefusedDemoSeeding) and the deployment starts without the account.
 func SeedingEnabled() bool { return EnvBool("SEED_DEMO_DATA", false) && !IsProduction() }
+
+// DemoEmail is the account the demo seeder creates and the development sign-in
+// opens.
+const DemoEmail = "admin@example.com"
+
+// DevLoginEnabled reports whether the sign-in card offers one click as the demo
+// account. Two things have to hold: the demo account is seeded, which
+// production never does, and the platform's own address is this machine's, so
+// that a server on a network started with ENVIRONMENT=development stays closed.
+func DevLoginEnabled() bool {
+	origin, err := url.Parse(WebOrigin())
+	if err != nil || !SeedingEnabled() {
+		return false
+	}
+	host := origin.Hostname()
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
+}

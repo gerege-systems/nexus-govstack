@@ -66,3 +66,27 @@ func TestSameSiteFollowsThePublicSuffixList(t *testing.T) {
 		}
 	}
 }
+
+// Plain http is only to this machine, and only where the platform allowed it.
+func TestAPlainHTTPAddressIsOnlyThisMachinesWhereAllowed(t *testing.T) {
+	t.Cleanup(func() { catalog.AllowLoopbackHTTP = false })
+	for _, tc := range []struct {
+		allowed bool
+		launch  string
+		refused bool
+	}{
+		{true, "http://127.0.0.1:8097/", false},
+		{true, "http://localhost:8097/", false},
+		{true, "http://app.example.mn/", true},
+		{false, "http://127.0.0.1:8097/", true},
+		{false, "https://app.example.mn/", false},
+	} {
+		catalog.AllowLoopbackHTTP = tc.allowed
+		m := aManifest()
+		m.Type = catalog.TypeExternal
+		m.External = &catalog.ExternalSpec{LaunchURL: tc.launch, Embed: "iframe"}
+		if err := catalog.ValidateManifest(m, ""); (err != nil) != tc.refused {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+}

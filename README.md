@@ -76,6 +76,16 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 `SEED_DEMO_DATA` нь нууц үг нь нийтэд ил туршилтын данс үүсгэдэг
 (`backend/internal/server/seed.go`). Production орчинд үл тоомсорлоно.
 
+Платформыг бүх GovStack блок, жишээ өгөгдөлтэй нь нэг командаар асааж болно.
+PostgreSQL нь `local-pg` нэртэй контейнерт (`PG_CONTAINER`) 5432 портоор ажиллаж
+байх ёстой. Нэвтрэх хуудсанд нууц үггүй орох товч гарна; тэр нь зөвхөн
+`ENVIRONMENT=development`, `SEED_DEMO_DATA=true`, хаяг нь `localhost` үед бий.
+
+```sh
+dev/local.sh          # асаах: http://localhost:8080
+dev/local.sh stop     # зогсоох
+```
+
 ## Юу хаана байна
 
 | Зам | Агуулга |

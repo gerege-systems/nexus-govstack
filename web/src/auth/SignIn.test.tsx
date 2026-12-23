@@ -25,6 +25,7 @@ describe('SignIn', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByLabelText('Нууц үг')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Passkey-ээр нэвтрэх' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dev нэвтрэлт (зөвхөн локал)' })).not.toBeInTheDocument();
   });
 
   it('shows the passkey and the password once they are on', async () => {
@@ -32,6 +33,15 @@ describe('SignIn', () => {
     renderWith(<SignIn onSignedIn={() => undefined} />);
     expect(await screen.findByLabelText('Нууц үг')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Passkey-ээр нэвтрэх' })).toBeInTheDocument();
+  });
+
+  it('offers the development sign-in only where the server does', async () => {
+    const signedIn = vi.fn();
+    const fetch = serve({ eid_login: true, dev_login: true }, json({ ok: true }));
+    renderWith(<SignIn onSignedIn={signedIn} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Dev нэвтрэлт (зөвхөн локал)' }));
+    expect(signedIn).toHaveBeenCalled();
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/auth/dev-login'))).toBe(true);
   });
 
   it('asks for the second factor when the account has one', async () => {

@@ -15,3 +15,4 @@ coverage.*
 /apps/registries/registries
 /apps/workflow/workflow
 /apps/registration/registration
+/.dev/

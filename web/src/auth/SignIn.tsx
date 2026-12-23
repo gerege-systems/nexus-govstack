@@ -8,7 +8,7 @@ import { request } from '../lib/api';
 import { EIDButton } from './EIDButton';
 
 /** Which ways in this deployment offers: /auth/sso/config, the switches in /admin. */
-type Methods = { eid_login?: boolean; username_login?: boolean; passkey_login?: boolean };
+type Methods = { eid_login?: boolean; username_login?: boolean; passkey_login?: boolean; dev_login?: boolean };
 
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
@@ -53,6 +53,12 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
       const begun = await request<{ ceremony: string; options: { publicKey: PublicKeyCredentialRequestOptionsJSON } }>('POST', '/auth/passkey/begin');
       const credential = await startAuthentication({ optionsJSON: begun.options.publicKey });
       await request('POST', '/auth/passkey/finish', { ceremony: begun.ceremony, credential });
+      onSignedIn();
+    });
+
+  const devLogin = () =>
+    run(async () => {
+      await request('POST', '/auth/dev-login', {});
       onSignedIn();
     });
 
@@ -159,6 +165,17 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
               </button>
             </form>
           </>
+        )}
+
+        {methods.data?.dev_login && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={devLogin}
+            className="mt-4 w-full rounded-xl border border-dashed border-line-strong px-4 py-2.5 font-semibold hover:bg-muted disabled:opacity-50"
+          >
+            {t('signin.dev')}
+          </button>
         )}
 
         {error && (
