@@ -199,12 +199,12 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 		var id, channel string
 		var priority int
 		var sealed []byte
-		var at time.Time
+		var at, now time.Time
 		var every *int64
 		var until *time.Time
-		err := tx.QueryRow(ctx, `SELECT id::text, channel, priority, sealed, next_at, repeat_seconds, repeat_until FROM requests
+		err := tx.QueryRow(ctx, `SELECT id::text, channel, priority, sealed, next_at, now(), repeat_seconds, repeat_until FROM requests
 			WHERE next_at <= now() ORDER BY priority, next_at LIMIT 1 FOR UPDATE SKIP LOCKED`).
-			Scan(&id, &channel, &priority, &sealed, &at, &every, &until)
+			Scan(&id, &channel, &priority, &sealed, &at, &now, &every, &until)
 		if errors.Is(err, pgx.ErrNoRows) {
 			done = true
 			return nil
@@ -234,11 +234,13 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 			return err
 		}
 		// The next round keeps to the timetable, and rounds that were missed
-		// while the block was down are not made up for all at once.
+		// while the block was down are not made up for all at once. What is due
+		// goes by the database's clock, and so does this: by a clock behind it
+		// the round just made would be due again, over and over.
 		if every != nil {
 			step := time.Duration(*every) * time.Second
-			for !at.After(time.Now()) {
-				at = at.Add(step * (1 + max(0, time.Since(at)/step-1)))
+			for !at.After(now) {
+				at = at.Add(step * (1 + max(0, now.Sub(at)/step-1)))
 			}
 			if !at.After(*until) {
 				_, err = tx.Exec(ctx, `UPDATE requests SET next_at = $2 WHERE id = $1`, id, at)

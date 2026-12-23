@@ -252,7 +252,7 @@ export function dialog(title, inside, done, doneText = 'Хадгалах') {
               {},
               e.details.slice(0, 20).map((x) => h('li', {}, line(x))),
             )
-          : null,
+          : '',
       );
     }
   });

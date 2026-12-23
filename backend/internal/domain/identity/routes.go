@@ -13,6 +13,7 @@ import (
 
 	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
+	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
 	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
 )
 
@@ -50,6 +51,11 @@ func (h *Handlers) SignInRoutes(r chi.Router, login, poll, eidStart, eidQR func(
 	// Each sign-in route also answers to its switch in /admin (auth.SignInMethods):
 	// e-ID on by default, username/password off by default.
 	r.With(login).Post("/auth/login", h.RequireLocalLogin(auth.RequireSignInMethod(auth.MethodUsername, h.authn.HandleLogin)))
+	// One click as the demo account, on a developer's machine. Anywhere else
+	// the route does not exist (config.DevLoginEnabled).
+	if config.DevLoginEnabled() {
+		r.With(login).Post("/auth/dev-login", h.RequireLocalLogin(h.authn.HandleDevLogin))
+	}
 	// The second half of a password sign-in for an account with a TOTP
 	// (auth/secondfactor.go). Same gates and budget as the first half: a
 	// guessed code is the same attack as a guessed password.

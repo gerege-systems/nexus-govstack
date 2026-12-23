@@ -137,6 +137,11 @@ func (h *Handlers) HandleSSOConfig(w http.ResponseWriter, r *http.Request) {
 	// number) and the deployment does not say it is production.
 	answer["mock_login"] = h.eidSvc != nil && h.eidSvc.Mode() == "mock" && !config.IsProduction()
 
+	// One click as the seeded demo account, on a developer's own machine only.
+	if config.DevLoginEnabled() && h.LocalLoginAllowed() {
+		answer["dev_login"] = true
+	}
+
 	// Closed until an administrator launches the site: the card has nothing to
 	// offer, and auth.IssueSession refuses whatever it would have.
 	answer["launched"] = settings.Bool(settings.Launched)

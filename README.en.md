@@ -75,6 +75,17 @@ APP_CATALOG_PATH=../catalog/apps.json go run ./cmd/api      # http://localhost:8
 `SEED_DEMO_DATA` makes an account whose password is published
 (`backend/internal/server/seed.go`). In production it is ignored.
 
+One command starts the platform with every GovStack block and sample data. It
+wants PostgreSQL in a container named `local-pg` (`PG_CONTAINER`) on port 5432.
+The sign-in page then has a button that asks for no password; it is there only
+with `ENVIRONMENT=development`, `SEED_DEMO_DATA=true` and an address on
+`localhost`.
+
+```sh
+dev/local.sh          # start: http://localhost:8080
+dev/local.sh stop     # stop
+```
+
 ## Where things are
 
 | Path | What |

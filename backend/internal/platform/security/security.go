@@ -50,6 +50,13 @@ const baseCSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style
 //     that knows its answer is same-origin only may set it itself.
 func HeadersMiddleware(next http.Handler) http.Handler {
 	isProd := config.IsProduction()
+	// An app's tab is a frame of another site (web/src/apps/Tab.tsx), at an
+	// address the manifest rules hold to https — or, outside production, to this
+	// machine. Without a frame-src, default-src 'self' keeps every tab blank.
+	frames := "; frame-src 'self' https:"
+	if !isProd {
+		frames += " http://localhost:* http://127.0.0.1:*"
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -69,7 +76,7 @@ func HeadersMiddleware(next http.Handler) http.Handler {
 			h.Set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()")
 		} else {
 			h.Set("X-Frame-Options", "DENY")
-			h.Set("Content-Security-Policy", baseCSP+"; frame-ancestors 'none'")
+			h.Set("Content-Security-Policy", baseCSP+frames+"; frame-ancestors 'none'")
 			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
 		}
 

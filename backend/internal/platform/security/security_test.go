@@ -105,6 +105,23 @@ func TestScriptsComeFromThisOriginAndWebAssemblyMayCompile(t *testing.T) {
 	}
 }
 
+// An app's tab is a frame of another site: https, and plain http only to this
+// machine and only outside production.
+func TestThePageMayFrameAnAppsTab(t *testing.T) {
+	for environment, want := range map[string]string{
+		"production":  "; frame-src 'self' https:;",
+		"development": "; frame-src 'self' https: http://localhost:* http://127.0.0.1:*;",
+	} {
+		t.Setenv("ENVIRONMENT", environment)
+		rec := httptest.NewRecorder()
+		security.HeadersMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
+			ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/apps/x", nil))
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, want) {
+			t.Errorf("%s: CSP %q, want %q in it", environment, csp, want)
+		}
+	}
+}
+
 func TestIsValidSlug(t *testing.T) {
 	if !security.IsValidSlug("contacts") {
 		t.Errorf("expected 'contacts' to be valid slug")

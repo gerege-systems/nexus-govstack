@@ -209,7 +209,7 @@ export function dialog(title, inside, done, doneText = 'Хадгалах') {
               {},
               e.details.slice(0, 20).map((x) => h('li', {}, x.message)),
             )
-          : null,
+          : '',
       );
     }
   });
@@ -225,4 +225,11 @@ export const parsed = (text, what) => {
   } catch {
     throw new Error(`${what}: JSON биш байна.`);
   }
+};
+
+// named is a JSON object, which is what values are written as; nothing is none.
+export const named = (text, what) => {
+  const v = parsed(text, what) ?? {};
+  if (typeof v !== 'object' || Array.isArray(v)) throw new Error(`${what}: нэр, утгыг хосоор нь бичнэ үү. Жишээ нь: {"amount": 1000}`);
+  return v;
 };

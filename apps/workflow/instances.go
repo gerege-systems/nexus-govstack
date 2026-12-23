@@ -195,6 +195,10 @@ func (g *workflow) startProcess(r request) (any, error) {
 	if by.Person == "" {
 		by.Person = strings.TrimSpace(in.StartedBy)
 	}
+	// An administrator at the block's own page is signed in, and is that person.
+	if by.Person == "" && r.Admin {
+		by.Person = by.Actor
+	}
 	if by.Person == "" || len(by.Person) > 200 {
 		return nil, invalid("processStartedBy says who starts the process")
 	}

@@ -21,6 +21,7 @@ package catalog
 import (
 	"fmt"
 	"maps"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
@@ -220,6 +221,21 @@ type ExternalSpec struct {
 	MCPURL string `json:"mcp_url,omitempty"`
 }
 
+// AllowLoopbackHTTP admits plain http to this machine as an app's address, for
+// an app being written. The platform sets it once, as it starts, outside
+// production; everything else that reads a manifest keeps to https.
+var AllowLoopbackHTTP bool
+
+// private reports whether an app's address keeps what is sent to it from the
+// network: https, or http that never leaves this machine where that is allowed.
+func private(u *url.URL) bool {
+	if u.Scheme == "https" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return AllowLoopbackHTTP && u.Scheme == "http" && (u.Hostname() == "localhost" || ip != nil && ip.IsLoopback())
+}
+
 // validateClientURIs holds the declared redirect addresses to the launch_url's
 // host. A manifest is a publisher's word, and these become a client at every
 // platform that syncs the catalogue: an address on somebody else's host would
@@ -231,7 +247,7 @@ func validateClientURIs(m Manifest, host string) error {
 	}
 	for _, raw := range slices.Concat(ext.RedirectURIs, ext.PostLogoutRedirectURIs) {
 		u, err := url.Parse(raw)
-		if err != nil || u.Scheme != "https" || u.Host != host || u.Fragment != "" {
+		if err != nil || !private(u) || u.Host != host || u.Fragment != "" {
 			return fmt.Errorf("external app %s: %q must be an https address on %s without a fragment",
 				m.ID, raw, host)
 		}
@@ -397,7 +413,7 @@ func ValidateManifest(m Manifest, platformVersion string) error {
 		if err != nil {
 			return fmt.Errorf("external app %s has an unparseable launch_url: %w", m.ID, err)
 		}
-		if launch.Scheme != "https" || launch.Host == "" {
+		if !private(launch) || launch.Host == "" {
 			return fmt.Errorf("external app %s must have an absolute https launch_url, got %q",
 				m.ID, m.External.LaunchURL)
 		}
