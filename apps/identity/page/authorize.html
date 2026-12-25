@@ -60,7 +60,7 @@
           <li>{{.T.how3}}</li>
         </ol>
         {{- if .Known}}
-        <p>{{.T.known}}</p>
+        <p class="known">{{.T.known}}</p>
         {{template "leave" .}}
         {{- end}}
         <p class="safe">{{.T.safe}}</p>
@@ -175,7 +175,7 @@
             <button id="refuse" type="button" class="quiet">{{.T.no}}</button>
           </div>
           {{- if .Known}}
-          <p>{{.T.known}} <a href="{{.Other}}">{{.T.somebody}}</a></p>
+          <p class="known">{{.T.known}} <a href="{{.Other}}">{{.T.somebody}}</a></p>
           {{- end}}
         </form>
         <p class="safe">{{.T.safe}}</p>

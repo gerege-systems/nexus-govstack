@@ -43,13 +43,13 @@ func (i *identity) sessionCookie(value string, age int) *http.Cookie {
 
 // sessionOf gives nil for a browser in which nobody is signed in.
 func (i *identity) sessionOf(r *http.Request) (*session, error) {
-	cookie, err := r.Cookie(i.sessionCookie("", 0).Name)
-	if err != nil || cookie.Value == "" {
+	cookie, _ := r.Cookie(i.sessionCookie("", 0).Name)
+	if cookie == nil || cookie.Value == "" {
 		return nil, nil
 	}
 	s := session{hash: hashed(cookie.Value)}
 	var sealed []byte
-	err = i.DB().QueryRow(r.Context(), `SELECT s.person_id::text, s.attributes, s.authenticated_at FROM sessions s JOIN people p ON p.id = s.person_id
+	err := i.DB().QueryRow(r.Context(), `SELECT s.person_id::text, s.attributes, s.authenticated_at FROM sessions s JOIN people p ON p.id = s.person_id
 		WHERE s.hash = $1 AND s.expires_at > now() AND p.disabled_at IS NULL`, s.hash).Scan(&s.person, &sealed, &s.at)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -191,8 +191,8 @@ func (i *identity) leaving(r *http.Request) (c *client, sub, to string, err erro
 	if c, err = i.clientByID(r.Context(), id); err != nil || c == nil {
 		return nil, "", "", err
 	}
-	want, err := url.Parse(r.FormValue("post_logout_redirect_uri"))
-	if err != nil || want.Host == "" || want.User != nil {
+	want, _ := url.Parse(r.FormValue("post_logout_redirect_uri"))
+	if want == nil || want.Host == "" || want.User != nil {
 		return c, sub, "", nil
 	}
 	if slices.ContainsFunc(c.redirects, func(u string) bool {
