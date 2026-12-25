@@ -1,8 +1,11 @@
 package blocksdk
 
 import (
+	"crypto/sha256"
 	"embed"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -13,9 +16,17 @@ import (
 //go:embed look
 var look embed.FS
 
-// lookFile serves one of them. They change only with the block, and hold
-// nothing of anybody's, so a browser may keep them for a day.
+// lookFile serves one of them. They hold nothing of anybody's, so a browser may
+// keep the typefaces and pictures for a day. It asks for a style sheet every
+// time and gets it again only if it changed: an old one breaks a new page.
 func lookFile(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "file")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.ServeFileFS(w, r, look, "look/"+chi.URLParam(r, "file"))
+	if strings.HasSuffix(name, ".css") {
+		w.Header().Set("Cache-Control", "no-cache")
+		if css, err := look.ReadFile("look/" + name); err == nil {
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(css)))
+		}
+	}
+	http.ServeFileFS(w, r, look, "look/"+name)
 }
