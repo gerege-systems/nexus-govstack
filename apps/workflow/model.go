@@ -57,8 +57,8 @@ type Node struct {
 
 // Event is what an event waits for or does.
 type Event struct {
-	Kind string `json:"kind"`           // timer, message, signal, error or terminate
-	Name string `json:"name,omitempty"` // of the message or the signal; an error's code, "" for any
+	Kind string `json:"kind"`           // one of those below
+	Name string `json:"name,omitempty"` // of the message, the signal or the link; an error's code, "" for any
 	Key  string `json:"key,omitempty"`  // an expression that says which of several waiting instances
 	// One of these of a timer. A text that begins with = is an expression.
 	At    string `json:"at,omitempty"`    // a moment
@@ -131,6 +131,7 @@ const (
 	kindSignal    = "signal"
 	kindError     = "error"
 	kindTerminate = "terminate"
+	kindLink      = "link"
 
 	flowAssociation = "association"
 	flowMessage     = "message"
@@ -153,7 +154,22 @@ func (n *Node) event(kind string) bool { return n.Event != nil && n.Event.Kind =
 
 // receives reports whether a token stands in the element until something comes.
 func (n *Node) receives() bool {
-	return n.Type == "receiveTask" || n.Type == "intermediateCatchEvent"
+	return n.Type == "receiveTask" || n.Type == "intermediateCatchEvent" && !n.event(kindLink)
+}
+
+// leaps reports whether the element goes on at the link of its name, and not by
+// an arrow.
+func (n *Node) leaps() bool { return n.Type == "intermediateThrowEvent" && n.event(kindLink) }
+
+// landing is where a link goes on: the event that catches its name in the same
+// process or sub-process.
+func (m *Model) landing(from *Node) *Node {
+	for _, n := range m.Nodes {
+		if n.Type == "intermediateCatchEvent" && n.event(kindLink) && n.Parent == from.Parent && n.Event.Name == from.Event.Name {
+			return n
+		}
+	}
+	return nil
 }
 
 // title is how people know the element.
@@ -304,6 +320,8 @@ func (m *Model) checkFlow(f *Flow, say sayer) {
 		say(f.ID, "nothing leads to a start or a boundary event")
 	case from.Type == "endEvent":
 		say(f.ID, "nothing leads out of an end event")
+	case from.leaps() || to.Type == "intermediateCatchEvent" && to.event(kindLink):
+		say(f.ID, "a link stands in for an arrow: none leads out of where it is thrown, or to where it is caught")
 	}
 	if f.Condition != "" {
 		if err := compiles(f.Condition); err != nil {
@@ -361,10 +379,11 @@ func (m *Model) checkNode(n *Node, say sayer) {
 			return
 		}
 	}
-	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" {
+	caught := n.Type == "intermediateCatchEvent" && n.event(kindLink)
+	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught {
 		bad("nothing leads to it")
 	}
-	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" || isGateway) {
+	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" || isGateway || caught) {
 		bad("nothing leads out of it")
 	}
 	if n.Default != "" && !slices.ContainsFunc(out, func(f *Flow) bool { return f.ID == n.Default }) {
@@ -463,8 +482,8 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 	allowed := map[string][]string{
 		"startEvent":             {"", kindTimer, kindMessage, kindSignal},
 		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate},
-		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal},
-		"intermediateThrowEvent": {"", kindMessage, kindSignal},
+		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindLink},
+		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink},
 		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindError},
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
@@ -494,6 +513,15 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 	case kindMessage, kindSignal:
 		if e.Name == "" {
 			bad("the %s has no name", e.Kind)
+		}
+	case kindLink:
+		switch to := m.landing(n); {
+		case e.Name == "":
+			bad("the link has no name")
+		case to == nil:
+			bad("no link %s is caught here", e.Name)
+		case n.Type == "intermediateCatchEvent" && to != n:
+			bad("the link %s is caught in two places", e.Name)
 		}
 	case kindError:
 		if n.Type == "endEvent" && e.Name == "" {

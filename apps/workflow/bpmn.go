@@ -298,6 +298,8 @@ func (r *reading) node(e *element, parent string) {
 			n.Event.At, n.Event.After, n.Event.Every = k.inner(nsBPMN, "timeDate"), k.inner(nsBPMN, "timeDuration"), k.inner(nsBPMN, "timeCycle")
 		case kindMessage, kindSignal, kindError:
 			n.Event.Name = r.names[local(k.attr(kind+"Ref"))]
+		case kindLink:
+			n.Event.Name = k.attr("name")
 		case kindTerminate:
 		default:
 			r.unknown = append(r.unknown, k.name)
@@ -631,6 +633,8 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 			w.end()
 		case kindTerminate:
 			w.leaf(name)
+		case kindLink:
+			w.leaf(name, "name", e.Name)
 		default:
 			w.leaf(name, e.Kind+"Ref", ref)
 		}

@@ -411,3 +411,30 @@ func TestTimes(t *testing.T) {
 		}
 	}
 }
+
+func TestALinkGoesOnWhereItIsCaught(t *testing.T) {
+	m := drawn(t, `startEvent:s inclusiveGateway:i userTask:a userTask:b intermediateThrowEvent:off intermediateThrowEvent:off2 intermediateCatchEvent:on inclusiveGateway:join
+		endEvent:e subProcess:sub startEvent:sub.s intermediateThrowEvent:sub.off intermediateCatchEvent:sub.on endEvent:sub.e`, `
+		s>i
+		i>a vars.a
+		i>b vars.b
+		a>off
+		b>join
+		on>join
+		join>sub
+		sub>e
+		sub.s>sub.off
+		sub.on>sub.e
+		i>off2 vars.c`, func(m *Model) {
+		for _, id := range []string{"off", "off2", "on", "sub.off", "sub.on"} { // one name in each process
+			m.byID[id].Event = &Event{Kind: kindLink, Name: "page 2"}
+		}
+	})
+	x := begun(t, m, map[string]any{"a": true, "b": true})
+	x.do(t, "b", nil, nil)
+	x.standsAt(t, "a/task", "join/join") // what comes by the link is waited for
+	x.do(t, "a", nil, nil)
+	x.isOver(t, "completed")
+	x = begun(t, m, map[string]any{"c": true})
+	x.isOver(t, "completed")
+}

@@ -258,6 +258,11 @@ func (x *running) enter(t *token) error {
 	if n.Type != "parallelGateway" && n.Type != "inclusiveGateway" {
 		x.log(n.ID, "entered", nil)
 	}
+	if n.leaps() {
+		t.Node, t.Via = x.m.landing(n).ID, ""
+		x.queue = append(x.queue, t)
+		return nil
+	}
 	switch n.Type {
 	case "scriptTask":
 		before := x.st.vars(t.Scope)
@@ -281,6 +286,9 @@ func (x *running) enter(t *token) error {
 			return err
 		}
 	case "receiveTask", "intermediateCatchEvent":
+		if n.event(kindLink) {
+			break
+		}
 		t.For = forWait
 		return x.wait(t, n)
 	case "callActivity":
@@ -755,6 +763,9 @@ func (m *Model) reaches(from, gateway string) map[string]bool {
 		out := slices.Clone(m.out[at])
 		for _, b := range m.on[at] {
 			out = append(out, m.out[b.ID]...)
+		}
+		if n := m.byID[at]; n != nil && n.leaps() {
+			out = append(out, m.out[m.landing(n).ID]...)
 		}
 		for _, f := range out {
 			if f.To == gateway {
