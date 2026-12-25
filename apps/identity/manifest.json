@@ -3,7 +3,7 @@
   "type": "external",
   "name": "Identity",
   "version": "0.1.0",
-  "platform": ">=1.0.0",
+  "platform": ">=0.1.0",
   "dependencies": [],
   "surfaces": [
     "workspace"

@@ -22,7 +22,7 @@ package config
 //
 // It is the release this source is. The release workflow refuses a tag that
 // says otherwise, so a release cannot ship carrying another one's number.
-var PlatformVersion = "1.197.0"
+var PlatformVersion = "0.1.0"
 
 // ProductVersion is the version of the product this binary is — a
 // distribution's own (e-Notary, the App Store), which host.Options.Version

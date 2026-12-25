@@ -5,7 +5,7 @@
 What changes for people who run the platform or call its API. Versions follow
 [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-25
 
 The first open source version, under Apache 2.0.
 

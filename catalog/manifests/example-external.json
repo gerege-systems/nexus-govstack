@@ -3,7 +3,7 @@
   "type": "external",
   "name": "Example External Platform",
   "version": "1.0.0",
-  "platform": ">=1.0.0",
+  "platform": ">=0.1.0",
   "dependencies": [],
   "external": {
     "launch_url": "https://external.example.mn/sso/gerege",

@@ -1,7 +1,7 @@
 # One image for a deployment: the Go API, which also serves the React shell
 # (WEB_DIR), and the commands an operator runs beside it.
 #
-#   docker build --build-arg VERSION=1.197.0 -t nexus-govstack .
+#   docker build --build-arg VERSION=0.1.0 -t nexus-govstack .
 #
 # The production host has Docker and nothing else, so migrate and bootstrap
 # are in the image: `docker compose run --rm backend /app/bootstrap -email …`.
