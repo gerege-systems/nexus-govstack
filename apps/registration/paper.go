@@ -51,7 +51,7 @@ func (t *Template) print(p paper) ([]byte, error) {
 	f.SetAutoPageBreak(false, 0)
 	f.AddUTF8FontFromBytes("Noto", "", fontRegular)
 	f.AddUTF8FontFromBytes("Noto", "B", fontBold)
-	f.SetTitle(t.Name.in(p.lang), true)
+	f.SetTitle(printable(t.Name.in(p.lang)), true)
 	f.SetCreator("Gerege Nexus Registration", true)
 	f.SetLang(p.lang)
 	f.AddPage()
@@ -106,7 +106,7 @@ func (p *paper) item(i *Item, x, y float64) error {
 		}
 		f.SetFont("Noto", style, size)
 		f.SetXY(x, y)
-		f.MultiCell(width, size*0.3528*1.4, text, "", map[string]string{"center": "C", "right": "R"}[i.Align]+"T", false)
+		f.MultiCell(width, size*0.3528*1.4, printable(text), "", map[string]string{"center": "C", "right": "R"}[i.Align]+"T", false)
 	case "image":
 		kind, body, err := p.picture(i.Image)
 		if err != nil {
@@ -124,6 +124,17 @@ func (p *paper) item(i *Item, x, y float64) error {
 	return f.Error()
 }
 
+// printable has a sign in place of what the letters of a PDF do not go up to,
+// such as an emoji. With it nothing would be printed.
+func printable(text string) string {
+	return strings.Map(func(c rune) rune {
+		if c > 0xFFFF {
+			return '\uFFFD'
+		}
+		return c
+	}, text)
+}
+
 func rgb(c string) (r, g, b int) {
 	n, err := strconv.ParseInt(strings.TrimPrefix(c, "#"), 16, 32)
 	if err != nil {
@@ -137,7 +148,7 @@ func (p *paper) qr(text string, x, y, side float64) error {
 	code, err := qrcode.NewQRCodeWriter().Encode(text, gozxing.BarcodeFormat_QR_CODE, 0, 0, map[gozxing.EncodeHintType]any{
 		gozxing.EncodeHintType_CHARACTER_SET: "UTF-8", gozxing.EncodeHintType_MARGIN: 0, gozxing.EncodeHintType_ERROR_CORRECTION: "M"})
 	if err != nil {
-		return err
+		return conflict("QR_CODE", "a QR code of the template cannot hold its text, which is of "+strconv.Itoa(len(text))+" bytes")
 	}
 	one := side / float64(code.GetWidth())
 	for row := range code.GetHeight() {
@@ -156,7 +167,14 @@ func (p *paper) qr(text string, x, y, side float64) error {
 	return p.pdf.Error()
 }
 
-const maxPixels = 25_000_000
+// The camera of a telephone makes twelve million pixels. Larger ones the page
+// makes smaller. Reading one takes seconds and up to 200 MB, so only a few are
+// read at once.
+const (
+	maxPixels   = 13_000_000
+	scansAtOnce = 2
+	scanWait    = 20 * time.Second
+)
 
 // scan reads a QR code or a bar code from a picture that a camera took.
 func (g *registration) scan(r request) (any, error) {
@@ -172,7 +190,15 @@ func (g *registration) scan(r request) (any, error) {
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil || config.Width*config.Height > maxPixels {
-		return nil, invalid("image is a PNG or JPEG picture of at most 25 megapixels")
+		return nil, invalid("image is a PNG or JPEG picture of at most 13 megapixels")
+	}
+	select {
+	case g.scans <- struct{}{}:
+		defer func() { <-g.scans }()
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	case <-time.After(scanWait):
+		return nil, problem{Status: http.StatusServiceUnavailable, Code: "BUSY", Message: "too many pictures are being read now; try again shortly"}
 	}
 	picture, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

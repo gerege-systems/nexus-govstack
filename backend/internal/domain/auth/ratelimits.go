@@ -47,6 +47,16 @@ const (
 	// keeps the previous code on screen a little longer.
 	EIDQRRatePerMinute = 600
 	EIDQRBurst         = 120
+
+	// The two forms a browser posts here from another site with nobody signed
+	// in: a relying party's sign-out (/oauth2/logout) and Apple's return
+	// (/auth/apple/callback). Neither guesses anything. What they cost is the
+	// wait: a body that never finishes is held until the server's read timeout
+	// (15 seconds) and counts towards the load shedder's thousand all that
+	// while. So the number is above what the people behind one carrier NAT do
+	// in a minute, and at most 60 + 75 of them are held for one address.
+	FormPostRatePerMinute = 300
+	FormPostBurst         = 60
 )
 
 func NewLoginLimiter() *security.IPRateLimiter {
@@ -63,4 +73,8 @@ func NewEIDStartLimiter() *security.IPRateLimiter {
 
 func NewEIDQRLimiter() *security.IPRateLimiter {
 	return security.NewIPRateLimiter(rate.Limit(float64(EIDQRRatePerMinute)/60.0), EIDQRBurst)
+}
+
+func NewFormPostLimiter() *security.IPRateLimiter {
+	return security.NewIPRateLimiter(rate.Limit(float64(FormPostRatePerMinute)/60.0), FormPostBurst)
 }

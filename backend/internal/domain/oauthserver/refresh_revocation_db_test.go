@@ -104,6 +104,47 @@ func TestADeactivatedAccountCannotRefresh(t *testing.T) {
 	f.refreshIsRefused(t, refresh, "the account was deactivated and reactivated")
 }
 
+// A code is good for minutes, and what ends the tokens ends it too: exchanged
+// afterwards it would open a new refresh chain, or sign the person in with an
+// id_token.
+func TestACodeEndsWithWhatItWasIssuedOn(t *testing.T) {
+	ctx := context.Background()
+	for why, end := range map[string]func(f *fixture) error{
+		"signing out everywhere": func(f *fixture) error {
+			_, err := auth.NewSessionStore(f.pool, 0).RevokeAllForUser(ctx, f.userID)
+			return err
+		},
+		"a password change": func(f *fixture) error {
+			_, err := auth.NewSessionStore(f.pool, 0).RevokeOthersForUser(ctx, f.userID, auth.HashSessionToken("the-one-kept"))
+			return err
+		},
+		"the account was deactivated": func(f *fixture) error {
+			_, err := f.pool.Exec(ctx, `UPDATE registry.users SET active = FALSE WHERE id = $1`, f.userID)
+			return err
+		},
+		"the person withdrew their consent": func(f *fixture) error {
+			return NewStore(f.pool).Withdraw(ctx, f.workspaceID, f.userID, f.client.ClientID)
+		},
+	} {
+		t.Run(why, func(t *testing.T) {
+			f := newFixture(t)
+			code := f.codeFromRedirect(t)
+			if err := end(f); err != nil {
+				t.Fatal(err)
+			}
+			status, body := f.token(t, url.Values{
+				"grant_type":    {"authorization_code"},
+				"code":          {code},
+				"redirect_uri":  {f.client.RedirectURIs[0]},
+				"code_verifier": {f.verifier},
+			})
+			if status != http.StatusBadRequest || body["error"] != "invalid_grant" {
+				t.Errorf("the code answered %d %v, want invalid_grant", status, body["error"])
+			}
+		})
+	}
+}
+
 // An access token outlives a deactivation by up to an hour, and nothing revokes
 // it. The two endpoints a relying party reads it through both look at the
 // account as it is now, so the hour is not an hour of the deactivated person

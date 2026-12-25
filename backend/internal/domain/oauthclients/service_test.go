@@ -82,6 +82,14 @@ func TestWhatARegistrationIsRefusedFor(t *testing.T) {
 			"redirect_uri must use https outside localhost: http://example.mn/cb"},
 		{"a custom scheme on a confidential client", func(r *oauthclients.Registration) { r.RedirectURIs = []string{"com.example.app:/cb"} },
 			"a confidential client's redirect_uri must be http(s): com.example.app:/cb"},
+		{"a script on a public client", func(r *oauthclients.Registration) {
+			r.ClientType = "public"
+			r.RedirectURIs = []string{"JavaScript:alert(1)"}
+		}, "a redirect_uri must not be a javascript:, data: or vbscript: address: JavaScript:alert(1)"},
+		{"a page in the post-logout address of a public client", func(r *oauthclients.Registration) {
+			r.ClientType = "public"
+			r.PostLogoutRedirectURIs = []string{"data:text/html,bye"}
+		}, "a redirect_uri must not be a javascript:, data: or vbscript: address: data:text/html,bye"},
 		{"a post-logout address with a wildcard", func(r *oauthclients.Registration) {
 			r.PostLogoutRedirectURIs = []string{"https://*.example.mn/bye"}
 		}, "wildcards are not allowed in a redirect_uri: https://*.example.mn/bye"},

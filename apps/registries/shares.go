@@ -160,8 +160,9 @@ type sharePageData struct {
 
 // openShare is the page that a link shows.
 func (g *registries) openShare(w http.ResponseWriter, req *http.Request) {
-	if !g.Within(blocksdk.Client{ID: subjectAnyone}) {
-		blocksdk.TooMany(w)
+	r := request{req, w, caller{actor: "link", name: "Shared link"}}
+	hash := sha256.Sum256([]byte(r.param("token")))
+	if !g.within(r, "link", `SELECT id::text FROM shares WHERE hash = $1`, hash[:]) {
 		return
 	}
 	english := strings.HasPrefix(strings.ToLower(req.Header.Get("Accept-Language")), "en")
@@ -173,8 +174,6 @@ func (g *registries) openShare(w http.ResponseWriter, req *http.Request) {
 	}
 	page := sharePageData{Lang: say("mn", "en")}
 	code := http.StatusOK
-	r := request{req, w, caller{actor: "link", name: "Shared link"}}
-	hash := sha256.Sum256([]byte(r.param("token")))
 	err := pgx.BeginFunc(req.Context(), g.DB(), func(tx pgx.Tx) error {
 		var id, record string
 		var of int64

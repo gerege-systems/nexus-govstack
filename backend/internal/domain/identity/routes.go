@@ -23,13 +23,14 @@ import (
 // login and poll are the two budgets, passed in rather than built here: they
 // are shared with routes in other packages (the recovery links, device
 // enrolment, the password change), and a budget built twice is two budgets.
-// eidStart is the QR/App2App start's own — see auth.EIDStartRatePerMinute.
+// eidStart is the QR/App2App start's own — see auth.EIDStartRatePerMinute —
+// and formPost Apple's return, see auth.FormPostRatePerMinute.
 //
 // /auth/login is here although its handler is the sign-in package's, because
 // what decides whether it answers at all is RequireLocalLogin — identity's
 // rule about federation — and the rule reads better beside the other routes it
 // closes.
-func (h *Handlers) SignInRoutes(r chi.Router, login, poll, eidStart, eidQR func(http.Handler) http.Handler) {
+func (h *Handlers) SignInRoutes(r chi.Router, login, poll, eidStart, eidQR, formPost func(http.Handler) http.Handler) {
 	// Nobody is signed in on these, so the CSRF gate has no cookie to defend
 	// and stands aside — and a cross-site form could sign the person in as
 	// somebody else. A body must be JSON, which a form cannot send without a
@@ -39,7 +40,7 @@ func (h *Handlers) SignInRoutes(r chi.Router, login, poll, eidStart, eidQR func(
 	// same callback, where the flow cookie is checked (social.go).
 	for _, s := range federation.Socials {
 		if s.FormPost && !OwnButtons() {
-			r.Post("/auth/"+s.Key+"/callback", AppleFormPost)
+			r.With(formPost).Post("/auth/"+s.Key+"/callback", AppleFormPost)
 		}
 	}
 	r = r.With(security.RequireJSONBody)

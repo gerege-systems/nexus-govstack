@@ -3,7 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
@@ -11,12 +15,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -255,7 +262,7 @@ func (w *world) document(id string) (v documentView) {
 func TestAnotherSystemHasADocumentSignedAndChecksIt(t *testing.T) {
 	w := newWorld(t)
 	v := w.signDocument(map[string]any{"individualId": bold, "title": "Гэрээ", "document": aPDF("A contract"), "reason": "Зөвшөөрч байна"})
-	if v.Status != "waiting" || v.Code != "4722" || v.ExpiresAt == nil {
+	if v.Status != "waiting" || v.Code != "47222" || v.ExpiresAt == nil {
 		t.Errorf("a new request is %+v", v)
 	}
 	w.Do(409, "GET", "/v1/documents/"+v.ID+"/file", w.key, "")
@@ -577,6 +584,63 @@ func TestAPersonRulesTheirCertificates(t *testing.T) {
 	w.as(bold, 400, "GET", "/v1/cert/list?filter=OLD", nil)
 }
 
+func TestACertificateThatWasEndedHereSignsNothing(t *testing.T) {
+	for _, code := range []string{"SUSPEND", "REVOKE"} {
+		t.Run(code, func(t *testing.T) {
+			w := newWorld(t)
+			a := w.register(bold, "bold", nil)
+			change := func(code string) {
+				t.Helper()
+				w.as(bold, 200, "PATCH", "/v1/cert/"+a.CertificateID, map[string]any{"requestTimestamp": "", "status": govStatus{code, "утсаа гээсэн"}})
+			}
+			body := map[string]any{"individualId": bold, "title": "Гэрээ", "document": aPDF("x")}
+			once := func() (got signatureAnswer) {
+				t.Helper()
+				w.working(func() {
+					if err := json.Unmarshal(w.as(bold, 200, "POST", "/v1/sign/onetime", hashOf("a")), &got); err != nil {
+						t.Fatal(err)
+					}
+				})
+				return got
+			}
+			// Ended while the phone waits for the PIN.
+			before, hash := w.signDocument(body), w.signHash(200, "bold", hashOf("a")).SignatureID
+			change(code)
+			w.work()
+			if v := w.document(before.ID); v.Status != "failed" || !strings.Contains(v.Message, "here") {
+				t.Errorf("a document that waited is %+v", v)
+			}
+			var got signatureAnswer
+			if w.call(200, "GET", "/v1/sign/response/"+hash, nil, &got); got.Status.Code != "ERROR" || got.Signature != "" {
+				t.Errorf("a hash that waited is %+v", got)
+			}
+			// And afterwards, when the phone gives the same one again.
+			rang := len(w.provider.asked)
+			doc := w.signDocument(body)
+			if w.work(); w.document(doc.ID).Status != "failed" {
+				t.Errorf("a document is %+v", w.document(doc.ID))
+			}
+			if got := once(); got.Status.Code != "ERROR" || got.Signature != "" {
+				t.Errorf("a hash is %+v", got)
+			}
+			if len(w.provider.asked) != rang {
+				t.Error("the person was asked for the PIN")
+			}
+			// Another certificate of the person's signs, as does one put back.
+			if code == "SUSPEND" {
+				change("ACTIVATE")
+			} else {
+				w.provider.mu.Lock()
+				delete(w.provider.people, bold)
+				w.provider.mu.Unlock()
+			}
+			if got := once(); got.Status.Code != "OK" {
+				t.Errorf("a good certificate gives %+v", got)
+			}
+		})
+	}
+}
+
 func TestAPseudonymIsOnePersons(t *testing.T) {
 	w := newWorld(t)
 	first := w.register(bold, "bold", nil)
@@ -592,6 +656,61 @@ func TestAPseudonymIsOnePersons(t *testing.T) {
 	}
 	w.as(bold, 400, "POST", "/v1/cert/create", map[string]any{"pseudonym": "a b"})
 	w.as(bold, 422, "POST", "/v1/cert/create", map[string]any{"CSR": "-----BEGIN"})
+}
+
+func TestAPseudonymThatWasGivenUpIsNobodyElses(t *testing.T) {
+	w := newWorld(t)
+	w.register(bold, "bold", nil)
+	var token struct{ JWT string }
+	w.call(200, "GET", "/v1/token/pseodonym/bold", nil, &token)
+	if a := w.register(bold, "bold2", nil); a.Status.Code != "OK" {
+		t.Fatalf("a new name: %+v", a)
+	}
+	for _, name := range []string{"bold", "bold2"} {
+		if a := w.register(saruul, name, nil); a.Status.Code != "ERROR" || a.Status.Message != errTaken.Error() {
+			t.Errorf("%s was given to somebody else: %+v", name, a)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'certificate'`); n != 2 {
+		t.Errorf("%d phones rang", n) // Saruul's did not
+	}
+	// It names nobody now, and a token that was made for it does not either.
+	w.Do(404, "GET", "/v1/token/pseodonym/bold", w.key, "")
+	raw, _ := json.Marshal(hashOf("a"))
+	r := httptest.NewRequest("POST", "/v1/sign/pseudonym", bytes.NewReader(raw))
+	r.Header.Set("Authorization", "Bearer "+w.key)
+	r.Header.Set(headerPseudonym, token.JWT)
+	rec := httptest.NewRecorder()
+	if w.Router.ServeHTTP(rec, r); rec.Code != 404 {
+		t.Errorf("the old token gives %d %s", rec.Code, rec.Body)
+	}
+	// Whose it was may take it back, and go on.
+	for _, name := range []string{"bold", "bold2", "bold"} {
+		if a := w.register(bold, name, nil); a.Status.Code != "OK" || a.Pseudonym != name {
+			t.Errorf("back to %s: %+v", name, a)
+		}
+	}
+	if a := w.register(saruul, "saruul", nil); a.Status.Code != "OK" {
+		t.Errorf("a free name: %+v", a)
+	}
+}
+
+func TestAPseudonymGivenUpMeanwhileIsNobodyElses(t *testing.T) {
+	w := newWorld(t)
+	w.register(bold, "bold", nil)
+	// As when the name was looked up just before Bold gave it up.
+	q := &request{kind: kindCertificate, signatureType: withDevice, order: order{Individual: saruul, Pseudonym: "bold"}}
+	w.register(bold, "bold2", nil)
+	if err := w.e.start(context.Background(), w.client, q, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if q, err := w.e.requestBy(context.Background(), `id = $1`, q.id); err != nil || q.status != "failed" || q.message != errTaken.Error() {
+		t.Errorf("%+v %v", q, err)
+	}
+	if n := w.count(`SELECT count(*) FROM people`); n != 1 {
+		t.Errorf("%d people are registered", n)
+	}
 }
 
 func TestTheAuthoritysOutageCostsNoSignature(t *testing.T) {
@@ -649,6 +768,98 @@ func TestWhoDoesNotSignIsNotAskedForEver(t *testing.T) {
 	w.work()
 	if n := w.count(`SELECT count(*) FROM requests WHERE status = 'waiting'`); n != 0 {
 		t.Errorf("%d requests wait after their time", n)
+	}
+}
+
+// ringing is a provider that takes its time to reach a phone.
+type ringing struct {
+	*testProvider
+	while func(context.Context) error // what happens meanwhile
+}
+
+func (p ringing) ask(ctx context.Context, h holder, digest []byte, hash crypto.Hash, text, title string) (begun, error) {
+	b, err := p.testProvider.ask(ctx, h, digest, hash, text, title)
+	return b, errors.Join(err, p.while(ctx))
+}
+
+// page is a world where bold has a pseudonym and the system an address to come
+// back to; post is what the page sends, from anybody's browser.
+func (w *world) page() (post func(ctx context.Context, nonce, pseudonym string) (int, pageStatus)) {
+	w.t.Helper()
+	w.register(bold, "bold", nil)
+	w.call(204, "POST", "/v1/callbacks", map[string]string{"url": callback}, nil)
+	return func(ctx context.Context, nonce, pseudonym string) (int, pageStatus) {
+		body, _ := json.Marshal(with(with(with(hashOf("a"), "nonce", nonce), "callbackUrl", callback), "pseudonym", pseudonym))
+		r := httptest.NewRequestWithContext(ctx, "POST", "/v1/sign/interactivePseudonym/start", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		w.Router.ServeHTTP(rec, r)
+		var s pageStatus
+		_ = json.Unmarshal(rec.Body.Bytes(), &s) // or an error, which has a status
+		return rec.Code, s
+	}
+}
+
+func TestAsksAtTheSameTimeAreCounted(t *testing.T) {
+	for name, nonce := range map[string]func(int) string{"with one nonce": func(int) string { return "n" }, "with others": strconv.Itoa} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			post := w.page()
+			w.provider.say(waiting)
+			w.e.provider = ringing{w.provider, func(context.Context) error { time.Sleep(100 * time.Millisecond); return nil }}
+			var all sync.WaitGroup
+			for n := range 3 * asksInTenMinutes {
+				all.Go(func() { post(context.Background(), nonce(n), "bold") })
+			}
+			all.Wait()
+			want := asksInTenMinutes
+			if nonce(1) == nonce(2) {
+				want = 1
+			}
+			if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash'`); len(w.provider.asked) != want || n != want {
+				t.Errorf("the phone rang %d times, and %d were counted", len(w.provider.asked), n)
+			}
+		})
+	}
+}
+
+func TestAnAskThatFailsLeavesNothing(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	w.provider.say(waiting)
+	w.e.provider = ringing{w.provider, func(context.Context) error {
+		if n := w.DB().Stat().AcquiredConns(); n != 0 {
+			t.Errorf("%d connections wait for the provider", n)
+		}
+		if err := w.e.follow(context.Background()); err != nil { // the job goes on meanwhile
+			t.Error(err)
+		}
+		return errors.New("eidmongolia.mn is down")
+	}}
+	for range asksInTenMinutes + 1 {
+		if code, _ := post(context.Background(), "n", "bold"); code != 500 {
+			t.Errorf("answered %d", code)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash'`) + w.count(`SELECT count(*) FROM block_audit WHERE action = 'hash.request'`); n != 0 {
+		t.Errorf("%d rows are left", n)
+	}
+	// Whoever goes away while the phone rings has rung it.
+	for n := range asksInTenMinutes + 1 {
+		ctx, leave := context.WithCancel(context.Background())
+		w.provider.asked = nil
+		w.e.provider = ringing{w.provider, func(ctx context.Context) error { leave(); return ctx.Err() }}
+		post(ctx, strconv.Itoa(n), "bold")
+		if rang := len(w.provider.asked); rang != 1 && n < asksInTenMinutes || rang != 0 && n == asksInTenMinutes {
+			t.Errorf("ask %d rang %d times", n, rang)
+		}
+	}
+	// The person can sign all the same.
+	w.e.provider = w.provider
+	w.provider.say(approved)
+	w.work()
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash' AND status = 'signed'`); n != asksInTenMinutes {
+		t.Errorf("%d were signed", n)
 	}
 }
 
@@ -719,12 +930,12 @@ func TestAPersonWritesTheirPseudonymOnThePage(t *testing.T) {
 	body["nonce"] = "n0"
 	nobody := start(201, "nobody")
 	w.work()
-	if s := status(nobody); s.Status != "waiting" || len(s.Code) != 4 || s.Goto != "" {
+	if s := status(nobody); s.Status != "waiting" || len(s.Code) != 5 || s.Goto != "" {
 		t.Errorf("for an unknown pseudonym the page has %+v", s)
 	}
 	body["nonce"] = "n1"
 	s := start(201, "Bold")
-	if s.Status != "waiting" || s.Code != "4722" {
+	if s.Status != "waiting" || s.Code != "47222" {
 		t.Errorf("the page has %+v", s)
 	}
 	w.work()
@@ -743,6 +954,88 @@ func TestAPersonWritesTheirPseudonymOnThePage(t *testing.T) {
 	start(400, "bold")
 	w.call(204, "POST", "/v1/callbacks/remove", map[string]string{"url": callback}, nil)
 	w.Do(400, "GET", to, "", "")
+}
+
+func TestAPseudonymThatIsNobodysLooksLikeAnother(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	_, real := newFakeEID(t)
+	for name, p := range map[string]provider{"eidmongolia.mn": real, "the test provider": w.provider} {
+		w.e.provider = p
+		_, theirs := post(context.Background(), "", "bold")
+		most := ""
+		for n := range 40 {
+			_, made := post(context.Background(), "", fmt.Sprint("nobody", len(name), "-", n))
+			if made.Status != theirs.Status || len(made.Code) != len(theirs.Code) {
+				t.Errorf("%s: %+v and %+v", name, theirs, made)
+			}
+			most = max(most, made.Code)
+		}
+		if most <= "65535" {
+			t.Errorf("%s: of 40 codes that were made up the greatest is %s", name, most)
+		}
+	}
+	if n := w.count(`SELECT count(DISTINCT round(extract(epoch FROM expires_at - created_at) / 10)) FROM requests WHERE kind = 'hash'`); n != 1 {
+		t.Errorf("they run out after %d different times", n)
+	}
+}
+
+func TestAHashThatAKeyCannotSignCountsForItsPerson(t *testing.T) {
+	w := newWorld(t)
+	w.page()
+	// Bold's key is on an elliptic curve, and signs SHA2-256 only.
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := w.DB().QueryRow(context.Background(), `SELECT id FROM certificates`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := w.e.sealJSON(holder{Certificate: der, Device: bold}, "certificate:"+id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(`UPDATE certificates SET sealed = $1`, sealed)
+	long := sha512.Sum512([]byte("a"))
+	for _, who := range []string{"bold", "nobody"} {
+		body := with(with(hashOf("a"), "callbackUrl", callback), "pseudonym", who)
+		start := func(status int) {
+			t.Helper()
+			raw, _ := json.Marshal(body)
+			w.Do(status, "POST", "/v1/sign/interactivePseudonym/start", "", string(raw))
+		}
+		short := body["hash"]
+		body["hash"], body["hashType"] = base64.StdEncoding.EncodeToString(long[:]), "SHA2-512"
+		for range asksInTenMinutes {
+			start(201)
+		}
+		body["hash"], body["hashType"] = short, "SHA2-256"
+		start(429)
+	}
+	if len(w.provider.asked) != 0 {
+		t.Errorf("the phone showed %q", w.provider.asked)
+	}
+}
+
+func TestThePageDoesNotUseUpTheSystemsRequests(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	limited := 0
+	for n := range 200 {
+		if code, _ := post(context.Background(), "", "nobody"+strconv.Itoa(n)); code == 429 {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Error("the page takes any number of requests")
+	}
+	w.Do(200, "GET", "/v1/callbacks", w.key, "")
 }
 
 func TestCallbacksAreHTTPSAndOneClients(t *testing.T) {

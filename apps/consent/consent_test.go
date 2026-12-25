@@ -305,6 +305,35 @@ func TestAPersonAgreesAndTakesItBack(t *testing.T) {
 	w.valid(true)
 }
 
+func TestAConsentByItsIDSaysWhetherItIsInForce(t *testing.T) {
+	w := newWorld(t, nil)
+	agree := func(optIn string) string {
+		t.Helper()
+		return w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/?optIn="+optIn, "").get("consentRecord", "id").(string)
+	}
+	inForce := func(what, id string, want bool) {
+		t.Helper()
+		o := w.do(200, "GET", "/service/verification/consent-record/"+id+"/", "")
+		if o.get("inForce") != want {
+			t.Errorf("%s: optIn %v, inForce %v", what, o.get("consentRecord", "optIn"), o.get("inForce"))
+		}
+	}
+	first := agree("true")
+	inForce("a yes", first, true)
+	agree("false")
+	inForce("a no", first, false)
+	agree("true")
+	w.do(200, "PUT", "/config/data-agreement/1/", strings.Replace(agreementJSON, "Registration", "Research", 1))
+	inForce("a yes to the revision before", first, true) // as the list has it
+	second := agree("false")
+	inForce("a yes before a newer no", first, false)
+	inForce("the newer no", second, false)
+	agree("true")
+	inForce("the newer yes", second, true)
+	w.do(200, "DELETE", "/config/data-agreement/1/", "")
+	inForce("a yes to an agreement that was terminated", second, false)
+}
+
 func TestADraftIsNotShownToPeople(t *testing.T) {
 	w := newWorld(t, nil)
 	w.do(200, "POST", "/config/data-agreement/", strings.Replace(agreementJSON, `"active":true`, `"active":false`, 1))
@@ -442,6 +471,42 @@ func TestAPersonSignsWithTheirCertificate(t *testing.T) {
 	w.valid(true)
 }
 
+func TestAConsentSignedBeforeANoDoesNotComeAfterIt(t *testing.T) {
+	ca := newAuthority(t)
+	w := newWorld(t, ca.roots())
+	signed := func() string {
+		t.Helper()
+		draft := w.as(w.person, 200, "POST", "/service/individual/record/consent-record/draft/?dataAgreementId=1", "")
+		s := draft["signature"].(map[string]any)
+		s["verificationJwsHeader"], s["signature"] = ca.sign("AA00000000", s["payload"].(string))
+		return toJSON(t, draft)
+	}
+	send := func(status int, body string) object {
+		t.Helper()
+		return w.do(status, "POST", "/service/individual/record/consent-record/", body)
+	}
+	sent, unsent := signed(), signed()
+	id := send(200, sent).get("consentRecord", "id").(string)
+	w.as(w.person, 200, "PUT", "/service/individual/record/consent-record/"+id+"/", `{"consentRecord":{"optIn":false}}`)
+	if o := send(409, sent); o.get("code") != "SIGNATURE_USED" {
+		t.Errorf("the one that was used: %v", o)
+	}
+	if o := send(409, unsent); o.get("code") != "RECORD_CHANGED" {
+		t.Errorf("the one from before the no: %v", o)
+	}
+	// Being forgotten makes neither of them new.
+	w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+	if o := send(409, sent); o.get("code") != "SIGNATURE_USED" {
+		t.Errorf("the one that was used, after forgetting: %v", o)
+	}
+	if o := send(409, unsent); o.get("code") != "RECORD_CHANGED" {
+		t.Errorf("the one from before the no, after forgetting: %v", o)
+	}
+	if o := send(200, signed()); o.get("consentRecord", "state") != "signed" {
+		t.Errorf("a new one: %v", o)
+	}
+}
+
 func TestASignatureOnPaperIsAttested(t *testing.T) {
 	w := newWorld(t, nil)
 	id := w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/", "").get("consentRecord", "id").(string)
@@ -511,6 +576,46 @@ func TestRevisionsCannotBeTamperedWith(t *testing.T) {
 	}
 }
 
+func TestASharedRevisionIsComparedWithTheKeptOne(t *testing.T) {
+	w := newWorld(t, nil)
+	w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/", "")
+	shared := func(schema string) map[string]any {
+		t.Helper()
+		return w.do(200, "GET", "/audit/revisions/?schemaName="+schema, "").get("revisions", 0).(map[string]any)
+	}
+	verify := func(what string, want bool, revision map[string]any) {
+		t.Helper()
+		if o := w.do(200, "POST", "/audit/verification/", toJSON(t, map[string]any{"revision": revision})); o.get("valid") != want {
+			t.Errorf("%s: %v", what, o)
+		}
+	}
+	verify("as it was given", true, shared("ConsentRecord"))
+	bare := shared("ConsentRecord")
+	delete(bare, "serializedSnapshot")
+	verify("without what was hashed", false, bare)
+	agreement := shared("DataAgreement")
+	delete(agreement, "serializedSnapshot")
+	agreement["schemaName"] = "ConsentRecord"
+	verify("an agreement that is called a record", false, agreement)
+
+	// Once the person is forgotten, there is less to compare with.
+	before := shared("ConsentRecord")
+	w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+	verify("from before the person was forgotten", true, before)
+	verify("from after", true, shared("ConsentRecord"))
+	for field, value := range map[string]any{"objectId": "22222222-2222-2222-2222-222222222222", "timestamp": "2001-01-01T00:00:00Z",
+		"authorizedByOther": "Somebody else", "authorizedByIndividual": map[string]any{"id": w.person}, "predecessorHash": "x"} {
+		changed := shared("ConsentRecord")
+		changed[field] = value
+		verify("another "+field, false, changed)
+	}
+	// It may have been shared before the object changed.
+	w.do(200, "PUT", "/config/policy/1/", `{"policy":{"name":"Privacy","version":"2","url":"https://example.mn/privacy/2"}}`)
+	old := w.do(200, "GET", "/audit/revisions/?schemaName=Policy&sort=timestamp", "").get("revisions", 0).(map[string]any)
+	delete(old, "successor")
+	verify("from before a change", true, old)
+}
+
 func TestAnAuditorFiltersAndSorts(t *testing.T) {
 	w := newWorld(t, nil)
 	w.do(200, "PUT", "/config/policy/1/", `{"policy":{"name":"Privacy","version":"2","url":"https://example.mn/privacy/2"}}`)
@@ -559,6 +664,33 @@ func TestAPersonIsForgottenAndTheChainHolds(t *testing.T) {
 		t.Errorf("%d revisions name the person", n)
 	}
 	w.valid(true)
+}
+
+// The older answers cannot be forgotten here, and the newest can.
+func TestForgettingBringsNoOlderConsentIntoForce(t *testing.T) {
+	for _, newest := range []string{"false", "true"} {
+		t.Run("newest="+newest, func(t *testing.T) {
+			w := newWorld(t, nil)
+			w.do(200, "POST", "/config/webhook/", `{"webhook":{"payloadUrl":"https://example.mn/hook","contentType":"application/json","disabled":false,"secretKey":""}}`)
+			w.do(200, "POST", "/config/data-agreement/", strings.Replace(agreementJSON, `"forgettable":true`, `"forgettable":false`, 1))
+			old := w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/2/", "").get("consentRecord", "id").(string)
+			w.do(200, "PUT", "/config/data-agreement/2/", strings.Replace(agreementJSON, `"version":"1.0"`, `"version":"2.0"`, 1))
+			w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/2/?optIn="+newest, "")
+			before := w.events()[eventRecord]
+			w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+			if o := w.do(200, "GET", "/service/verification/consent-records/?individualId="+w.person, ""); o.len("consentRecords") != 0 {
+				t.Errorf("in force are %v", o)
+			}
+			if o := w.do(200, "GET", "/audit/consent-record/"+old+"/", ""); o.get("consentRecord", "optIn") != false || o.get("revision", "authorizedByIndividual", "id") != w.person {
+				t.Errorf("the older record is %v", o)
+			}
+			want := map[string]int{"false": 1, "true": 2}[newest] // one for each yes
+			if n := w.events()[eventRecord] - before; n != want {
+				t.Errorf("%d events, want %d", n, want)
+			}
+			w.valid(true)
+		})
+	}
 }
 
 func TestWhoAPersonIsElsewhereIsNotReadable(t *testing.T) {

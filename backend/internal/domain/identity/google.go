@@ -130,9 +130,14 @@ func (h *Handlers) HandleGoogleLinkStart(w http.ResponseWriter, r *http.Request)
 	// callback has to verify it again — a session can end mid-flow — but
 	// sending somebody through a consent screen that cannot possibly succeed
 	// is a worse way to say "you are not signed in".
-	if _, err := h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r)); err != nil {
+	claims, err := h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r))
+	if err != nil {
 		slog.Info("a Google link was started without a live session", "error", err)
 		h.failGoogleLink(w, r, next, "session_expired")
+		return
+	}
+	if reason := h.linkRefusal(r, claims.UserID); reason != "" {
+		h.failGoogleLink(w, r, next, reason)
 		return
 	}
 
@@ -161,6 +166,12 @@ func (h *Handlers) linkGoogleToCurrentAccount(w http.ResponseWriter, r *http.Req
 		// turning this into a sign-in for whoever holds the browser.
 		slog.Info("a Google link came back without a live session", "error", err)
 		h.failGoogleLink(w, r, next, "session_expired")
+		return
+	}
+	// Again, because this is where the way in is added, and the flow cookie
+	// does not say whose session started it.
+	if reason := h.linkRefusal(r, claims.UserID); reason != "" {
+		h.failGoogleLink(w, r, next, reason)
 		return
 	}
 

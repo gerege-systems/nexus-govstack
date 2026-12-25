@@ -98,7 +98,13 @@ mistake in it: `POST /v1/check` lists them without saving anything.
 
 Conditions, scripts and values are JavaScript. A process's values are there by their names,
 and as `vars.name` when one may be missing. A script changes them through `vars`. It has no access to files,
-the network or the machine, and ends after a second or 256 MB.
+the network or the machine. It ends after a second or 256 MB, which the block looks at between
+the script's steps. A regular expression stops after a second by itself, and texts of more than
+4 MB are not repeated, joined or split. Something else that does very much in one step, such as
+filling a list of hundreds of millions of items, writing lists that are nested hundreds of
+thousands deep, or replacing many matches of a pattern that looks ahead in a long text, is not
+stopped: it holds up its worker, or ends the copy of the block when the memory is used up.
+So give `workflow.design` only to those who are trusted with the block, and its container a limit of memory.
 
 A published version does not change. Instances finish by the version that they began with.
 
@@ -144,7 +150,9 @@ curl https://workflow.example.mn/processes/permit/start -H "Authorization: Beare
 
 A process also starts by itself: at a time or in a cycle (`0 9 * * 1-5`, `R/PT1H`), after another
 process that was completed or failed (`/v1/triggers`), and by a message or a signal that its start
-event names. What was missed while a process was off is not made up for.
+event names. What was missed while a process was off is not made up for. When processes start each
+other 50 times in a row, the next one is not started. One that runs for more than an hour before
+it starts the next by a message or a signal does not count for that.
 
 ## People
 

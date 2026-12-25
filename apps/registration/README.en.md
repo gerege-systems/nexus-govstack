@@ -115,7 +115,8 @@ curl -X POST https://registration.example.mn/v1/services/dog-licence/publish -H 
 - `roles` process. A `human` one is for groups of people, a `bot` one does an action, such as asking another
   register. Roles can work at the same time, or wait for the others.
 - `actions` run when a button is pressed or a field changes: call another system and fill in fields from its
-  answer, go to a screen, make a PDF, send a message.
+  answer, go to a screen, make a PDF, send a message. A `readOnly` field that one filled in is emptied when
+  the applicant changes what it was asked with.
 - Formulas know the fields by their ids, `+ - * / %`, comparisons, `AND OR NOT`, and `IF SUM MIN MAX AVG
   MEDIAN COUNT CEILING FLOOR ROUND CONCAT CONCAT_WS LEN REPLACE UPPER_CASE LOWER_CASE CONTAINS EMPTY TODAY
   YEAR AGE DAYS ADD_DAYS ADD_MONTHS ADD_YEARS`.
@@ -131,7 +132,12 @@ that they began with.
 The block has a portal of its own. It signs people in at the [Identity](../identity/README.en.md) block or any
 other OpenID Connect provider that takes `private_key_jwt`: register the `redirectUri` and the
 `publicKey` that `GET /v1/settings` shows there, and write the issuer and the client's id on the
-settings page. Drafts are saved as they are filled in.
+settings page. Drafts are saved as they are filled in. One person can make 240 requests a minute there.
+
+A field with a `claim` has there what the sign-in says, and nobody types it. When it is required and
+did not come, because the person did not agree to share it, they are asked to sign in again. So give
+a `claim` only to what the provider can give: eidmongolia.mn has `name`, `given_name`, `family_name`,
+`birthdate` and `gender`. What people may change begins with `"default": "applicant.email"` instead.
 
 Another portal does the same through the API, and answers for having the right person:
 
@@ -145,13 +151,14 @@ curl https://registration.example.mn/v1/my/applications/$APPLICATION/send -H "Au
 ```
 
 An answer says what is still missing, what is to be paid and which screens there are. Sending is
-refused as long as something is missing.
+refused as long as something is missing. A table has at most 500 rows.
 
 ## Process
 
 Each official sees the tasks of their groups, and of each application only what the registrations
 of their role ask for. They approve, reject, or send back with marks on what is wrong, and write to
-the applicant. What they change in the applicant's answers is marked. The page does all of it, and so can
+the applicant. A corrected application goes back to the roles that had it, and also to those that it went
+past before and that it concerns now. What they change in the applicant's answers is marked. The page does all of it, and so can
 another back office:
 
 ```sh
@@ -160,8 +167,12 @@ curl https://registration.example.mn/v1/work/tasks/$TASK/decision -H "Authorizat
   -d '{"decision": "approved"}'
 ```
 
+With the header a system says which official it asks for, and gets only what has a task of their groups:
+also from GovStack's `/applications` and `/tasks`. Without it, it processes for all.
+
 When the role that `gives` a result approves, the certificate is numbered, made from its template
-as a PDF, and handed over. The QR code on it leads to `/verify`, which says whether it is valid,
+as a PDF, and handed over. While a fee is due it waits, as it was made, and is handed over when the
+fee is paid. The QR code on it leads to `/verify`, which says whether it is valid,
 and shows the file's SHA-256 and nothing personal. A `signed` result waits until the official
 has uploaded the signed file.
 

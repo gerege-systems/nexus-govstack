@@ -18,6 +18,7 @@ type flow struct {
 	Waiting []waiting `json:"waiting,omitempty"`
 	Resume  []string  `json:"resume,omitempty"` // the roles that had it when it was sent back
 	Refused bool      `json:"refused,omitempty"`
+	Unpaid  []string  `json:"unpaid,omitempty"` // results that a role gave, and that wait for a payment: the ids of their files
 }
 
 type waiting struct {
@@ -97,6 +98,33 @@ func (m *mover) unpaid(before string) bool {
 	return slices.ContainsFunc(m.st.Fees, func(f FeeState) bool { return f.Before == before && !f.Paid })
 }
 
+// owed is whether a fee has to be paid before a result is handed over. One that
+// is to be paid before a role that is still to come is not due yet. One that
+// grew after its role had the application is.
+func (f FeeState) owed() bool { return !f.Paid && (f.Before == "" || f.Before == theEnd || f.late) }
+
+func (m *mover) owed() bool { return slices.ContainsFunc(m.st.Fees, FeeState.owed) }
+
+// release hands over what waited for a payment, when nothing is owed any more.
+func (m *mover) release(ctx context.Context) error {
+	if len(m.a.Flow.Unpaid) == 0 || m.owed() {
+		return nil
+	}
+	for _, r := range m.st.Results {
+		d, err := m.g.resultOf(ctx, m.tx, m.a, r.Document)
+		if err != nil {
+			return err
+		}
+		if d == nil || !slices.Contains(m.a.Flow.Unpaid, d.ID) {
+			continue
+		}
+		if err := m.give(ctx, r, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (m *mover) task(ctx context.Context, r *Role) error {
 	s := m.a.service
 	names := []string{}
@@ -153,6 +181,9 @@ func (s *Service) reach(from, to string) bool {
 // settle lets go of the roles that need not wait any more, and ends the
 // application when nobody has it.
 func (m *mover) settle(ctx context.Context) error {
+	if err := m.release(ctx); err != nil {
+		return err
+	}
 	for {
 		held := m.a.Flow.Waiting
 		at := slices.IndexFunc(held, func(w waiting) bool {
@@ -205,11 +236,11 @@ func (m *mover) settle(ctx context.Context) error {
 // handed over when it is paid for.
 func (m *mover) finish(ctx context.Context) error {
 	for _, r := range m.st.Results {
-		if err := m.g.give(ctx, m.tx, m.a, m.st, r, m.by); err != nil {
+		if err := m.give(ctx, r, false); err != nil {
 			return err
 		}
 	}
-	if m.unpaid(theEnd) || m.unpaid("") {
+	if m.owed() {
 		return m.state(ctx, statePayment)
 	}
 	m.a.EndedAt = new(time.Now())
@@ -252,22 +283,27 @@ func (m *mover) expect() {
 		return
 	}
 	s := m.a.service
-	var longest func(ids []string, above []string) int
-	longest = func(ids, above []string) int {
+	took := map[string]int{} // from each role to the end; one that comes round to itself adds nothing
+	var longest func(ids []string) int
+	longest = func(ids []string) int {
 		most := 0
 		for _, id := range ids {
 			r := s.role(id)
-			if r == nil || slices.Contains(above, id) {
+			if r == nil {
 				continue
 			}
-			days := 0
-			if m.concerns(r) && r.When.holds(s, m.st.sc) {
-				days = r.Days
+			if _, known := took[id]; !known {
+				took[id] = 0
+				days := 0
+				if m.concerns(r) && r.When.holds(s, m.st.sc) {
+					days = r.Days
+				}
+				if r.Approved != nil {
+					days += longest(r.Approved.To)
+				}
+				took[id] = days
 			}
-			if r.Approved != nil && len(above) < 50 {
-				days += longest(r.Approved.To, append(slices.Clone(above), id))
-			}
-			most = max(most, days)
+			most = max(most, took[id])
 		}
 		return most
 	}
@@ -276,7 +312,7 @@ func (m *mover) expect() {
 		at = append(at, w.Role)
 	}
 	m.a.DueAt = nil
-	if days := longest(at, nil); days > 0 {
+	if days := longest(at); days > 0 {
 		m.a.DueAt = new(time.Now().AddDate(0, 0, days))
 	}
 }
@@ -290,7 +326,10 @@ func (g *registration) send(ctx context.Context, tx pgx.Tx, a *application, by w
 	to := a.service.Start
 	action := "sent"
 	if a.State == stateSentBack {
-		to, action = a.Flow.Resume, "sent again"
+		if to, err = m.again(ctx); err != nil {
+			return err
+		}
+		action = "sent again"
 	}
 	a.Flow.Resume, a.Marks = nil, nil
 	if a.Number == nil {
@@ -323,6 +362,58 @@ func (g *registration) send(ctx context.Context, tx pgx.Tx, a *application, by w
 	return g.save(ctx, tx, a)
 }
 
+// again are the roles that get an application that was corrected: those that had
+// it, and those on its way that it went past, or that never decided, and that it
+// concerns now. Whoever comes after one of these waits until it has approved.
+func (m *mover) again(ctx context.Context) ([]string, error) {
+	rows, err := m.tx.Query(ctx, `SELECT DISTINCT ON (role) role, state FROM tasks WHERE application_id = $1 AND state <> 'cancelled' ORDER BY role, created_at DESC`, m.a.ID)
+	if err != nil {
+		return nil, err
+	}
+	last := map[string]string{}
+	var id, state string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &state}, func() error { last[id] = state; return nil }); err != nil {
+		return nil, err
+	}
+	s, missed, seen := m.a.service, []string{}, map[string]bool{}
+	var walk func(ids []string)
+	walk = func(ids []string) {
+		for _, id := range ids {
+			r := s.role(id)
+			if r == nil || seen[id] || slices.Contains(m.a.Flow.Resume, id) {
+				continue
+			}
+			seen[id] = true
+			went := map[string]*Outcome{approved: r.Approved, rejected: r.Rejected, sentBack: r.SentBack}[last[id]]
+			switch {
+			case went != nil && len(went.To) > 0:
+				walk(went.To)
+			case r.When.holds(s, m.st.sc) && m.concerns(r):
+				missed = append(missed, id)
+			case r.Approved != nil:
+				walk(r.Approved.To)
+			}
+		}
+	}
+	walk(s.Start)
+	return append(missed, slices.DeleteFunc(slices.Clone(m.a.Flow.Resume), func(id string) bool { return s.after(missed, id) })...), nil
+}
+
+// after is whether a role gets an application when some others approve.
+func (s *Service) after(some []string, id string) bool {
+	seen := map[string]bool{}
+	var walk func(from string) bool
+	walk = func(from string) bool {
+		r := s.role(from)
+		if r == nil || r.Approved == nil || seen[from] {
+			return false
+		}
+		seen[from] = true
+		return slices.Contains(r.Approved.To, id) || slices.ContainsFunc(r.Approved.To, walk)
+	}
+	return slices.ContainsFunc(some, walk)
+}
+
 // decided is what comes after a role's decision. The task is closed already.
 func (g *registration) decided(ctx context.Context, tx pgx.Tx, a *application, r *Role, decision string, by who) error {
 	m, err := g.mover(ctx, tx, a, by)
@@ -334,7 +425,7 @@ func (g *registration) decided(ctx context.Context, tx pgx.Tx, a *application, r
 	case decision == approved:
 		for _, res := range m.st.Results {
 			if slices.Contains(r.Gives, res.Document) {
-				if err := g.give(ctx, tx, a, m.st, res, by); err != nil {
+				if err := m.give(ctx, res, true); err != nil {
 					return err
 				}
 			}
@@ -378,16 +469,21 @@ func (m *mover) cancel(ctx context.Context) error {
 	return err
 }
 
-// paidUp is after a payment: whoever waited for it goes on.
+// paidUp is after a payment: whoever waited for it goes on. One that is with its
+// applicant goes on when it is sent again.
 func (g *registration) paidUp(ctx context.Context, tx pgx.Tx, a *application, by who) error {
-	if a.State != statePending && a.State != statePayment {
+	if a.open() || a.State == stateApproved {
 		return nil
 	}
 	m, err := g.mover(ctx, tx, a, by)
 	if err != nil {
 		return err
 	}
-	if err := m.settle(ctx); err != nil {
+	onward := m.settle
+	if a.State == stateRejected {
+		onward = m.release // what a role gave before another rejected it
+	}
+	if err := onward(ctx); err != nil {
 		return err
 	}
 	return g.save(ctx, tx, a)

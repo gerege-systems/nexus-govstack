@@ -139,6 +139,29 @@ func (s *SSOProvider) grantAuthorizationCode(w http.ResponseWriter, r *http.Requ
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code_verifier does not match the code_challenge")
 		return
 	}
+	// The person and their consent as they are now, not as they were when the
+	// code was issued: an account switched off, or a consent taken back, since
+	// then ended the tokens and must not have new ones minted.
+	active, err := s.store.UserIsActive(ctx, authCode.UserID, authCode.WorkspaceID)
+	if err != nil {
+		slog.Error("could not read the account behind an authorization code", "error", err)
+		writeOAuthError(w, http.StatusInternalServerError, "server_error", "could not issue a token")
+		return
+	}
+	if !active {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the account this grant belongs to is not active")
+		return
+	}
+	_, granted, err := s.store.Granted(ctx, authCode.WorkspaceID, authCode.UserID, client.ClientID)
+	if err != nil {
+		slog.Error("could not read the consent behind an authorization code", "error", err)
+		writeOAuthError(w, http.StatusInternalServerError, "server_error", "could not issue a token")
+		return
+	}
+	if !isSubset(authCode.Scopes, granted) {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the consent this grant rests on was withdrawn")
+		return
+	}
 
 	s.store.TouchClient(ctx, client.ClientID)
 	s.issueTokenSet(w, r, client, authCode.WorkspaceID, &authCode.UserID, authCode.Scopes, authCode.Nonce, &codeHash, nil, authCode.AuthTime)

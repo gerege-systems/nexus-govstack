@@ -215,6 +215,11 @@ func (c *consent) changeRecord(ctx context.Context, tx pgx.Tx, by caller, row re
 		if err != nil {
 			return err
 		}
+		if signature.SignedWithoutObjectReference {
+			if err := isNew(ctx, tx, row, *signature); err != nil {
+				return err
+			}
+		}
 		row.SignatureID = &id
 		data.State, data.Signature, data.SignatureHash = stateSigned, signature.ID, digest(signature.Payload+"\n"+signature.Signature)
 	}
@@ -239,6 +244,24 @@ func (c *consent) changeRecord(ctx context.Context, tx pgx.Tx, by caller, row re
 		return err
 	}
 	return c.Broadcast(ctx, tx, permVerify, eventRecord, recordEvent{row.ID, said.DataAgreement, row.Individual, row.OptIn, data.State, notify})
+}
+
+// isNew refuses a signature that refers to no record and is from before what the
+// person said last, or before they were forgotten: they may have said no since.
+func isNew(ctx context.Context, tx pgx.Tx, row recordRow, s Signature) error {
+	at, err := time.Parse(time.RFC3339Nano, s.Timestamp)
+	if err != nil {
+		return err
+	}
+	var old bool
+	if err := tx.QueryRow(ctx, `SELECT COALESCE($3 < GREATEST((SELECT at FROM revisions WHERE id = $2), (SELECT forgotten_at FROM individuals WHERE id = $1)), false)`,
+		row.Individual, row.Revision, at).Scan(&old); err != nil {
+		return err
+	}
+	if old {
+		return conflict("RECORD_CHANGED", "the record has changed since the signature was made; make a new one")
+	}
+	return nil
 }
 
 type recordEvent struct {
@@ -612,6 +635,8 @@ func (c *consent) addSignature(r request) (any, error) {
 
 // forget deletes the person's records of agreements that allow it, and what
 // their revisions say. The hashes stay, so that the chain can still be checked.
+// An older consent that cannot be forgotten, and would be the newest answer
+// now, is taken back: whoever asks to be forgotten does not agree again.
 func (c *consent) forget(r request) (any, error) {
 	individual, err := r.individual()
 	if err != nil {
@@ -634,6 +659,26 @@ func (c *consent) forget(r request) (any, error) {
 		for i, row := range found {
 			ids[i] = row.ID
 		}
+		person, err := c.individualByID(r.Context(), tx, individual)
+		if err != nil {
+			return err
+		}
+		rows, err = tx.Query(r.Context(), `SELECT `+recordColumns+` FROM records r WHERE r.individual_id = $1 AND r.opt_in AND NOT r.forgettable AND NOT `+isCurrent+`
+			AND NOT EXISTS (SELECT 1 FROM records n WHERE n.individual_id = r.individual_id AND n.agreement_id = r.agreement_id
+				AND n.agreement_revision_id > r.agreement_revision_id AND NOT n.forgettable) ORDER BY r.id FOR UPDATE`, individual)
+		if err != nil {
+			return err
+		}
+		older, err := pgx.CollectRows(rows, pgx.RowToStructByPos[recordRow])
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `INSERT INTO forgotten_payloads SELECT payload_hash FROM signatures WHERE signed AND record_id = ANY ($1::uuid[]) ON CONFLICT DO NOTHING`, ids); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `UPDATE individuals SET forgotten_at = $2 WHERE id = $1`, individual, time.Now()); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(r.Context(), `DELETE FROM records WHERE id = ANY ($1::uuid[])`, ids); err != nil {
 			return err
 		}
@@ -648,6 +693,12 @@ func (c *consent) forget(r request) (any, error) {
 				if err := c.Broadcast(r.Context(), tx, permVerify, eventRecord, recordEvent{row.ID, strconv.FormatInt(row.Agreement, 10), individual, false, stateUnsigned, notify}); err != nil {
 					return err
 				}
+			}
+		}
+		for _, row := range older {
+			row.OptIn = false
+			if err := c.changeRecord(r.Context(), tx, r.caller, row, person, nil); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -677,10 +728,13 @@ func (r request) filter(where string) (string, []any, error) {
 	return where, args, nil
 }
 
-// verifyRecords are the consents in force, and nothing else: a record in this
-// list is a yes to an agreement that is still active.
+// isInForce is a yes, the person's newest answer, to an agreement that is still
+// active.
+const isInForce = `r.opt_in AND EXISTS (SELECT 1 FROM agreements a WHERE a.id = r.agreement_id AND a.active) AND ` + isCurrent
+
+// verifyRecords are the consents in force, and nothing else.
 func (c *consent) verifyRecords(r request) (any, error) {
-	where, args, err := r.filter(`r.opt_in AND EXISTS (SELECT 1 FROM agreements a WHERE a.id = r.agreement_id AND a.active) AND ` + isCurrent)
+	where, args, err := r.filter(isInForce)
 	if err != nil {
 		return nil, err
 	}
@@ -692,7 +746,15 @@ func (c *consent) verifyRecord(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.recordByID(r.Context(), c.DB(), false, id)
+	var answer struct {
+		recordAnswer
+		InForce bool `json:"inForce"` // ours: a yes that no longer counts is still a yes
+	}
+	if answer.recordAnswer, err = c.recordByID(r.Context(), c.DB(), false, id); err != nil {
+		return nil, err
+	}
+	err = c.DB().QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM records r WHERE r.id = $1 AND `+isInForce+`)`, id).Scan(&answer.InForce)
+	return answer, err
 }
 
 func (c *consent) auditRecords(r request) (any, error) {

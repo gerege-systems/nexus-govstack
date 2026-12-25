@@ -29,9 +29,11 @@ type situation struct {
 	values      map[string]any
 	chosen      []string
 	claims      map[string]any  // who signed in
+	ownPortal   bool            // and it was here
 	application map[string]any  // its number and dates
 	documents   map[string]bool // that are there; false is that it has to be given again
 	paid        map[string]float64
+	been        map[string]bool // the roles that have had it
 }
 
 // State is the judgement.
@@ -75,6 +77,8 @@ type FeeState struct {
 	Before       string   `json:"before"`
 	Paid         bool     `json:"paid"`
 	Due          float64  `json:"due"` // what is left to pay
+
+	late bool // the role that it is to be paid before has had the application
 }
 
 // ResultState is what the applicant will get.
@@ -97,6 +101,9 @@ func (w *Condition) holds(s *Service, sc scope) bool {
 	if w == nil {
 		return true
 	}
+	if sc.holds == nil {
+		sc.holds = map[string]bool{}
+	}
 	for _, one := range w.All {
 		if !one.holds(s, sc) {
 			return false
@@ -109,7 +116,14 @@ func (w *Condition) holds(s *Service, sc scope) bool {
 		return false
 	}
 	if w.Determinant != "" {
-		if d := s.determinant(w.Determinant); d == nil || !d.When.holds(s, sc) {
+		// Several can use the same one, and each of these be used by several.
+		holds, known := sc.holds[w.Determinant]
+		if !known {
+			d := s.determinant(w.Determinant)
+			holds = d != nil && d.When.holds(s, sc)
+			sc.holds[w.Determinant] = holds
+		}
+		if !holds {
 			return false
 		}
 	}
@@ -159,7 +173,7 @@ func (in *situation) scope(values map[string]any, registrations []string) scope 
 		list[i] = id
 	}
 	all["registrations"], all["applicant"], all["application"] = list, in.claims, in.application
-	return scope{values: all, today: in.today}
+	return scope{values: all, today: in.today, holds: map[string]bool{}}
 }
 
 func (st *State) chosen() []string {
@@ -274,7 +288,7 @@ func within(sc scope, name string, v any) scope {
 		all[k] = x
 	}
 	all[name] = v
-	return scope{values: all, today: sc.today}
+	return scope{values: all, today: sc.today, holds: map[string]bool{}}
 }
 
 func (in *situation) fit(e *Element, raw any) any {
@@ -492,7 +506,7 @@ func (in *situation) requirements(st *State) {
 			if !f.When.holds(s, st.sc) {
 				continue
 			}
-			fee := FeeState{ID: f.ID, Registration: id, Currency: f.Currency, Before: f.Before}
+			fee := FeeState{ID: f.ID, Registration: id, Currency: f.Currency, Before: f.Before, late: in.been[f.Before]}
 			amount, known := f.Amount, true
 			if f.Formula != "" {
 				amount, known = numeric(formula(f.Formula, st.sc))
@@ -568,6 +582,8 @@ func (in *situation) wrong(st *State, screen string, all []*Element) []FieldFaul
 		}
 		switch {
 		case code != "":
+		case v == nil && e.Required && e.Claim != "" && in.ownPortal && isEmpty(in.claims[e.Claim]):
+			code = "CLAIM"
 		case v == nil && e.Required:
 			code = "REQUIRED"
 		case v != nil:
@@ -577,7 +593,7 @@ func (in *situation) wrong(st *State, screen string, all []*Element) []FieldFaul
 			return
 		}
 		f := FieldFault{screen, at, code, say(in.lang, code, about)}
-		if e.Rules != nil && code != "REQUIRED" {
+		if e.Rules != nil && code != "REQUIRED" && code != "CLAIM" {
 			if own := e.Rules.Message.in(in.lang); own != "" {
 				f.Message = own
 			}

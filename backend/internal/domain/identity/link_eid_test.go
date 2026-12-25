@@ -52,6 +52,16 @@ func (p promptRP) Initiate(_ context.Context, _, displayText, _ string) (*coreei
 	return &coreeid.StartResult{SessionID: fmt.Sprintf("link-push-%d", time.Now().UnixNano()), VerificationCode: "1234"}, nil
 }
 
+// freshSignIn stands in for the session store: the caller has just signed in
+// with a way in the account has. ways_in_db_test.go asks the real one.
+type freshSignIn struct{}
+
+func (freshSignIn) SignedInRecently(context.Context, string, time.Duration, []string) (bool, error) {
+	return true, nil
+}
+
+func (freshSignIn) MayAddFactor(context.Context, string, string) (bool, error) { return true, nil }
+
 func linkRequest(path, body string) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	return r.WithContext(auth.WithUserContext(r.Context(), auth.UserClaims{UserID: "user-1"}))
@@ -64,7 +74,7 @@ func TestALinkStartNamesTheActionAndOpensTheLinksFlow(t *testing.T) {
 	t.Setenv("GEREGE_API_URL", "")
 	var prompt string
 	flows := newFakeFlows()
-	h := &Handlers{eidSvc: eid.NewEIDServiceWith(promptRP{prompt: &prompt}, coreeid.VerifyEnforce), flows: flows, pushLocal: newPushLimiter()}
+	h := &Handlers{eidSvc: eid.NewEIDServiceWith(promptRP{prompt: &prompt}, coreeid.VerifyEnforce), flows: flows, pushLocal: newPushLimiter(), signIns: freshSignIn{}}
 
 	for name, body := range map[string]string{"qr": "", "push": `{"national_id":"АА90010111"}`} {
 		prompt = ""
@@ -98,7 +108,7 @@ func TestTheLinkFinishRefusesASignInSession(t *testing.T) {
 	t.Setenv("GEREGE_API_URL", "")
 	asked := 0
 	flows := newFakeFlows()
-	h := &Handlers{eidSvc: eid.NewEIDServiceWith(countingRP{asked: &asked}, coreeid.VerifyEnforce), flows: flows}
+	h := &Handlers{eidSvc: eid.NewEIDServiceWith(countingRP{asked: &asked}, coreeid.VerifyEnforce), flows: flows, signIns: freshSignIn{}}
 	signIn, _ := flows.Open(context.Background(), "s1")
 
 	w := httptest.NewRecorder()

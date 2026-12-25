@@ -40,6 +40,8 @@ var itself = who{Actor: "block"}
 type registration struct {
 	blockapi.API
 	models models
+	scans  chan struct{} // the pictures that are being read
+	paces  paces
 }
 
 // note writes a line of the log. detail has ids and states, and nobody's data.

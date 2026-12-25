@@ -7,6 +7,7 @@ import "strings"
 var says = map[string]map[string]string{
 	"mn": {
 		"REQUIRED":     "Заавал бөглөнө үү.",
+		"CLAIM":        "Энэ мэдээлэл нэвтрэлтээс ирдэг бөгөөд ирээгүй байна. Дахин нэвтэрч, хуваалцахыг зөвшөөрнө үү.",
 		"NUMBER":       "Тоо оруулна уу.",
 		"MIN":          "Хамгийн багадаа {n} байна.",
 		"MAX":          "Хамгийн ихдээ {n} байна.",
@@ -37,6 +38,7 @@ var says = map[string]map[string]string{
 	},
 	"en": {
 		"REQUIRED":     "Fill this in.",
+		"CLAIM":        "This comes from the sign-in, and it did not come. Sign in again and agree to share it.",
 		"NUMBER":       "Enter a number.",
 		"MIN":          "It is at least {n}.",
 		"MAX":          "It is at most {n}.",

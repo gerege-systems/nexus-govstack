@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
-	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
 	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 )
@@ -45,7 +44,7 @@ func TestLinkingAndUnlinkingAreAudited(t *testing.T) {
 
 	body := strings.NewReader(`{"kind":"sso","issuer":"` + f.google.server.URL + `","subject":"` + f.google.subject + `"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/unlink", body)
-	req = req.WithContext(auth.WithUserContext(req.Context(), auth.UserClaims{UserID: f.userID}))
+	req = f.asUser(req)
 	rec := httptest.NewRecorder()
 	f.server.HandleUnlinkIdentity(rec, req)
 	if rec.Code != http.StatusOK {

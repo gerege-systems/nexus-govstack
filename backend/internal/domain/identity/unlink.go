@@ -48,7 +48,7 @@ type unlinkRequest struct {
 // not a special case — it falls out of the row being gone.
 func (h *Handlers) HandleUnlinkIdentity(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireUser(w, r)
-	if !ok {
+	if !ok || !h.mayChangeWaysIn(w, r, claims.UserID) {
 		return
 	}
 

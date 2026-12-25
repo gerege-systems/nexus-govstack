@@ -254,38 +254,52 @@ func (i *identity) signInLinked(ctx context.Context, linkedID []byte, individual
 	if t == nil {
 		return mistake("invalid_transaction")
 	}
-	national, ok, err := i.resolve(ctx, individual)
+	to, err := i.addressee(ctx, individual)
 	if err != nil {
 		return err
 	}
-	target := i.print("national", individual)
-	if ok {
-		target = i.print("national", national)
-	}
-	if err := i.mayAsk(ctx, target); errors.Is(err, errAskedTooOften) {
+	// Counted before it is tried, so that many at once are no way around it: for
+	// the wallet, and as a failed try for the person it is made for, since a PIN
+	// is not to be guessed by starting over, nor a phone to ring for ever.
+	var try string
+	if err := pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
+		if err := i.mayAsk(ctx, tx, &to); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE attempts SET failures = failures + 1 WHERE id = $1 AND status = 'linked' AND failures < $2`, a.id, triesInAll)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return mistake("invalid_transaction_id")
+		}
+		return tx.QueryRow(ctx, `INSERT INTO attempts (transaction_hash, status, failures, asked_print, target_print, expires_at) VALUES ($1, 'refused', 1, $2, $3, now() + interval '10 minutes')
+			RETURNING id::text`, a.transaction, to.asked, to.target).Scan(&try)
+	}); errors.Is(err, errAskedTooOften) {
 		return mistake("auth_failed")
 	} else if err != nil {
 		return err
 	}
-	// Counted before it is tried, so that many at once are no way around it.
-	tag, err := i.DB().Exec(ctx, `UPDATE attempts SET failures = failures + 1 WHERE id = $1 AND status = 'linked' AND failures < $2`, a.id, triesInAll)
-	if err != nil {
-		return err
+	if !to.known {
+		return mistake("auth_failed")
 	}
-	if tag.RowsAffected() == 0 {
-		return mistake("invalid_transaction_id")
-	}
-	if !ok {
-		return i.failed(ctx, a, target)
-	}
-	who, err := i.provider.answer(ctx, national, t.client.name, challenges[0])
-	if errors.Is(err, errNotProven) || err == nil && who.id != national {
-		return i.failed(ctx, a, target)
+	who, err := i.provider.answer(ctx, to.national, t.client.name, challenges[0])
+	if errors.Is(err, errNotProven) || err == nil && who.id != to.national {
+		return mistake("auth_failed")
 	}
 	if err != nil {
+		// The provider's trouble is not the person's. But a wallet that goes away
+		// has rung the phone.
+		if ctx.Err() == nil {
+			err = errors.Join(err, i.forget(ctx, try))
+		}
 		return err
 	}
-	if err := i.approve(context.WithoutCancel(ctx), a, who); err != nil {
+	ctx = context.WithoutCancel(ctx)
+	if err := i.forget(ctx, try); err != nil {
+		return err
+	}
+	if err := i.approve(ctx, a, who); err != nil {
 		return err
 	}
 	if a, err = i.attemptBy(ctx, `id = $1`, a.id); err != nil {
@@ -295,16 +309,6 @@ func (i *identity) signInLinked(ctx context.Context, linkedID []byte, individual
 		return mistake("auth_failed")
 	}
 	return nil
-}
-
-// failed counts a failed try against the person it was made for: a PIN is not
-// to be guessed by starting over.
-func (i *identity) failed(ctx context.Context, a *attempt, target []byte) error {
-	if _, err := i.DB().Exec(ctx, `INSERT INTO attempts (transaction_hash, status, failures, target_print, expires_at) VALUES ($1, 'refused', 1, $2, now() + interval '10 minutes')`,
-		a.transaction, target); err != nil {
-		return err
-	}
-	return mistake("auth_failed")
 }
 
 // names are a list, or the same in one text with spaces between.

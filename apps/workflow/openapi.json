@@ -1586,7 +1586,7 @@
         "tags": [
           "design"
         ],
-        "description": "The draft, or a version. Permission: workflow.design.",
+        "description": "The draft, or a version. 422 when a draft's elements cannot be told apart by their ids. Permission: workflow.design.",
         "security": [
           {
             "key": []

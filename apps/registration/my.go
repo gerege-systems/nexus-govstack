@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -62,6 +63,9 @@ func (g *registration) mine(r request, db querier, lock string) (*application, a
 	_, trial := r.Context().Value(trialKey{}).(bool)
 	if a.Trial != trial || a.Applicant != p.id || p.client != "" && a.Client != p.client {
 		return nil, p, missing("application")
+	}
+	if a.Client == ownPortal && a.open() {
+		a.signedIn(p.claims)
 	}
 	return a, p, nil
 }
@@ -174,6 +178,16 @@ func publicElements(all []*Element, catalogs map[string][]Option) []publicElemen
 		out = append(out, p)
 	}
 	return out
+}
+
+// fixClaims says of what comes from the sign-in that nobody fills it in.
+func fixClaims(all []publicElement) {
+	for i := range all {
+		all[i].Fixed = all[i].Fixed || all[i].Claim != ""
+		if all[i].Type == typeBlock {
+			fixClaims(all[i].Elements)
+		}
+	}
 }
 
 func (g *registration) myService(r request) (any, error) {
@@ -379,6 +393,11 @@ func (g *registration) whole(r request, a *application) (map[string]any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if a.Client == ownPortal {
+		for _, c := range form["screens"].([]map[string]any) {
+			fixClaims(c["elements"].([]publicElement))
+		}
+	}
 	out, err := g.judged(ctx, g.DB(), a, lang(r.Request))
 	if err != nil {
 		return nil, err
@@ -407,8 +426,13 @@ func (g *registration) whole(r request, a *application) (map[string]any, error) 
 	if marks == nil {
 		marks = []Mark{}
 	}
+	// Of the roles' own fields, which another back office may correct, nothing.
+	changed := maps.Clone(a.changes())
+	for _, o := range a.service.Roles {
+		each(o.Elements, func(e *Element) { delete(changed, e.ID) })
+	}
 	out["application"], out["history"], out["form"], out["documents"], out["payments"], out["messages"], out["mayWrite"], out["marks"], out["open"], out["changed"] =
-		summary, history, form, documents, paid, written, may, marks, a.open(), a.changes()
+		summary, history, form, documents, paid, written, may, marks, a.open(), changed
 	return out, nil
 }
 
@@ -454,6 +478,7 @@ type answers struct {
 }
 
 func (in answers) put(a *application) error {
+	values, chosen := maps.Clone(a.Values), a.Chosen
 	if err := a.fillIn(in.Values, true); err != nil {
 		return err
 	}
@@ -463,7 +488,13 @@ func (in answers) put(a *application) error {
 		a.Name = cut(strings.TrimSpace(*in.Name), 200)
 	}
 	if in.Chosen != nil {
-		return a.choose(*in.Chosen)
+		if err := a.choose(*in.Chosen); err != nil {
+			return err
+		}
+	}
+	// What another system answered was not about these values.
+	for _, name := range a.stale(values, chosen) {
+		delete(a.Values, name)
 	}
 	return nil
 }
@@ -529,7 +560,14 @@ func (g *registration) actMine(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a, err = g.changing(r, func(tx pgx.Tx, a *application) error { return g.keepDone(r.Context(), tx, a, d, false, applying(r)) }); err != nil {
+	values, chosen := a.Values, a.Chosen
+	if a, err = g.changing(r, func(tx pgx.Tx, a *application) error {
+		// It may have been changed while the other system was asked.
+		for _, name := range a.stale(values, chosen) {
+			delete(d.saves, name)
+		}
+		return g.keepDone(r.Context(), tx, a, d, false, applying(r))
+	}); err != nil {
 		return nil, err
 	}
 	out, err := g.judged(r.Context(), g.DB(), a, lang(r.Request))
@@ -583,6 +621,9 @@ func (g *registration) addMine(r request) (any, error) {
 	}
 	var id string
 	a, err := g.changing(r, func(tx pgx.Tx, a *application) (err error) {
+		if a.service.document(f.Document) != nil && !a.service.asksFor(f.Document) {
+			return invalid(f.Document + " is not for the applicant to give")
+		}
 		id, err = g.add(r.Context(), tx, a, f, false, applying(r))
 		return err
 	})

@@ -94,7 +94,9 @@ The person's phone shows who asks and why. `GET /verifications/{id}` then says `
 `"answers": [true]`, never the date of birth; `null` is an attribute the provider does not have.
 Show the `verificationCode`, which the person compares with the phone. Without `individualId` the
 answer has `qrLink` to show as a QR code. Nobody is told whether a number is registered: for one
-that is not, the request just waits until it runs out.
+that is not, the request just waits until it runs out. A number or alias that was asked five times
+in ten minutes without an approval gets 429, whether it is registered or not. The person is then
+not asked by their other names either, and those requests just wait too.
 
 For ten minutes after an approval, a key with `identity.link` can act for the person who is
 there, under `/verifications/{id}/`:

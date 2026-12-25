@@ -224,6 +224,7 @@ async function application(id) {
       download: get,
       call: (method, path, body) => api(method, at + path, body),
       scan: async (image) => (await api('POST', '/scan', { image })).text,
+      signIn: () => signIn(),
       done: async () => {
         leaving = null;
         await again();

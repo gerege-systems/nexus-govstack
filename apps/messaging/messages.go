@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,12 @@ import (
 )
 
 const (
-	maxRecipients = 5000
+	maxRecipients = 5000 // copies are recipients too
+	// maxCopies is how many addresses every mail relay takes at once (RFC 5321).
+	maxCopies = 100
+	// maxAhead is how far away the last round may be, and so the longest that
+	// there can be between two.
+	maxAhead = 5 * 366 * 24 * time.Hour
 	// sameWithin is how soon the same request without a transaction id is
 	// taken for the first one, sent again because its answer was lost.
 	sameWithin = time.Minute
@@ -56,6 +62,13 @@ type order struct {
 	Repeat        *repeat     `json:"repeat,omitempty"`
 }
 
+func (o order) copies() (n int) {
+	for _, r := range o.Recipients {
+		n += len(r.CC) + len(r.BCC)
+	}
+	return n
+}
+
 type repeat struct {
 	EveryMinutes int       `json:"every_minutes"`
 	Until        time.Time `json:"until"`
@@ -85,11 +98,19 @@ func (m *messaging) validate(o *order, now time.Time) error {
 		return errInvalid("an SMS has at most 1000 characters")
 	}
 	if o.Sender.ReplyTo != "" {
-		if _, err := plainAddress(o.Sender.ReplyTo); err != nil {
+		address, err := plainAddress(o.Sender.ReplyTo)
+		if err != nil {
 			return errInvalid("reply_to is not an email address")
 		}
+		o.Sender.ReplyTo = address
+	}
+	if len(o.Recipients)+o.copies() > maxRecipients {
+		return errInvalid(fmt.Sprintf("a request has at most %d recipients, copies among them", maxRecipients))
 	}
 	for i := range o.Recipients {
+		if len(o.Recipients[i].CC)+len(o.Recipients[i].BCC) > maxCopies {
+			return errInvalid(fmt.Sprintf("recipient %d: a message has at most %d copies", i+1, maxCopies))
+		}
 		checked, err := ch.check(o.Recipients[i])
 		if err != nil {
 			return errInvalid(fmt.Sprintf("recipient %d: %s", i+1, err))
@@ -104,8 +125,8 @@ func (m *messaging) validate(o *order, now time.Time) error {
 		if o.SendAt != nil {
 			first = *o.SendAt
 		}
-		if r.EveryMinutes < 1 || !r.Until.After(first) || r.Until.After(now.Add(5*366*24*time.Hour)) {
-			return errInvalid("repeat needs every_minutes of at least 1, and until after the first round and within five years")
+		if r.EveryMinutes < 1 || r.EveryMinutes > int(maxAhead/time.Minute) || !r.Until.After(first) || r.Until.After(now.Add(maxAhead)) {
+			return errInvalid("repeat needs every_minutes of at least 1 and at most five years, and until after the first round and within five years")
 		}
 	}
 	return nil
@@ -173,7 +194,7 @@ func (m *messaging) accept(ctx context.Context, c blocksdk.Client, o order) (id 
 		}
 		created = true
 		return blocksdk.Audit(ctx, tx, blocksdk.Entry{Actor: c.Actor(), Action: "message.accept", Target: "request:" + id,
-			Detail: map[string]any{"channel": o.Channel, "priority": priority, "recipients": len(o.Recipients)}})
+			Detail: map[string]any{"channel": o.Channel, "priority": priority, "recipients": len(o.Recipients), "copies": o.copies()}})
 	})
 	return id, created, err
 }
@@ -194,9 +215,27 @@ func (m *messaging) prepareDue(ctx context.Context) error {
 	return nil
 }
 
+// prepareOne takes the first request that is due. One that cannot be prepared
+// must not keep the others from it, so it is put off.
 func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
+	id, done, err := m.prepareFirst(ctx)
+	if err == nil || id == "" || ctx.Err() != nil {
+		return done, err
+	}
+	slog.Error("a request could not be prepared", "request_id", id, "error", err)
+	_, err = m.DB().Exec(ctx, `UPDATE requests SET next_at = now() + interval '1 minute' WHERE id = $1 AND next_at <= now()`, id)
+	return false, err
+}
+
+func (m *messaging) prepareFirst(ctx context.Context) (id string, done bool, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.Error("preparing a request panicked", "request_id", id, "panic", p, "stack", string(debug.Stack()))
+			err = fmt.Errorf("panic: %v", p)
+		}
+	}()
 	err = pgx.BeginFunc(ctx, m.DB(), func(tx pgx.Tx) error {
-		var id, channel string
+		var channel string
 		var priority int
 		var sealed []byte
 		var at, now time.Time
@@ -237,7 +276,7 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 		// while the block was down are not made up for all at once. What is due
 		// goes by the database's clock, and so does this: by a clock behind it
 		// the round just made would be due again, over and over.
-		if every != nil {
+		if every != nil && *every <= int64(maxAhead/time.Second) {
 			step := time.Duration(*every) * time.Second
 			for !at.After(now) {
 				at = at.Add(step * (1 + max(0, now.Sub(at)/step-1)))
@@ -250,7 +289,7 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 		_, err = tx.Exec(ctx, `UPDATE requests SET next_at = NULL, sealed = NULL WHERE id = $1`, id)
 		return err
 	})
-	return done, err
+	return id, done, err
 }
 
 type claimed struct {

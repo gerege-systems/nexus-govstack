@@ -286,10 +286,27 @@ func (e *expr) names(found map[string]bool) {
 	}
 }
 
+// readAny is whether one of some formulas reads one of these names.
+func readAny(names map[string]bool, formulas ...string) bool {
+	found := map[string]bool{}
+	for _, text := range formulas {
+		if e, err := parse(text); text != "" && err == nil {
+			e.names(found)
+		}
+	}
+	for name := range found {
+		if names[name] {
+			return true
+		}
+	}
+	return false
+}
+
 // scope is what a formula sees.
 type scope struct {
 	values map[string]any
 	today  time.Time
+	holds  map[string]bool // determinants that were worked out with these values
 }
 
 func (e *expr) eval(s scope) any {

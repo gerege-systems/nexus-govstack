@@ -5361,7 +5361,7 @@
           },
           "services": {
             "type": "array",
-            "description": "Names of services. * is all, and manage the database itself",
+            "description": "Names of services. * is all of them. manage is the database itself, and is not in *",
             "items": {
               "type": "string"
             }

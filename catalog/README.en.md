@@ -23,7 +23,8 @@ go run ./cmd/publish-catalog -h      # what it takes
 
 1. Copy `manifests/example-external.json` and put in the name, address, `sso_client_id` and
    scopes. [Apps](../docs/APPS.en.md) explains the fields, and the rules are in
-   `backend/pkg/catalog`.
+   `backend/pkg/catalog`. A slug and a permission code belong to one app, and the slug of
+   a `package` does not end in `-tenant`.
 2. Add the entry to `apps.json`, or point `APP_CATALOG_PATH` at a file of your own.
 3. Restart the server. The log says what is wrong with a manifest that is refused.
 4. Offer it at `/admin`, App Store. After that people can install it.

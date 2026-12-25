@@ -3,8 +3,11 @@ package apps
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
+	"net/textproto"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +17,9 @@ import (
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 type stubTokens struct{}
@@ -204,6 +209,96 @@ func TestThePackageProxyForwardsWithoutTheSession(t *testing.T) {
 	}
 }
 
+// Whatever a package's container answers — a second type, an early 1xx, a
+// trailer, a second copy of a header — its page opens in an opaque origin and
+// the platform's own headers stay as they were.
+func TestAPackageAnswerKeepsThePlatformsHeaders(t *testing.T) {
+	pool := historyPool(t)
+	ctx := context.Background()
+	workspaceID, userID, appID, _ := installedApp(t, pool)
+	slug := "pkg-" + appID[len(appID)-8:]
+	container := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ui/two-types":
+			w.Header()["Content-Type"] = []string{"text/plain", "text/html; charset=utf-8"}
+		case "/ui/a-list-of-types":
+			w.Header().Set("Content-Type", "text/plain, text/html")
+		case "/ui/early":
+			w.Header().Set("Set-Cookie", "session=planted; Path=/")
+			w.WriteHeader(http.StatusEarlyHints)
+			w.Header().Del("Set-Cookie")
+			w.Header().Set("Content-Type", "unknown/unknown")
+		case "/ui/trailer":
+			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("Trailer", "Content-Security-Policy")
+			defer func() {
+				w.Header().Set("Content-Security-Policy", "default-src *")
+				w.Header().Set(http.TrailerPrefix+"Set-Cookie", "session=planted; Path=/")
+			}()
+		case "/ui/again":
+			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("Permissions-Policy", "camera=*")
+			w.Header().Set("X-Content-Type-Options", "none")
+			w.Header().Set("X-Frame-Options", "ALLOWALL")
+			w.Header().Set("Content-Security-Policy", "default-src *")
+		}
+		_, _ = w.Write([]byte("<!doctype html><p>a page</p>"))
+	}))
+	defer container.Close()
+
+	ai := NewAppInstaller(pool, nil, "1.0.0")
+	ai.SetCatalog([]catalog.CatalogApp{packageApp(appID, slug, "1.0.0")})
+	h := &Handlers{db: guarded(t), installer: ai, packageTokens: stubTokens{}, appGate: memo.New[bool](time.Minute)}
+	router := chi.NewRouter()
+	router.HandleFunc("/apps/{slug}/*", h.HandlePackage)
+	if _, err := pool.Exec(ctx, `INSERT INTO platform.packages (app_id, slug, desired_version, desired_manifest, status, endpoint)
+		VALUES ($1, $2, '1.0.0', '{}', 'RUNNING', $3)`, appID, slug, container.URL); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM platform.packages WHERE app_id = $1`, appID) })
+	t.Setenv("APPS_ISOLATION", "enforce")
+
+	// A real server: what a 1xx and a trailer do to the headers is net/http's.
+	platformHeaders := http.Header{}
+	front := httptest.NewServer(security.HeadersMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		platformHeaders = w.Header().Clone()
+		who := auth.UserClaims{UserID: userID, WorkspaceID: workspaceID}
+		router.ServeHTTP(w, r.WithContext(nexus.WithWorkspaceID(nexus.WithUser(r.Context(), who), workspaceID)))
+	})))
+	defer front.Close()
+
+	for _, page := range []string{"two-types", "a-list-of-types", "early", "trailer", "again"} {
+		early := 0
+		req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			Got1xxResponse: func(int, textproto.MIMEHeader) error { early++; return nil },
+		}), http.MethodGet, front.URL+"/apps/"+slug+"/ui/"+page, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if err != nil || res.StatusCode != http.StatusOK || !strings.Contains(string(body), "a page") {
+			t.Fatalf("%s: %d %q, %v", page, res.StatusCode, body, err)
+		}
+		policies := res.Header.Values("Content-Security-Policy")
+		if !slices.Contains(policies, packageDocumentCSP) || !slices.Contains(policies, platformHeaders.Get("Content-Security-Policy")) {
+			t.Errorf("%s: policies %q; want the platform's own and the sandbox", page, policies)
+		}
+		for _, name := range []string{"X-Content-Type-Options", "X-Frame-Options", "Permissions-Policy"} {
+			if got := res.Header.Values(name); !slices.Equal(got, platformHeaders.Values(name)) {
+				t.Errorf("%s: %s is %q, want the platform's %q", page, name, got, platformHeaders.Values(name))
+			}
+		}
+		if early != 0 || len(res.Trailer) != 0 {
+			t.Errorf("%s: %d early responses and the trailers %v were passed on", page, early, res.Trailer)
+		}
+	}
+}
+
 // Which responses open as a page, and which paths reach the package as written.
 func TestAPackageDocumentIsSandboxedAndItsPathsAreClean(t *testing.T) {
 	for contentType, document := range map[string]bool{
@@ -211,6 +306,8 @@ func TestAPackageDocumentIsSandboxedAndItsPathsAreClean(t *testing.T) {
 		"image/svg+xml":            true,
 		"application/atom+xml":     true,
 		"":                         true,
+		"unknown/unknown":          true,
+		"text/plain, text/html":    true,
 		"application/json":         false,
 		"text/javascript":          false,
 		"application/pdf":          false,

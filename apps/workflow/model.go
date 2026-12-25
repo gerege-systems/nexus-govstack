@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -342,20 +343,7 @@ func (m *Model) check() []Fault {
 		say("", "a process has at most %d elements", maxElements)
 		return faults
 	}
-	seen := map[string]bool{}
-	for _, n := range m.Nodes {
-		if !elementID.MatchString(n.ID) || seen[n.ID] {
-			say(n.ID, "its id is not valid, or is another element's too")
-		}
-		seen[n.ID] = true
-	}
-	for _, f := range m.Flows {
-		if !elementID.MatchString(f.ID) || seen[f.ID] {
-			say(f.ID, "its id is not valid, or is another element's too")
-		}
-		seen[f.ID] = true
-	}
-	if len(faults) > 0 {
+	if faults = append(faults, m.checkIDs()...); len(faults) > 0 {
 		return faults
 	}
 	m.index()
@@ -369,6 +357,30 @@ func (m *Model) check() []Fault {
 		if !n.drawn() {
 			m.checkNode(n, say)
 		}
+	}
+	return faults
+}
+
+// checkIDs says which elements cannot be told apart by their ids.
+func (m *Model) checkIDs() []Fault {
+	faults, seen := []Fault{}, map[string]bool{}
+	check := func(id string) {
+		if !elementID.MatchString(id) || seen[id] {
+			faults = append(faults, Fault{id, "its id is not valid, or is another element's too"})
+		}
+		seen[id] = true
+	}
+	for _, n := range m.Nodes {
+		if n == nil {
+			n = &Node{}
+		}
+		check(n.ID)
+	}
+	for _, f := range m.Flows {
+		if f == nil {
+			f = &Flow{}
+		}
+		check(f.ID)
 	}
 	return faults
 }
@@ -764,16 +776,30 @@ func duration(text string) (span, error) {
 // zone is that of dates without one, and of cron lines.
 var zone = time.UTC
 
+// written says whether a time can be written as JSON, here and in UTC as well:
+// that ends with the year 9999.
+func written(t time.Time) error {
+	for _, t := range []time.Time{t, t.UTC(), t.Local()} {
+		if t.Year() < 0 || t.Year() > 9999 {
+			return errors.New("the moment is not between the years 0 and 9999")
+		}
+	}
+	return nil
+}
+
 // moment is a date, a time, or a duration from now.
 func moment(text string, now time.Time) (time.Time, error) {
 	text = strings.TrimSpace(text)
 	if strings.HasPrefix(text, "P") {
 		s, err := duration(text)
+		if err == nil {
+			err = written(s.from(now))
+		}
 		return s.from(now), err
 	}
 	for _, form := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02"} {
 		if t, err := time.ParseInLocation(form, text, zone); err == nil {
-			return t, nil
+			return t, written(t)
 		}
 	}
 	return time.Time{}, fmt.Errorf("%q is not a moment like 2026-12-31T09:00:00+08:00", text)
@@ -796,7 +822,7 @@ func cycle(text string, after time.Time, left int) (time.Time, int, error) {
 				return time.Time{}, 0, fmt.Errorf("%q does not say how often", text)
 			}
 		}
-		return s.from(after), left, nil
+		return s.from(after), left, written(s.from(after))
 	}
 	schedule, err := cron.ParseStandard(text)
 	if err != nil || strings.HasPrefix(text, "@every") || strings.Contains(text, "TZ=") {

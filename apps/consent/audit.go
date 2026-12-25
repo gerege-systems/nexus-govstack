@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -196,6 +197,28 @@ func (c *consent) auditShared(r request) (any, error) {
 	}
 	if len(kept) == 0 || kept[0].ChainHash != body.Revision.ChainHash || kept[0].SerializedHash != body.Revision.SerializedHash {
 		reasons = append(reasons, "this block has no such revision")
+	} else {
+		reasons = append(reasons, body.Revision.differs(*kept[0])...)
 	}
 	return map[string]any{"valid": len(reasons) == 0, "reasons": append([]string{}, reasons...), "latest": len(kept) > 0 && kept[0].Successor == nil}, nil
+}
+
+// differs says where a shared revision is not the kept one, which its hashes
+// are of. What came after it does not matter.
+func (r Revision) differs(kept Revision) []string {
+	if r.SerializedSnapshot == "" && kept.SerializedSnapshot != "" {
+		return []string{"the snapshot is left out"}
+	}
+	r.Successor, kept.Successor = nil, nil
+	if kept.SerializedSnapshot == "" && r.SerializedSnapshot != "" {
+		// The person was forgotten since, and check has compared who it was with the snapshot.
+		kept.SerializedSnapshot = r.SerializedSnapshot
+		if by := r.AuthorizedByIndividual; by != nil {
+			kept.AuthorizedByIndividual = &Individual{ID: by.ID}
+		}
+	}
+	if !reflect.DeepEqual(r, kept) {
+		return []string{"it says something else than the revision that was kept"}
+	}
+	return nil
 }

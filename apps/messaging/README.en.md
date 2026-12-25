@@ -45,6 +45,8 @@ curl https://messaging.example.mn/v1/messages -H "Authorization: Bearer $KEY" \
 - `"type": "emergency"` goes before everything that waits. The rest goes in the order it came.
 - `send_at` puts it off, and `repeat` (`every_minutes`, `until`) sends it again and again.
 - With many recipients each gets a message of their own and sees nobody else's address.
+  Copies (`cc`, `bcc`) are at most 100 for one recipient, and a request has at most 5000
+  addresses with them.
 - `GET /v1/messages/{id}` says how many are scheduled, processing, deferred, bounced, not
   sent and delivered. `POST …/cancel` stops what is still scheduled, and `POST …/resend`
   tries the unsent again.

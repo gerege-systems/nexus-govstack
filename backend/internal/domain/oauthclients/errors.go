@@ -41,6 +41,10 @@ func hasUserinfo(raw string) error { return rule("redirect_uri must not carry us
 
 func insecure(raw string) error { return rule("redirect_uri must use https outside localhost: " + raw) }
 
+func runsInBrowser(raw string) error {
+	return rule("a redirect_uri must not be a javascript:, data: or vbscript: address: " + raw)
+}
+
 func notWeb(raw string) error {
 	return rule("a confidential client's redirect_uri must be http(s): " + raw)
 }

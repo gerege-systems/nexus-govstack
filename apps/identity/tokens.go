@@ -259,8 +259,10 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		if f.Get("redirect_uri") != g.redirect {
 			return mistake("invalid_redirect_uri")
 		}
-		if g.challenge != "" {
-			sum := sha256.Sum256([]byte(f.Get("code_verifier")))
+		// A verifier for a code that was asked for without a challenge: the code is
+		// not from the sign-in that the client began (RFC 9700, 2.1.1).
+		if verifier := f.Get("code_verifier"); g.challenge != "" || verifier != "" {
+			sum := sha256.Sum256([]byte(verifier))
 			if subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(g.challenge)) != 1 {
 				return mistake("invalid_transaction")
 			}
@@ -365,7 +367,7 @@ func (i *identity) introspect(w http.ResponseWriter, r *http.Request, c blocksdk
 	var sealed []byte
 	err := i.DB().QueryRow(r.Context(), `SELECT g.client_id, g.person_id::text, g.scopes, g.expires_at, p.national_sealed, k.owner_id::text, k.relying_party
 		FROM grants g JOIN people p ON p.id = g.person_id JOIN clients k ON k.id = g.client_id
-		WHERE g.token_hash = $1 AND g.expires_at > now() AND p.disabled_at IS NULL`, hashed(r.PostForm.Get("token"))).
+		WHERE g.token_hash = $1 AND g.expires_at > now() AND p.disabled_at IS NULL AND k.active`, hashed(r.PostForm.Get("token"))).
 		Scan(&client, &person, &scopes, &expires, &sealed, &owner, &party)
 	if errors.Is(err, pgx.ErrNoRows) {
 		blocksdk.Answer(w, http.StatusOK, map[string]any{"active": false})

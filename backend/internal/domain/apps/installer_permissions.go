@@ -46,6 +46,39 @@ func appPermissions(app catalog.CatalogApp) ([]nexus.PermissionDefinition, error
 	return permissions, nil
 }
 
+// platformPermissions are the codes the platform's own routes ask for or its
+// baseline registers.
+var platformPermissions = []string{
+	"ai.read", "workspace.read", "workspace.manage", "sso_clients.read", "sso_clients.manage",
+}
+
+// refuseBorrowedPermissions refuses an app that runs elsewhere — external or a
+// package — declaring a permission that guards code in this binary: the
+// platform's, or a compiled module's. Its manifest would decide who holds it.
+// The catalogue holds a code to one app (catalog.ValidateCatalog), but knows
+// neither of these.
+func refuseBorrowedPermissions(app catalog.CatalogApp, permissions []nexus.PermissionDefinition) error {
+	if app.Manifest.IsCompiled() || len(permissions) == 0 {
+		return nil
+	}
+	owner := map[string]string{}
+	for _, module := range nexus.List() {
+		for _, perm := range module.Permissions() {
+			owner[perm.Code] = "the module " + module.ID()
+		}
+	}
+	for _, code := range platformPermissions {
+		owner[code] = "the platform"
+	}
+	for _, perm := range permissions {
+		if whose := owner[perm.Code]; whose != "" {
+			return fmt.Errorf("app %s declares the permission %s, which belongs to %s; its publisher has to give it a code of its own",
+				app.ID, perm.Code, whose)
+		}
+	}
+	return nil
+}
+
 // permissionWriter is the pool on the platform path, or a test's transaction.
 type permissionWriter interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
@@ -65,6 +98,9 @@ type permissionWriter interface {
 func registerAppPermissions(ctx context.Context, db permissionWriter, app catalog.CatalogApp) error {
 	permissions, err := appPermissions(app)
 	if err != nil {
+		return err
+	}
+	if err := refuseBorrowedPermissions(app, permissions); err != nil {
 		return err
 	}
 	for _, perm := range permissions {
@@ -195,13 +231,13 @@ func (ai *AppInstaller) grantAppPermissions(ctx context.Context, tx pgx.Tx, work
 //     permission_codes, so the answer is used at most once per workspace
 //     and app.
 //
-// The third has one more edge, narrow: seed_tenant_access_roles (00197) hands
-// a workspace created after a code was registered — by any
+// The third has one more edge, narrow: seed_workspace_access_roles hands the
+// admin role of a workspace created after a code was registered — by any
 // workspace's install — every code in registry.permissions that is not
-// root-only, to admin and by suffix to manager and user, whether or not its
-// installed version has it. Such a code reads as held there, so an upgrade
-// that brings it does not grant it by the app's own answer (DefaultRoles,
-// AdminOnly): the workspace keeps what the seed gave.
+// root-only, whether or not its installed version has it; until migration
+// 00003 it handed them by suffix to manager and user as well. Such a code reads
+// as held there, so an upgrade that brings it does not grant it by the app's
+// own answer (DefaultRoles, AdminOnly): the workspace keeps what the seed gave.
 //
 // A root-only code is never in the before set, on any of the three paths
 // (permissionCodes, manifestPermissionCodes, heldPermissionCodes leave it

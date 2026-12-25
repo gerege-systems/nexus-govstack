@@ -324,6 +324,26 @@ func TestACatalogueCannotContradictItself(t *testing.T) {
 	}
 }
 
+// A permission belongs to one app: a second one declaring it would say, at its
+// own installation, which roles hold the first one's right.
+func TestAPermissionBelongsToOneApp(t *testing.T) {
+	entry := func(id string, codes ...string) catalog.CatalogApp {
+		m := aManifest()
+		m.ID, m.Permissions = id, nil
+		for _, code := range codes {
+			m.Permissions = append(m.Permissions, nexus.PermissionDefinition{Code: code, Name: code})
+		}
+		return catalog.CatalogApp{ID: id, Slug: strings.TrimPrefix(id, "io."), Version: m.Version, Manifest: m}
+	}
+	if err := catalog.ValidateCatalog([]catalog.CatalogApp{entry("io.a", "a.read", "a.manage"), entry("io.b", "b.read")}, ""); err != nil {
+		t.Errorf("two apps with their own permissions were refused: %v", err)
+	}
+	if err := catalog.ValidateCatalog([]catalog.CatalogApp{entry("io.a", "a.read"), entry("io.b", "b.read", "a.read")}, ""); err == nil ||
+		!strings.Contains(err.Error(), "a.read") {
+		t.Errorf("two apps declaring one permission were accepted, or refused without naming it: %v", err)
+	}
+}
+
 // A translation overrides what it carries and nothing else, and it does not
 // reach back into the entry it was read from.
 func TestATranslationOverridesOnlyWhatItCarries(t *testing.T) {

@@ -22,7 +22,8 @@ go run ./cmd/publish-catalog -h      # боломжит тохиргоонууд
 
 1. `manifests/example-external.json`-ийг загвар болгон хуулж, нэр, хаяг, `sso_client_id`,
    scope-уудаа бичнэ. Талбаруудыг [App-ууд](../docs/APPS.md)-д тайлбарласан, дүрэм нь
-   `backend/pkg/catalog`-д бий.
+   `backend/pkg/catalog`-д бий. Slug болон эрхийн код нэг л app-ынх байна, `package`-ийн
+   slug `-tenant`-аар төгсөж болохгүй.
 2. `apps.json`-д бичлэгийг нэмнэ, эсвэл өөрийн файлыг `APP_CATALOG_PATH`-аар заана.
 3. Серверийг дахин асаана. Буруу manifest-ийг логт шалтгаантай нь хэлнэ.
 4. `/admin` → App Store дээр санал болгоно. Үүний дараа хүмүүс суулгаж чадна.

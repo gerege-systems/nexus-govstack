@@ -50,13 +50,16 @@ func callerConnectors(ctx context.Context) []ConnectorTool {
 	return connectorsOf(ctx, claims.UserID)
 }
 
+// connectorPrefix starts every connector tool's name (toolName), and no other's.
+const connectorPrefix = "c_"
+
 var notAName = regexp.MustCompile(`[^a-zA-Z0-9_]+`)
 
 // toolName is a connector tool's name as the model may call it: letters,
 // digits and underscores, at most 64, the connector first so two services'
 // "search" stay two tools.
 func toolName(t ConnectorTool) string {
-	name := "c_" + strings.Trim(notAName.ReplaceAllString(strings.ToLower(t.Connector), "_"), "_") + "__" + notAName.ReplaceAllString(t.Name, "_")
+	name := connectorPrefix + strings.Trim(notAName.ReplaceAllString(strings.ToLower(t.Connector), "_"), "_") + "__" + notAName.ReplaceAllString(t.Name, "_")
 	if len(name) > 64 {
 		name = name[:64]
 	}

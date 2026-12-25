@@ -67,6 +67,8 @@ type Progress struct {
 type ChatMessage struct {
 	Role string `json:"role"`
 	Text string `json:"text"`
+	// Tools are the tools an earlier answer was made with (Step.Tool).
+	Tools []string `json:"tools,omitempty"`
 }
 type Audio struct {
 	Mime string `json:"mime"`
@@ -300,8 +302,13 @@ func (s *CopilotService) Query(ctx context.Context, req CopilotRequest) (*Copilo
 	greq := gemini.Request{SystemInstruction: &gemini.Content{Parts: []gemini.Part{{Text: system}}}, Contents: contents, Tools: []gemini.Tool{{FunctionDeclarations: declarations}}}
 	steps := []Step{}
 	var widgets []Widget
-	// heard is every connector whose results the model has read this turn.
+	// heard is every connector whose results the model has read in this
+	// conversation: an earlier answer is in the history, and what a connector
+	// returned may be in it.
 	heard := map[string]bool{}
+	if sees {
+		heard = heardBefore(req.History, connectors)
+	}
 	client, model := s.clientForModel(ctx, req.WorkspaceID, req.Model)
 	for round := 0; round < maxToolRounds; round++ {
 		var out gemini.Response
@@ -383,12 +390,31 @@ func (s *CopilotService) Query(ctx context.Context, req CopilotRequest) (*Copilo
 	return s.localFallback(ctx, req), nil
 }
 
-// crosses reports whether a call to connector would follow results from a
-// different one.
 // workspaceSource marks, in heard, results from the workspace's own tools
 // rather than from a connector.
 const workspaceSource = "\x00workspace"
 
+// heardBefore is heard as the conversation so far leaves it: the source of
+// every tool its answers were made with. A tool of a connector the person has
+// since removed counts as a source of its own.
+func heardBefore(history []ChatMessage, connectors map[string]ConnectorTool) map[string]bool {
+	heard := map[string]bool{}
+	for _, h := range history {
+		for _, name := range h.Tools {
+			if tool, ok := connectors[name]; ok {
+				heard[tool.Connector] = true
+			} else if strings.HasPrefix(name, connectorPrefix) {
+				heard[name] = true
+			} else if name != useSkill && name != platformDocs {
+				heard[workspaceSource] = true
+			}
+		}
+	}
+	return heard
+}
+
+// crosses reports whether a call to connector would follow results from a
+// different one.
 func crosses(heard map[string]bool, connector string) bool {
 	for other := range heard {
 		if other != connector {

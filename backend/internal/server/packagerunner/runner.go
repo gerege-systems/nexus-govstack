@@ -149,6 +149,10 @@ func (r *Runner) admissible(p row) error {
 	switch {
 	case !slugPattern.MatchString(p.slug):
 		return fmt.Errorf("refused: slug %q is not a package slug", p.slug)
+	case !catalog.IsPackageRoleSlug(p.slug):
+		// One that already runs keeps running; it is its next version that
+		// needs another slug.
+		return fmt.Errorf("refused: slug %q ends in -tenant, which names another package's database role; the package needs another slug", p.slug)
 	case !versionPattern.MatchString(p.desiredVersion):
 		return fmt.Errorf("refused: version %q is not a release version", p.desiredVersion)
 	case p.manifest.ID != p.appID || p.manifest.Version != p.desiredVersion:
@@ -335,6 +339,18 @@ func (r *Runner) provision(ctx context.Context, slug, appID string) (string, err
 	role := PackageRole(slug)
 	ident := pgx.Identifier{role}.Sanitize()
 	workspace := pgx.Identifier{role + "_tenant"}.Sanitize()
+	// The workspace role never signs in. One that does was made as the package
+	// "<slug>-tenant", before such a slug was refused, and would be given what
+	// this package keeps for its own requests.
+	var signsIn bool
+	if err := r.DB.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1::name AND rolcanlogin)`, role+"_tenant").Scan(&signsIn); err != nil {
+		return "", fmt.Errorf("provision the database for %s: %w", appID, err)
+	}
+	if signsIn {
+		return "", fmt.Errorf("provision the database for %s: refused: the role %s_tenant is the sign-in of the package %s-tenant; "+
+			"remove that package, its schema and its roles first", appID, role, slug)
+	}
 	password := r.password(appID)
 	verifier, err := scramVerifier(password, r.passwordSalt(appID))
 	if err != nil {
@@ -566,7 +582,7 @@ func (r *Runner) config(slug, name string) string {
 	if r.Config != nil {
 		return r.Config(slug, name)
 	}
-	return os.Getenv("PKG_" + strings.ToUpper(strings.ReplaceAll(slug, "-", "_")) + "_" + name)
+	return os.Getenv(catalog.PackageSetting(slug, name))
 }
 
 func (r *Runner) healthy(ctx context.Context, endpoint string) error {

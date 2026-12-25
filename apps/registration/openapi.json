@@ -335,7 +335,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "For documentUrls of an application. It is deleted after a day when no application has it. additionalMetadata is the id of the document in the service. Permission: registration.apply or registration.process.",
+        "description": "For documentUrls of an application. It is deleted after a day when no application has it. additionalMetadata is the id of the document in the service. The application is refused when the file is not of a type and a size that the service takes for it. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []
@@ -466,7 +466,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "A key without registration.process gets what came through it. Permission: registration.apply or registration.process.",
+        "description": "A key without registration.process gets what came through it, without a result that was not handed over. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []
@@ -513,7 +513,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "Permission: registration.process.",
+        "description": "An operator who is named sees what their groups have a task of. Permission: registration.process.",
         "security": [
           {
             "key": []
@@ -631,7 +631,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "A key without registration.process gets what came through it. Permission: registration.apply or registration.process.",
+        "description": "An operator who is named sees what their groups have a task of. A key without registration.process gets what came through it, without the fields of roles and the results that were not handed over. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []
@@ -680,7 +680,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "What was there is kept beside it. Permission: registration.process.",
+        "description": "An operator who is named needs a task whose role corrects. What was there is kept beside it. Permission: registration.process.",
         "security": [
           {
             "key": []
@@ -1652,7 +1652,7 @@
         "tags": [
           "apply"
         ],
-        "description": "It takes the place of the one before. Permission: registration.apply.",
+        "description": "It takes the place of the one before. Only what a registration asks for: other documents are the office's to add. Permission: registration.apply.",
         "security": [
           {
             "key": []
@@ -2450,7 +2450,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }
@@ -2936,7 +2936,7 @@
         "tags": [
           "portal"
         ],
-        "description": "It takes the place of the one before. For whoever is signed in at the portal. Requests that change something have the header X-Registration-Portal.",
+        "description": "It takes the place of the one before. Only what a registration asks for: other documents are the office's to add. For whoever is signed in at the portal. Requests that change something have the header X-Registration-Portal.",
         "security": [
           {
             "session": []
@@ -3508,7 +3508,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }
@@ -4046,7 +4046,7 @@
         "tags": [
           "design"
         ],
-        "description": "Of a trial. It takes the place of the one before. Permission: registration.design.",
+        "description": "Of a trial. It takes the place of the one before. Only what a registration asks for: other documents are the office's to add. Permission: registration.design.",
         "security": [
           {
             "key": []
@@ -6125,7 +6125,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }
@@ -9867,7 +9867,7 @@
           },
           "claim": {
             "type": "string",
-            "description": "Comes from the sign-in, and stays as it came"
+            "description": "Comes from the sign-in, and stays as it came. At the block's own portal nobody types it when it did not come"
           },
           "options": {
             "type": "array",
@@ -12538,7 +12538,8 @@
             "type": "string"
           },
           "operator": {
-            "type": "string"
+            "type": "string",
+            "description": "Who decided, for administrators of the workspace. For a key it is empty, and all of a role are counted together"
           },
           "done": {
             "type": "integer"

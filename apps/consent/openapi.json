@@ -1405,7 +1405,7 @@
         "tags": [
           "service"
         ],
-        "description": "Permission: consent.verify.",
+        "description": "Whether there is consent is in inForce, not in consentRecord.optIn. Permission: consent.verify.",
         "security": [
           {
             "key": []
@@ -1424,6 +1424,10 @@
                     },
                     "revision": {
                       "$ref": "#/components/schemas/Revision"
+                    },
+                    "inForce": {
+                      "type": "boolean",
+                      "description": "Not in GovStack's document. The record is a yes, the individual's newest answer, to an agreement that is still active"
                     }
                   }
                 }
@@ -1693,7 +1697,7 @@
         "tags": [
           "service"
         ],
-        "description": "Announces consent-record.changed. Permission: consent.record.",
+        "description": "409 when the individual answered, or was forgotten, after the draft was made, and when it was kept before. Announces consent-record.changed. Permission: consent.record.",
         "security": [
           {
             "key": []
@@ -1995,7 +1999,7 @@
         "tags": [
           "service"
         ],
-        "description": "Deletes their records of forgettable agreements, with what the revisions say of them. Permission: consent.record.",
+        "description": "Deletes their records of forgettable agreements, with what the revisions say of them. An older consent to the same agreement that cannot be forgotten is taken back. Permission: consent.record.",
         "security": [
           {
             "key": []
@@ -2417,7 +2421,7 @@
         "tags": [
           "audit"
         ],
-        "description": "Not in GovStack's document. Permission: consent.audit.",
+        "description": "Not in GovStack's document. Send it whole, as it was given: every field is compared, except successor. Permission: consent.audit.",
         "security": [
           {
             "key": []

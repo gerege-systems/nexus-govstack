@@ -344,6 +344,25 @@ func TestTheInventedShapesAndAnUnlinkedEIDAccountAreRefused(t *testing.T) {
 	}
 }
 
+// An account an SSO provider opened without a verified address is found by the
+// provider's subject, not by the address made up for it: its owner can prove one.
+func TestAnAccountAnSSOProviderOpenedGetsItsFirstAddress(t *testing.T) {
+	f := newProfileFixture(t)
+	token := f.freshSession(t)
+	if _, err := f.pool.Exec(context.Background(), `UPDATE registry.users SET email = $2, ge_id = NULL WHERE id = $1`,
+		f.userID, "sso+"+strings.ReplaceAll(f.userID, "-", "")+"@identity.invalid"); err != nil {
+		t.Fatal(err)
+	}
+	address := "sso-" + f.userID[:8] + "@example.org"
+	id := f.startChange(t, token, address)
+	if res := f.confirm(t, token, id, f.lastCode(t, address)); res.Code != http.StatusOK {
+		t.Fatalf("the code answered %d: %s", res.Code, res.Body.String())
+	}
+	if got := f.email(t); got != address {
+		t.Fatalf("the address is %s, want the one just proved", got)
+	}
+}
+
 // An e-ID account with its Gerege number shows no address, takes a real one,
 // and its invented address is not written to.
 func TestAnEIDAccountGetsItsFirstAddress(t *testing.T) {

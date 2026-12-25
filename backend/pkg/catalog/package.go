@@ -65,6 +65,20 @@ const (
 	MaxPackageMilliCPU = 4000
 )
 
+// IsPackageRoleSlug reports whether slug may name a package beside every other.
+// The platform makes the package's database role from it, and gives each
+// package a second role with "_tenant" after the first: a package called
+// <x>-tenant would sign in as the second role of the package <x>.
+func IsPackageRoleSlug(slug string) bool {
+	return !strings.HasSuffix(strings.ReplaceAll(slug, "_", "-"), "-tenant")
+}
+
+// PackageSetting is the environment variable an operator gives a package's
+// setting (PackageSpec.Config) in: PKG_<SLUG>_<NAME>.
+func PackageSetting(slug, name string) string {
+	return "PKG_" + strings.ToUpper(strings.ReplaceAll(slug, "-", "_")) + "_" + name
+}
+
 // ServesPublicly reports whether path — under /public/, starting with "/" — is
 // one the package declares public: an entry itself, or below one ending in "/".
 func (p PackageSpec) ServesPublicly(path string) bool {

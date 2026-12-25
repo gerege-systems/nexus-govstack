@@ -76,7 +76,7 @@
 					"label": { "mn": "Компани", "en": "Company" },
 					"elements": [
 						{ "id": "company_name", "type": "text", "label": { "mn": "Компанийн нэр", "en": "Name of the company" }, "required": true, "rules": { "minLength": 2, "maxLength": 100 } },
-						{ "id": "email", "type": "email", "label": { "mn": "Имэйл", "en": "E-mail" }, "required": true, "half": true, "claim": "email" },
+						{ "id": "email", "type": "email", "label": { "mn": "Имэйл", "en": "E-mail" }, "required": true, "half": true, "default": "applicant.email" },
 						{ "id": "phone", "type": "phone", "label": { "mn": "Утас", "en": "Telephone" }, "half": true, "rules": { "mask": "9999-9999" } }
 					]
 				},

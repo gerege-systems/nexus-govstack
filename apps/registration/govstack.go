@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
@@ -308,9 +310,10 @@ func (g *registration) govSubmit(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	by := applying(r)
 	var id string
 	if err := g.InTx(r.Context(), func(tx pgx.Tx) error {
-		a, err := g.begin(r.Context(), tx, r.By, service, version, false, file{Applicant: in.Applicant, Name: cut(in.Name, 200), Created: in.Created})
+		a, err := g.begin(r.Context(), tx, by, service, version, false, file{Applicant: in.Applicant, Name: cut(in.Name, 200), Created: in.Created})
 		if err != nil {
 			return err
 		}
@@ -321,14 +324,14 @@ func (g *registration) govSubmit(r request) (any, error) {
 			}
 			a.Chosen = chosenIn(s, in.Form.Data)
 		}
-		if err := g.attach(r.Context(), tx, a, in.Documents, r.By); err != nil {
+		if err := g.attach(r.Context(), tx, a, in.Documents, false, by); err != nil {
 			return err
 		}
-		return g.sendChecked(r.Context(), tx, a, "en", r.By)
+		return g.sendChecked(r.Context(), tx, a, "en", by)
 	}); err != nil {
 		return nil, err
 	}
-	return g.govShow(r, id)
+	return g.govShow(r, id, false)
 }
 
 // chosenIn is what "registrations" of the data says, or every one that the
@@ -344,7 +347,10 @@ func chosenIn(s *Service, data map[string]any) []string {
 	return out
 }
 
-func (g *registration) govShow(r request, id string) (any, error) {
+// govShow is an application as it is answered. What the office keeps to itself is
+// for those that process: the fields of roles, and a result that was not handed
+// over.
+func (g *registration) govShow(r request, id string, office bool) (any, error) {
 	a, err := g.application(r.Context(), g.DB(), id, "")
 	if err == nil && a.Trial {
 		err = missing("application")
@@ -352,20 +358,29 @@ func (g *registration) govShow(r request, id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	values := maps.Clone(a.Values)
+	if !office {
+		for _, o := range a.service.Roles {
+			each(o.Elements, func(e *Element) { delete(values, e.ID) })
+		}
+	}
 	out := govApplication{FileID: a.ID, Registered: a.SentAt, ServiceID: a.ServiceID, ServiceName: a.service.title(a.service.Name), Status: govState(a.State), Ended: a.ended(),
-		Data: govFile{Name: a.Name, Applicant: a.Applicant, Created: a.Created, Form: &govFormData{Data: a.Values}}}
+		Data: govFile{Name: a.Name, Applicant: a.Applicant, Created: a.Created, Form: &govFormData{Data: values}}}
 	if out.Data.Created == nil {
 		out.Data.Created = &a.CreatedAt
 	}
-	out.Data.Documents, err = g.urls(r.Context(), a)
+	out.Data.Documents, err = g.urls(r.Context(), a, office)
 	return out, err
 }
 
 // urls are the addresses of an application's documents.
-func (g *registration) urls(ctx context.Context, a *application) ([]string, error) {
+func (g *registration) urls(ctx context.Context, a *application, office bool) ([]string, error) {
 	all, err := g.documents(ctx, g.DB(), `WHERE application_id = $1 ORDER BY created_at`, a.ID)
 	out := nonNil(slices.Clone(a.Links))
 	for _, d := range all {
+		if !office && d.Result && d.HandedAt == nil {
+			continue
+		}
 		out = append(out, g.address()+"/documents/"+d.ID)
 	}
 	return out, err
@@ -374,24 +389,84 @@ func (g *registration) urls(ctx context.Context, a *application) ([]string, erro
 // govRead lets a system see what came through it, and one that processes see
 // all.
 func (g *registration) govRead(r request) (any, error) {
-	if err := g.maySee(r, r.Param("fileId")); err != nil {
+	office, err := g.maySee(r, r.Param("fileId"))
+	if err != nil {
 		return nil, err
 	}
-	return g.govShow(r, r.Param("fileId"))
+	return g.govShow(r, r.Param("fileId"), office)
 }
 
 type mayProcess struct{}
 
-func (g *registration) maySee(r request, id string) error {
+// noted is what is kept of who asks where a portal and an office both may: an
+// operator who was provisioned by their user name, and nobody else as they are.
+func (g *registration) noted(r request) (who, error) {
+	if r.Admin || r.By.Person == "" {
+		return r.By, nil
+	}
+	if r.Context().Value(mayProcess{}) != nil {
+		_, err := g.Person(r, g.DB())
+		var unknown problem
+		if err == nil || !errors.As(err, &unknown) {
+			return r.By, err
+		}
+	}
+	return applying(r), nil
+}
+
+// maySee is whether the caller may see an application, and whether as the office
+// that processes it or as the system that it came through. An operator who is
+// named sees those that their groups have a task of.
+func (g *registration) maySee(r request, id string) (office bool, err error) {
 	if r.Admin || r.Context().Value(mayProcess{}) != nil {
-		return nil
+		everybody, p, err := g.govPeople(r)
+		var unknown problem
+		switch {
+		case everybody:
+			return true, nil
+		case err == nil:
+			if yes, err := g.concerned(r, id, p); yes || err != nil {
+				return yes, err
+			}
+		case !errors.As(err, &unknown):
+			return false, err
+		}
+		// Whoever it names may be an applicant, of a system that also applies.
 	}
 	var client string
-	err := g.DB().QueryRow(r.Context(), `SELECT client FROM applications WHERE id::text = $1`, strings.ToLower(id)).Scan(&client)
+	err = g.DB().QueryRow(r.Context(), `SELECT client FROM applications WHERE id::text = $1`, strings.ToLower(id)).Scan(&client)
 	if none(err) || err == nil && client != r.By.Actor {
-		return missing("application")
+		return false, missing("application")
 	}
-	return err
+	return false, err
+}
+
+// concerned is whether the groups of an operator have a task of an application,
+// or had one.
+func (g *registration) concerned(r request, id string, p person) (yes bool, err error) {
+	err = g.DB().QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM tasks WHERE application_id::text = $1 AND NOT bot AND groups && $2)`, strings.ToLower(id), nonNil(p.Groups)).Scan(&yes)
+	return yes, err
+}
+
+// corrects are the fields that an operator may change now: by a task of their
+// groups whose role corrects. nil is that there is no such task.
+func (g *registration) corrects(r request, tx pgx.Tx, a *application, p person) (map[string]bool, error) {
+	open, err := g.readTasks(r, tx, `WHERE t.application_id = $1 AND t.state = 'open' AND NOT t.bot AND t.groups && $2 AND (t.assignee = '' OR lower(t.assignee) = lower($3))`, a.ID, nonNil(p.Groups), p.UserName)
+	if err != nil {
+		return nil, err
+	}
+	var may map[string]bool
+	for _, t := range open {
+		role := a.service.role(t.Role)
+		if !role.Edits {
+			continue
+		}
+		if may == nil {
+			may = map[string]bool{}
+		}
+		each(slices.Concat(role.relevant(a.service.screenElements()), role.Elements), func(e *Element) { may[e.ID] = true })
+	}
+	return may, nil
 }
 
 // govDocument is the file behind an address of documentUrls.
@@ -408,9 +483,13 @@ func (g *registration) govDocument(r request) (any, error) {
 		if d.client != r.By.Actor {
 			return nil, missing("document")
 		}
-	} else if err := g.maySee(r, *d.application); err != nil {
+	} else if office, err := g.maySee(r, *d.application); err != nil {
 		return nil, err
-	} else if err := g.note(r.Context(), g.DB(), r.By, d.application, "", "document read", map[string]any{"document": d.Document}); err != nil {
+	} else if !office && d.Result && d.HandedAt == nil {
+		return nil, missing("document")
+	} else if by, err := g.noted(r); err != nil {
+		return nil, err
+	} else if err := g.note(r.Context(), g.DB(), by, d.application, "", "document read", map[string]any{"document": d.Document}); err != nil {
 		return nil, err
 	}
 	return g.contents(r.Context(), g.DB(), d)
@@ -422,10 +501,32 @@ func (g *registration) govUpdate(r request) (any, error) {
 		return nil, err
 	}
 	id := r.Param("fileId")
+	everybody, p, err := g.govPeople(r)
+	if err != nil {
+		return nil, err
+	}
+	if !everybody {
+		sees, err := g.concerned(r, id, p)
+		if err == nil && !sees {
+			err = missing("application")
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err := g.InTx(r.Context(), func(tx pgx.Tx) error {
 		a, err := g.application(r.Context(), tx, id, forUpdate)
 		if err != nil {
 			return err
+		}
+		var may map[string]bool
+		if !everybody {
+			if may, err = g.corrects(r, tx, a, p); err != nil {
+				return err
+			}
+			if may == nil && !a.ended() {
+				return forbidden("this operator has no task in which to correct it")
+			}
 		}
 		switch {
 		case a.Trial:
@@ -444,7 +545,15 @@ func (g *registration) govUpdate(r request) (any, error) {
 				if f := fields[name]; f == nil && !identifier.MatchString(name) || f != nil && f.Formula != "" {
 					return invalid(cut(name, 100) + " is not to be filled in")
 				}
+				if fields[name] != nil {
+					if err := notTooLong(name, v, a.Values[name]); err != nil {
+						return err
+					}
+				}
 				if fields[name] != nil && !equal(a.Values[name], v) {
+					if !everybody && !may[name] {
+						return forbidden(name + " is not for this operator to change")
+					}
 					if a.Changed == nil {
 						a.Changed = map[string]change{}
 					}
@@ -463,18 +572,22 @@ func (g *registration) govUpdate(r request) (any, error) {
 			}
 		}
 		if in.Documents != nil {
-			if err := g.attach(r.Context(), tx, a, in.Documents, r.By); err != nil {
+			if err := g.attach(r.Context(), tx, a, in.Documents, true, r.By); err != nil {
 				return err
 			}
 		}
 		if err := g.note(r.Context(), tx, r.By, &a.ID, a.service.Key, "values changed", nil); err != nil {
 			return err
 		}
+		if a.State == statePayment {
+			// With other values there may be nothing to pay any more.
+			return g.paidUp(r.Context(), tx, a, r.By)
+		}
 		return g.save(r.Context(), tx, a)
 	}); err != nil {
 		return nil, err
 	}
-	return g.govShow(r, id)
+	return g.govShow(r, id, true)
 }
 
 // page is firstResult, maxResult, sortBy and sortOrder.
@@ -547,8 +660,12 @@ func (g *registration) govApplications(r request) (any, error) {
 	if id := q.Get("applicantId"); id != "" {
 		by = g.fingerprint(id)
 	}
+	everybody, p, err := g.govPeople(r)
+	if err != nil {
+		return nil, err
+	}
 	all, err := g.applications(r.Context(), g.DB(), `JOIN services s ON s.id = a.service_id WHERE NOT a.trial AND a.state <> 'draft' AND ($1 = '' OR lower($1) IN (s.id::text, s.key)) AND ($2::bytea IS NULL OR a.applicant = $2)
-		ORDER BY `+order+`, a.id OFFSET $3 LIMIT $4`, q.Get("serviceId"), by, from, count)
+		AND ($5 OR EXISTS (SELECT 1 FROM tasks t WHERE t.application_id = a.id AND NOT t.bot AND t.groups && $6)) ORDER BY `+order+`, a.id OFFSET $3 LIMIT $4`, q.Get("serviceId"), by, from, count, everybody, nonNil(p.Groups))
 	if err != nil {
 		return nil, err
 	}
@@ -569,7 +686,7 @@ func (g *registration) govApplications(r request) (any, error) {
 				return nil, err
 			}
 		}
-		if l.Documents, err = g.urls(r.Context(), a); err != nil {
+		if l.Documents, err = g.urls(r.Context(), a, true); err != nil {
 			return nil, err
 		}
 		out = append(out, l)

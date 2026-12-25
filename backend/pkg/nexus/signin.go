@@ -92,7 +92,9 @@ type FederatedSignIn interface {
 	// Begin gave this browser, and spends it.
 	SignIn(w http.ResponseWriter, r *http.Request, key string, id FederatedIdentity, next string)
 	// CanLink is whether r's session may add a provider: empty when it may,
-	// otherwise the reason to hand Fail(link: true).
+	// otherwise the reason to hand Fail(link: true). It may when it was signed
+	// in within ten minutes and, once the account has a passkey, an e-ID or an
+	// authenticator app, with one of them. Link asks the same again.
 	CanLink(r *http.Request) (reason string)
 	// Link adds id to the account r's session is in.
 	Link(w http.ResponseWriter, r *http.Request, key string, id FederatedIdentity, next string)

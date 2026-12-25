@@ -50,7 +50,7 @@ func newFakeEID(t *testing.T) (*fakeEID, *eidMongolia) {
 		f.paths, f.sent = append(f.paths, r.URL.Path), nil
 		_ = json.NewDecoder(r.Body).Decode(&f.sent)
 		w.WriteHeader(f.status)
-		_ = json.NewEncoder(w).Encode(map[string]any{"sessionID": "s-1", "vc": map[string]any{"type": "numeric4", "value": "0489"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"sessionID": "s-1", "vc": map[string]any{"type": "alphaNumeric5", "value": "04899"}})
 	}))
 	t.Cleanup(f.Close)
 	e, err := newEIDMongolia(eid.Config{BaseURL: f.URL, Credentials: eid.Credentials{RPUUID: "00000000-0000-4000-8000-000000000001", RPName: "Test", APISecret: "rp_sk_test"},
@@ -87,7 +87,7 @@ func TestAPhoneSignsForEIDMongolia(t *testing.T) {
 	f, e := newFakeEID(t)
 	ctx := context.Background()
 	b, err := e.choose(ctx, bold)
-	if err != nil || b.code != "0489" || !strings.HasSuffix(f.paths[0], personPrefix+bold) {
+	if err != nil || b.code != "04899" || !strings.HasSuffix(f.paths[0], personPrefix+bold) {
 		t.Fatalf("%+v %v %v", b, err, f.paths)
 	}
 	got, h, err := e.chosen(ctx, b.state)

@@ -262,7 +262,14 @@ func TestTheExampleHasNoFaults(t *testing.T) {
 func TestFromTheFormToTheCertificate(t *testing.T) {
 	w := newWorld(t)
 	t.Setenv(envAddress, "https://register.example.mn")
-	w.publish(payFirst)
+	w.publish(func(s *Service) {
+		payFirst(s)
+		each(s.screenElements(), func(e *Element) {
+			if e.ID == "email" {
+				e.Claim, e.Default = "email", ""
+			}
+		})
+	})
 	w.people()
 	const who = "citizen-1"
 

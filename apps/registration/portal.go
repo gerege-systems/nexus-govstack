@@ -13,10 +13,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"mime"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -245,7 +247,7 @@ func (g *registration) finishSignIn(r request) (any, error) {
 	claims, err := g.redeem(r.Context(), p, q.Get("code"), in)
 	var refused problem
 	if errors.As(err, &refused) {
-		_ = g.note(r.Context(), g.DB(), who{Actor: "portal"}, nil, "", "sign-in failed", map[string]any{"why": refused.Message})
+		_ = g.note(r.Context(), g.DB(), who{Actor: ownPortal}, nil, "", "sign-in failed", map[string]any{"why": refused.Message})
 		return back("?signin=failed")
 	}
 	if err != nil {
@@ -382,8 +384,42 @@ func (g *registration) session(r *http.Request) (map[string]any, error) {
 // open is for the portal's pages before anybody has signed in.
 func (g *registration) open(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		g.Answer(request{Request: r, W: w, By: who{Actor: "portal"}}, h)
+		g.Answer(request{Request: r, W: w, By: who{Actor: ownPortal}}, h)
 	}
+}
+
+// perMinute is how much one person can ask of the portal. Every answer that is
+// changed is a request, and nobody fills in four a second.
+const perMinute = 240
+
+// paces counts what each person asked for in the minute that is going on. Each
+// copy of the block counts for itself.
+type paces struct {
+	mu    sync.Mutex
+	by    map[string]*pace
+	swept time.Time
+}
+
+type pace struct {
+	from time.Time
+	n    int
+}
+
+func (p *paces) within(person string, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	over := func(one *pace) bool { return now.Sub(one.from) >= time.Minute }
+	if now.Sub(p.swept) >= time.Minute {
+		maps.DeleteFunc(p.by, func(_ string, one *pace) bool { return over(one) })
+		p.swept = now
+	}
+	one := p.by[person]
+	if one == nil || over(one) {
+		one = &pace{from: now}
+		p.by[person] = one
+	}
+	one.n++
+	return one.n <= perMinute
 }
 
 // own is for whoever is signed in at the portal.
@@ -403,8 +439,12 @@ func (g *registration) own(h handler) http.HandlerFunc {
 			blocksdk.Fail(w, http.StatusUnauthorized, "SIGN_IN", "nobody is signed in")
 			return
 		}
+		if !g.paces.within(sub, time.Now()) {
+			blocksdk.TooMany(w)
+			return
+		}
 		r = r.WithContext(context.WithValue(r.Context(), claimsKey{}, claims))
-		g.Answer(request{Request: r, W: w, By: who{Actor: "portal", Person: sub}}, h)
+		g.Answer(request{Request: r, W: w, By: who{Actor: ownPortal, Person: sub}}, h)
 	}
 }
 

@@ -75,6 +75,8 @@ JWS (PS256, RS256 or ES256) with their certificate in `x5c`, and the draft goes 
 `POST …/consent-record/` with `signature` and `verificationJwsHeader` filled in. The block
 checks the signature, the certificate's issuer, and that the `serialNumber` in it
 (`PNOMN-…`) is the person's `externalId`. It does not ask whether the certificate was revoked.
+A signed draft counts once, and not when the person has answered or was forgotten since it
+was made: then the answer is 409, and they sign a new one.
 A signature on paper goes in as `verificationMethod: "attested"`, for which the calling
 system answers.
 
@@ -82,7 +84,9 @@ system answers.
 
 `GET /service/verification/consent-records/?dataAgreementId=1&individualId=…` lists only
 consents in force: a yes, the person's newest answer, to an agreement that is still active. An
-empty list is a no. `consent-record.changed` announces each change, so that a system can stop
+empty list is a no. `GET /service/verification/consent-record/{id}/` gives one record as it is,
+and `inForce` in it says whether it counts. Go by that: `optIn` stays a yes after a newer answer
+and after the agreement was terminated. `consent-record.changed` announces each change, so that a system can stop
 using the data at once.
 
 ## Telling people
@@ -109,7 +113,10 @@ A person's number in another system and their signature are encrypted in the dat
 revisions, events and logs there is only the block's own id for them.
 `DELETE /service/individual/record/` forgets a person: their records of agreements marked
 `forgettable` are deleted, with the text of the revisions. The hashes stay, so the chain still
-holds.
+holds. If a deleted record came after a consent to an earlier revision that is not
+`forgettable`, that consent stays in the history and is taken back, so forgetting never puts
+it in force again. Of a signature only the fingerprint of its payload stays, which names
+nobody, so that it cannot be given a second time.
 
 The whole API is at `/openapi.json`. It is GovStack's Consent BB API 1.1.0-rc1, and GovStack's
 4 tests pass. Hashes are SHA-256 where its text says SHA-1, which is no longer safe.

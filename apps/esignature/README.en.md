@@ -44,7 +44,8 @@ not start so when `ENVIRONMENT` is anything but `test` or `development`.
 | `webhooks` | Events: `/webhooks` |
 
 Put the block behind a proxy that limits requests by address: the page at
-`/v1/sign/interactivePseudonym` is open to everybody.
+`/v1/sign/interactivePseudonym` is open to everybody. For each system it takes as many requests a
+minute as a key does (`BLOCK_RATE_PER_MINUTE`), and they are not taken from the system's own.
 
 ## Sign a PDF
 
@@ -75,7 +76,8 @@ This is GovStack's API, spelled as there. A person registers once, under a name 
 
 1. The service signs them in at the Identity block with the scope `openid esignature`.
 2. `POST /v1/cert/create` with the access token in `X-GovStack-AuthenticationToken` and a
-   `pseudonym`. The person chooses the certificate on the phone.
+   `pseudonym`. The person chooses the certificate on the phone. With another `pseudonym` later
+   the person has that one instead, and nobody else gets the one they gave up.
 
 From then on no sign-in is needed. `GET /v1/token/pseodonym/{pseudonym}` gives a token, and
 `POST /v1/sign/pseudonym` with it in `X-Pseodonym-Token` has the hash signed. Without the token
@@ -90,9 +92,9 @@ says who. It answers when they have signed.
 The signature is the bare one, for a library to put into XAdES, CAdES, JWS or ASiC. For PDFs use
 `/v1/documents`, which makes the whole document.
 
-`PATCH /v1/cert/{certificateId}` suspends or revokes a certificate in this block. To end it
-everywhere, the person does so in the e-ID application, and this block learns of it at the next
-signature.
+`PATCH /v1/cert/{certificateId}` suspends or revokes a certificate in this block, which then
+has nothing signed with it, whoever asks. To end it everywhere, the person does so in the e-ID
+application, and this block learns of it at the next signature.
 
 ## The log
 
