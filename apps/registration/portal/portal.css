@@ -294,3 +294,22 @@ main > button.danger {
     padding: 1.25rem;
   }
 }
+/* The name, the language and the sign-in side by side on a phone. */
+@media (max-width: 26rem) {
+  header {
+    gap: 0.5rem;
+  }
+  header > a {
+    flex: 1 1 8rem;
+    font-size: 1rem;
+  }
+  header > a::before {
+    display: none;
+  }
+  header .row {
+    gap: 0.25rem;
+  }
+  header .row button {
+    padding-inline: 0.75rem;
+  }
+}
