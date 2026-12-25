@@ -1414,3 +1414,41 @@ func TestATableHasAnEnd(t *testing.T) {
 	w.person("front@example.mn", 400, "PATCH", "/v1/work/tasks/"+w.task("front"), rows(mostRows+1))
 	w.do(400, "PUT", "/applications/"+id, `{"applicantId":"a","formData":{"data":`+strings.TrimSuffix(strings.TrimPrefix(rows(mostRows+1), `{"values":`), `}`)+`}}`)
 }
+
+func TestAPDFTakesThePlaceOfTheOneBefore(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		desk := human("desk", theEnd)
+		desk.Elements = []*Element{{ID: "again", Type: typeButton, Label: Text{"": "Print"}, Action: "print"}}
+		simple(desk)(s)
+		page := func(id, text string) *Template {
+			return &Template{ID: id, Name: Text{"": id}, Items: []*Item{{Type: "text", Text: Text{"": text}}}}
+		}
+		s.Templates = []*Template{page("one", "{number_of}"), page("two", "two")}
+		s.Actions = []*Action{{ID: "print", Name: Text{"": "Print"}, Steps: []*Step{{Do: doPDF, Template: "one"}}}, {ID: "both", Name: Text{"": "Both"}, Steps: []*Step{{Do: doPDF, Template: "one"}, {Do: doPDF, Template: "two"}}}}
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "print", Type: typeButton, Label: Text{"": "Print"}, Action: "print"},
+			&Element{ID: "both", Type: typeButton, Label: Text{"": "Both"}, Action: "both"})
+	})
+	id := w.person("a", 201, "POST", "/v1/my/applications", `{"service":"simple"}`).str("application", "id")
+	mine := "/v1/my/applications/" + id
+	there := func(want int) {
+		t.Helper()
+		if o := w.person("a", 200, "GET", mine, ""); o.len("documents") != want {
+			t.Fatalf("%d documents, want %d: %v", o.len("documents"), want, o.get("documents"))
+		}
+	}
+	for _, step := range []struct {
+		press string
+		want  int
+	}{{"print", 1}, {"print", 1}, {"both", 2}, {"print", 2}} {
+		o := w.person("a", 200, "POST", mine+"/actions/"+step.press, `{}`)
+		there(step.want)
+		w.as(w.key, headers{headerPerson: "a"}, 200, "GET", mine+"/documents/"+o.str("did", "files", 0), "")
+	}
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	for range 2 {
+		w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("desk")+"/actions/again", `{}`)
+		there(3) // the applicant's stay
+	}
+}

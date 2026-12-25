@@ -47,12 +47,14 @@ type document struct {
 
 	application *string
 	client      string
+	template    string
 }
 
 type documentMeta struct {
-	Name   string `json:"name"`
-	Signed bool   `json:"signed,omitempty"` // an operator put it there
-	About  string `json:"about,omitempty"`  // what GovStack's API was told of it
+	Name     string `json:"name"`
+	Signed   bool   `json:"signed,omitempty"`   // an operator put it there
+	About    string `json:"about,omitempty"`    // what GovStack's API was told of it
+	Template string `json:"template,omitempty"` // from which an action made it
 }
 
 func metaAbout(id string) string { return "document:" + id }
@@ -74,7 +76,7 @@ func (g *registration) documents(ctx context.Context, db querier, where string, 
 		}
 		var m documentMeta
 		err := g.Unseal(sealed, metaAbout(d.ID), &m)
-		d.Name, d.Signed = m.Name, m.Signed
+		d.Name, d.Signed, d.template = m.Name, m.Signed, m.Template
 		return &d, err
 	})
 }
@@ -85,6 +87,8 @@ type incoming struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Content  []byte `json:"content"`
+
+	template string // from which an action made it
 }
 
 // fits checks a file against what the service takes for that document.

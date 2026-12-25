@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,7 +103,7 @@ func (g *registration) perform(ctx context.Context, in *situation, a *applicatio
 			if err != nil {
 				return out, err
 			}
-			out.pdfs = append(out.pdfs, incoming{Name: strings.NewReplacer("/", "-", "\\", "-").Replace(cut(page.Name.in(in.lang), 200)) + ".pdf", Type: "application/pdf", Content: body})
+			out.pdfs = append(out.pdfs, incoming{Name: strings.NewReplacer("/", "-", "\\", "-").Replace(cut(page.Name.in(in.lang), 200)) + ".pdf", Type: "application/pdf", Content: body, template: page.ID})
 		}
 	}
 	return out, nil
@@ -142,8 +143,23 @@ func (g *registration) keepDone(ctx context.Context, tx pgx.Tx, a *application, 
 			a.Values[name] = v
 		}
 	}
+	if len(d.pdfs) > 0 {
+		// They take the place of what was made from the same templates before.
+		was, err := g.documents(ctx, tx, `WHERE application_id = $1 AND document = '' AND given = $2`, a.ID, given)
+		if err != nil {
+			return err
+		}
+		for _, x := range was {
+			if x.template == "" || !slices.ContainsFunc(d.pdfs, func(f incoming) bool { return f.template == x.template }) {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM documents WHERE id = $1`, x.ID); err != nil {
+				return err
+			}
+		}
+	}
 	for _, f := range d.pdfs {
-		id, err := g.keep(ctx, tx, &a.ID, f, documentMeta{}, given, false, by)
+		id, err := g.keep(ctx, tx, &a.ID, f, documentMeta{Template: f.template}, given, false, by)
 		if err != nil {
 			return err
 		}
