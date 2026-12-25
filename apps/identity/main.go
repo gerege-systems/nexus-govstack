@@ -142,11 +142,14 @@ func setup(b *blocksdk.Block, s settings) *identity {
 }
 
 // clean takes away what has run out: nothing of a person stays longer than what
-// it was given for.
+// it was given for. A transaction outlives its time by the ten minutes in which
+// its attempts count as asks, but without the person's attributes.
 func (i *identity) clean(ctx context.Context) error {
 	for _, q := range []string{
 		`DELETE FROM grants WHERE expires_at < now()`,
-		`DELETE FROM transactions WHERE expires_at < now()`,
+		`UPDATE attempts a SET attributes = NULL, provider_state = NULL FROM transactions t WHERE t.hash = a.transaction_hash
+			AND (t.expires_at < now() OR t.completed_at IS NOT NULL) AND (a.attributes IS NOT NULL OR a.provider_state IS NOT NULL)`,
+		`DELETE FROM transactions WHERE expires_at < now() - interval '10 minutes'`,
 		`DELETE FROM attempts WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM signing_keys WHERE expires_at < now()`,
 	} {

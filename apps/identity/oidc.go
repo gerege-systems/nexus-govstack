@@ -388,7 +388,7 @@ func (i *identity) consentOnPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !body.Accept {
-		if _, err := i.DB().Exec(r.Context(), `DELETE FROM transactions WHERE hash = $1`, t.hash); err != nil {
+		if err := i.decline(r.Context(), t); err != nil {
 			blocksdk.Broken(w, r, err)
 			return
 		}
@@ -422,6 +422,19 @@ func (i *identity) accept(ctx context.Context, a *attempt, claims, scopes []stri
 	_, err := i.DB().Exec(ctx, `UPDATE attempts SET accepted_claims = $2, accepted_scopes = $3 WHERE id = $1 AND status = 'approved'`,
 		a.id, append([]string{}, claims...), append([]string{}, scopes...))
 	return err
+}
+
+// decline ends a transaction with nothing for the client. Its attempts stay a
+// while without what they had of the person: they say how often a phone rang.
+func (i *identity) decline(ctx context.Context, t *transaction) error {
+	return pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE transactions SET completed_at = now() WHERE hash = $1 AND completed_at IS NULL`, t.hash); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE attempts SET status = CASE WHEN status = 'approved' THEN status ELSE 'refused' END, attributes = NULL, provider_state = NULL
+			WHERE transaction_hash = $1`, t.hash)
+		return err
+	})
 }
 
 // errOver is a transaction that somebody else has just ended.

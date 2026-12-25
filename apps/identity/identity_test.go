@@ -584,6 +584,83 @@ func TestNobodyLearnsWhoIsRegistered(t *testing.T) {
 	b.post(429, "/authorize/start", fields{"individualId": person})
 }
 
+func (w *world) count(sql string, args ...any) (n int) {
+	w.t.Helper()
+	if err := w.DB().QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+func TestStartingOverDoesNotRingThePhoneMoreOften(t *testing.T) {
+	w := newWorld(t)
+	w.provider.says = waiting
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	for n := range asksInTenMinutes + 2 {
+		_, b := w.visit(200, nil)
+		status := 200
+		if n >= asksInTenMinutes {
+			status = 429
+		}
+		b.post(status, "/authorize/start", fields{"individualId": person})
+		if to := b.post(200, "/authorize/consent", fields{"accept": false}).text("goto"); !strings.Contains(to, "error=access_denied") {
+			t.Errorf("sent to %s", to)
+		}
+		b.post(404, "/authorize/consent", fields{"accept": false})
+	}
+	// Nor does the end of the page's quarter of an hour.
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_, b := w.visit(200, nil)
+	b.post(429, "/authorize/start", fields{"individualId": person})
+	if w.provider.asks != asksInTenMinutes {
+		t.Errorf("the phone rang %d times", w.provider.asks)
+	}
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '11 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(`SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM attempts)`); n != 0 {
+		t.Errorf("%d rows are kept for ever", n)
+	}
+}
+
+func TestNothingIsKeptOfThePersonAfterARefusal(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	kept := func() int { return w.count(`SELECT count(attributes) + count(provider_state) FROM attempts`) }
+	_, b := w.visit(200, nil)
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	b.post(200, "/authorize/status", fields{})
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	if kept() != 2 {
+		t.Fatalf("the page has %d", kept())
+	}
+	b.post(200, "/authorize/consent", fields{"accept": false})
+	if n := kept(); n != 0 {
+		t.Errorf("after a refusal %d are kept", n)
+	}
+	// And when the person just goes away.
+	_, b = w.visit(200, nil)
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	b.post(200, "/authorize/status", fields{})
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := kept(); n != 0 {
+		t.Errorf("after the page's time %d are kept", n)
+	}
+}
+
 func (w *world) wallet(b *browser) (code, linkedID string) {
 	w.t.Helper()
 	code = w.linkUI(200, "", "/linked-authorization/link-code", fields{"transactionId": b.id}).text("response", "linkCode")
