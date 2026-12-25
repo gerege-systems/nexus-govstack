@@ -213,8 +213,15 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 }
 
 // front is for somebody who typed the block's address: there is no service to
-// sign in to, and the page says how to get to one.
+// sign in to, and the page says how to get to one. The platform frames the
+// block's administration at the same address, so this page is only for a
+// browser that says it is in a window of its own.
 func (i *identity) front(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Sec-Fetch-Dest")
+	if i.HasAdmins() && r.Header.Get("Sec-Fetch-Dest") != "document" {
+		http.FileServerFS(options().Web).ServeHTTP(w, r)
+		return
+	}
 	i.render(w, r, http.StatusOK, view{Front: true})
 }
 

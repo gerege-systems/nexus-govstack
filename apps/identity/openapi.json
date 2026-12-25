@@ -739,7 +739,7 @@
       "get": {
         "summary": "Where to sign in, for somebody who typed this address",
         "tags": ["authorize"],
-        "description": "A page. No key is needed.",
+        "description": "A page. No key is needed. In the platform's frame the same address is the block's administration.",
         "security": [],
         "parameters": [
           {
