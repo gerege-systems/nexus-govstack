@@ -305,6 +305,32 @@ func TestTheKeysOfAConnectionStayWithItsAddress(t *testing.T) {
 	w.do(400, "PUT", "/v1/connections/x", `{"url":"http://a.mn/v2","headers":{}}`)
 }
 
+func TestTwoWhoMakeAConnectionAtOnceDoNotShareItsKeys(t *testing.T) {
+	t.Setenv("BLOCK_RATE_PER_MINUTE", "100000")
+	w := newWorld(t)
+	for i := range 60 {
+		name := fmt.Sprintf("bank%d", i)
+		var wg sync.WaitGroup
+		for _, body := range []string{`{"url":"https://a.mn","headers":{"X-Key":"sesame"}}`, `{"url":"https://b.mn"}`} {
+			wg.Go(func() {
+				req := httptest.NewRequest("PUT", "/v1/connections/"+name, strings.NewReader(body))
+				req.Header.Set("Authorization", "Bearer "+w.key)
+				w.Router.ServeHTTP(httptest.NewRecorder(), req)
+			})
+		}
+		wg.Wait()
+		var address string
+		var sealed []byte
+		if err := w.DB().QueryRow(context.Background(), `SELECT url, headers FROM connections WHERE name = $1`, name).Scan(&address, &sealed); err != nil {
+			t.Fatal(err)
+		}
+		kept := map[string]string{}
+		if err := w.g.Unseal(sealed, "connection:"+name, &kept); err != nil || address != "https://a.mn" || kept["X-Key"] != "sesame" {
+			t.Fatalf("%s is for %s with %v %v", name, address, kept, err)
+		}
+	}
+}
+
 func TestTasksAreForWhoeverIsInTheGroup(t *testing.T) {
 	w := newWorld(t)
 	people := map[string]string{}

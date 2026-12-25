@@ -103,6 +103,11 @@ func (a API) saveConnection(r Request) (any, error) {
 		if in.Headers != nil {
 			sealed = a.Seal(Encode(in.Headers), "connection:"+name)
 		}
+		// Two who make the same one at once wait for each other: a row that is
+		// not there yet cannot be locked.
+		if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "connection:"+name); err != nil {
+			return err
+		}
 		var old string
 		err := tx.QueryRow(r.Context(), `SELECT url FROM connections WHERE name = $1 FOR UPDATE`, name).Scan(&old)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
