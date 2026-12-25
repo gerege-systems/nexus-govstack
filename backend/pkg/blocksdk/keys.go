@@ -37,7 +37,12 @@ type Client struct {
 	Permissions []string   `json:"permissions"`
 	CreatedAt   time.Time  `json:"created_at"`
 	RevokedAt   *time.Time `json:"revoked_at"`
+	// ExpiresAt is when a key issued in a sandbox ends; other keys do not.
+	ExpiresAt *time.Time `json:"expires_at"`
 }
+
+// clientColumns are the fields of Client, in their order.
+const clientColumns = `id::text, name, permissions, created_at, revoked_at, expires_at`
 
 // Actor is the client as the audit log names it.
 func (c Client) Actor() string { return "client:" + c.ID }
@@ -54,8 +59,8 @@ func (b *Block) Authenticate(ctx context.Context, key string) (Client, error) {
 		return Client{}, ErrNoKey
 	}
 	hash := sha256.Sum256([]byte(key))
-	rows, err := b.db.Query(ctx, `SELECT id::text, name, permissions, created_at, revoked_at FROM block_clients
-		WHERE key_hash = $1 AND revoked_at IS NULL`, hash[:])
+	rows, err := b.db.Query(ctx, `SELECT `+clientColumns+` FROM block_clients
+		WHERE key_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`, hash[:])
 	if err != nil {
 		return Client{}, err
 	}
@@ -123,12 +128,27 @@ func (e errInvalid) Error() string { return string(e) }
 // actor is who made it, for the audit log.
 func (b *Block) AddKey(ctx context.Context, actor, name string, permissions ...string) (Client, string, error) {
 	key := newKey()
-	c, err := b.addClient(ctx, actor, name, permissions, key)
+	c, err := b.addClient(ctx, newClient{actor: actor, name: name, permissions: permissions, key: key})
 	return c, key, err
 }
 
-func (b *Block) addClient(ctx context.Context, actor, name string, permissions []string, key string) (Client, error) {
-	name = strings.TrimSpace(name)
+// newClient is a key to be made. owner and until are for an issued one.
+type newClient struct {
+	actor, owner string
+	until        *time.Time
+	name         string
+	permissions  []string
+	key          string
+}
+
+// newKeyAnswer is the one answer that carries the key.
+type newKeyAnswer struct {
+	Client
+	Key string `json:"key"`
+}
+
+func (b *Block) addClient(ctx context.Context, n newClient) (Client, error) {
+	name, permissions := strings.TrimSpace(n.name), n.permissions
 	if name == "" || len([]rune(name)) > 200 {
 		return Client{}, errInvalid("a key needs a name of at most 200 characters")
 	}
@@ -140,27 +160,41 @@ func (b *Block) addClient(ctx context.Context, actor, name string, permissions [
 			return Client{}, errInvalid(fmt.Sprintf("no permission %q; there are: %s", p, strings.Join(b.permissions(), ", ")))
 		}
 	}
-	hash := sha256.Sum256([]byte(key))
+	hash := sha256.Sum256([]byte(n.key))
 	var c Client
 	err := pgx.BeginFunc(ctx, b.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `INSERT INTO block_clients (name, key_hash, permissions) VALUES ($1, $2, $3)
-			RETURNING id::text, name, permissions, created_at, revoked_at`, name, hash[:], permissions)
+		if n.owner != "" {
+			// One at a time for a person, so that two requests do not both find room.
+			var has int
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, n.owner); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM block_clients WHERE owner = $1 AND revoked_at IS NULL AND expires_at > now()`, n.owner).Scan(&has); err != nil {
+				return err
+			}
+			if has >= issuedLimit {
+				return ErrTooManyKeys
+			}
+		}
+		rows, err := tx.Query(ctx, `INSERT INTO block_clients (name, key_hash, permissions, owner, expires_at) VALUES ($1, $2, $3, $4, $5)
+			RETURNING `+clientColumns, name, hash[:], permissions, n.owner, n.until)
 		if err != nil {
 			return err
 		}
 		if c, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Client]); err != nil {
 			return err
 		}
-		return Audit(ctx, tx, Entry{Actor: actor, Action: "key.add", Target: "client:" + c.ID, Detail: map[string]any{"permissions": permissions}})
+		return Audit(ctx, tx, Entry{Actor: n.actor, Action: "key.add", Target: "client:" + c.ID, Detail: map[string]any{"permissions": permissions}})
 	})
 	return c, err
 }
 
-// revokeClient reports whether there was such a key in use.
-func (b *Block) revokeClient(ctx context.Context, actor, id string) (bool, error) {
+// revokeClient reports whether there was such a key in use. An owner revokes
+// only their own; without one, it is any key.
+func (b *Block) revokeClient(ctx context.Context, actor, id, owner string) (bool, error) {
 	found := false
 	err := pgx.BeginFunc(ctx, b.db, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE block_clients SET revoked_at = now() WHERE id::text = $1 AND revoked_at IS NULL`, id)
+		tag, err := tx.Exec(ctx, `UPDATE block_clients SET revoked_at = now() WHERE id::text = $1 AND revoked_at IS NULL AND ($2 = '' OR owner = $2)`, id, owner)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
@@ -175,7 +209,7 @@ func (b *Block) revokeClient(ctx context.Context, actor, id string) (bool, error
 }
 
 func (b *Block) clients(ctx context.Context) ([]Client, error) {
-	rows, err := b.db.Query(ctx, `SELECT id::text, name, permissions, created_at, revoked_at FROM block_clients ORDER BY created_at DESC`)
+	rows, err := b.db.Query(ctx, `SELECT `+clientColumns+` FROM block_clients ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +256,7 @@ func (b *Block) command(ctx context.Context, args []string, in io.Reader, out io
 		}
 		permissions := strings.Split(*can, ",")
 		if *given {
-			c, err := b.addClient(ctx, "operator", *name, permissions, key)
+			c, err := b.addClient(ctx, newClient{actor: "operator", name: *name, permissions: permissions, key: key})
 			if err == nil {
 				_, err = fmt.Fprintf(out, "id   %s\n", c.ID)
 			}
@@ -252,7 +286,7 @@ func (b *Block) command(ctx context.Context, args []string, in io.Reader, out io
 		if len(args) != 3 {
 			return errors.New(usage)
 		}
-		found, err := b.revokeClient(ctx, "operator", args[2])
+		found, err := b.revokeClient(ctx, "operator", args[2], "")
 		if err == nil && !found {
 			err = errors.New("no such key in use")
 		}

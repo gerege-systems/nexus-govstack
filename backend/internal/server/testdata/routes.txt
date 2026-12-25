@@ -23,6 +23,7 @@ DELETE /api/v1/oauth-clients/{clientID}/consents/{userID}
 DELETE /api/v1/oauth-clients/{clientID}/tokens
 DELETE /api/v1/oauth2/grants/{client}
 DELETE /api/v1/roles/{id}
+DELETE /api/v1/sandbox-keys/{block}/{id}
 DELETE /api/v1/workspace/consents/{client}
 GET /.well-known/jwks.json
 GET /.well-known/openid-configuration
@@ -98,6 +99,7 @@ GET /api/v1/oauth-clients/{clientID}
 GET /api/v1/oauth2/client-info
 GET /api/v1/oauth2/consent
 GET /api/v1/oauth2/grants
+GET /api/v1/sandbox-keys
 GET /api/v1/setup
 GET /api/v1/workspace
 GET /api/v1/workspace/access
@@ -184,6 +186,7 @@ POST /api/v1/oauth-clients/
 POST /api/v1/oauth-clients/{clientID}/rotate-secret
 POST /api/v1/oauth2/consent
 POST /api/v1/roles
+POST /api/v1/sandbox-keys
 POST /api/v1/setup/claim
 POST /api/v1/shares/open
 POST /api/v1/tabs/{slug}

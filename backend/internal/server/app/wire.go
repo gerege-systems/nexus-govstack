@@ -47,9 +47,11 @@ import (
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eidmongolia"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/profile"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/sandbox"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
 	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/flags"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/gateway"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
@@ -89,6 +91,8 @@ type Service struct {
 	emailVerify *emailverify.Service
 	eidSvc      *eid.EIDService
 	ssoProvider *oauthserver.SSOProvider
+	// sandbox is the trial keys of the developer page; empty without a sandbox.
+	sandbox *sandbox.Handlers
 	// ssoClient is the other half: the provider this deployment signs its own
 	// people in through, when it has one. Nil means it authenticates them
 	// itself, which is every deployment that has not set SSO_CLIENT_ISSUER.
@@ -174,6 +178,10 @@ func New(deps Deps) (*Service, error) {
 	}
 
 	ssoProvider := oauthserver.NewSSOProvider(db)
+	trial, err := sandbox.New(config.SandboxFromEnv())
+	if err != nil {
+		return nil, err
+	}
 	// The store handlers are not built yet, so InstalledApps is published over a
 	// holder that is filled below. Reports are listed per request, long after
 	// this line.
@@ -238,6 +246,7 @@ func New(deps Deps) (*Service, error) {
 		emailVerify:  emailVerify,
 		eidSvc:       eidSvc,
 		ssoProvider:  ssoProvider,
+		sandbox:      trial,
 		ssoClient:    federatedSignIn,
 		aiSvc:        ai.NewService(db),
 		permissions:  permissions,

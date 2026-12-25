@@ -111,6 +111,7 @@ type Block struct {
 	workspace string
 	http      *http.Client
 	openapi   []byte
+	issuer    *issuer // nil but in a sandbox
 
 	jobs      []job
 	perMinute int
@@ -152,6 +153,9 @@ func New(ctx context.Context, opts Options) (*Block, error) {
 			return nil, fmt.Errorf("blocksdk: %s is not set: whose administrators run this block?", EnvWorkspace)
 		}
 		b.people, b.host = verifier, origin(issuer)
+	}
+	if err := b.issuerFromEnv(); err != nil {
+		return nil, err
 	}
 	var err error
 	if b.openapi, err = mergeOpenAPI(opts.OpenAPI); err != nil {
@@ -246,6 +250,9 @@ func (b *Block) routes() {
 	b.webhookRoutes(r)
 	if b.people != nil {
 		b.adminRoutes(r)
+	}
+	if b.issuer != nil {
+		b.issueRoutes(r)
 	}
 	b.Router = r
 }

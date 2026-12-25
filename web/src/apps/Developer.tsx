@@ -5,6 +5,7 @@ import type { Me, Scope } from '../lib/types';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import { ApiError, request } from '../lib/api';
 import { ForEverybody } from './Apps';
+import { SandboxKeys } from './SandboxKeys';
 
 type Client = {
   client_id: string;
@@ -87,6 +88,7 @@ export function Developer({ me }: { me: Me }) {
     return (
       <Page>
         <p className="text-ink-muted">{t('dev.forbidden')}</p>
+        <SandboxKeys />
       </Page>
     );
   }
@@ -214,6 +216,8 @@ export function Developer({ me }: { me: Me }) {
           {t('dev.register')}
         </button>
       </form>
+
+      <SandboxKeys />
 
       {endpoints.data && (
         <section className="rounded-card border border-line bg-card p-5 text-sm" aria-labelledby="dev-endpoints">

@@ -12,6 +12,7 @@ DELETE /api/v1/oauth-clients/{clientID}/consents/{userID} | internal/server/app.
 DELETE /api/v1/oauth-clients/{clientID}/tokens | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleRevokeTokens-fm
 DELETE /api/v1/oauth2/grants/{client} | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleWithdraw-fm
 DELETE /api/v1/roles/{id} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleDeleteRole-fm
+DELETE /api/v1/sandbox-keys/{block}/{id} | internal/server/app.(*Service).signedIn-fm | internal/domain/sandbox.(*Handlers).revoke-fm
 DELETE /api/v1/workspace/consents/{client} | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/oauthserver.(*SSOProvider).HandleWithdrawForWorkspace-fm
 GET /.well-known/jwks.json |  | internal/domain/oauthserver.(*SSOProvider).HandleJWKS-fm
 GET /.well-known/openid-configuration |  | internal/domain/oauthserver.(*SSOProvider).HandleOIDCDiscovery-fm
@@ -70,6 +71,7 @@ GET /api/v1/oauth-clients/{clientID} | internal/server/app.(*Service).signedIn-f
 GET /api/v1/oauth2/client-info |  | internal/domain/oauthserver.(*SSOProvider).HandleClientInfo-fm
 GET /api/v1/oauth2/consent | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleConsentPrompt-fm
 GET /api/v1/oauth2/grants | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleGrants-fm
+GET /api/v1/sandbox-keys | internal/server/app.(*Service).signedIn-fm | internal/domain/sandbox.(*Handlers).list-fm
 GET /api/v1/workspace | internal/server/app.(*Service).signedIn-fm | internal/domain/profile.(*Handlers).HandleGetWorkspaceProfile-fm
 GET /api/v1/workspace/access | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleAccessOverview-fm
 GET /api/v1/workspace/apps | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleListInstalledApps-fm
@@ -135,6 +137,7 @@ POST /api/v1/oauth-clients/ | internal/server/app.(*Service).signedIn-fm > (*Han
 POST /api/v1/oauth-clients/{clientID}/rotate-secret | internal/server/app.(*Service).signedIn-fm > (*Handlers).RequirePermissionOrOwnHome | internal/domain/oauthclients.(*Handlers).handleRotateSecret-fm
 POST /api/v1/oauth2/consent | internal/server/app.(*Service).signedIn-fm | internal/domain/oauthserver.(*SSOProvider).HandleConsentDecision-fm
 POST /api/v1/roles | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/access.(*Handlers).HandleCreateRole-fm
+POST /api/v1/sandbox-keys | internal/server/app.(*Service).signedIn-fm | internal/domain/sandbox.(*Handlers).issue-fm
 POST /api/v1/shares/open | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleShared-fm
 POST /api/v1/tabs/{slug} | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandleOpenTab-fm
 POST /api/v1/workspace/apps/{slug}/auto-update | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleSetAutoUpdate-fm

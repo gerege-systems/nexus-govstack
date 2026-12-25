@@ -59,6 +59,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 | `DATABASE_URL` | The block's own database, or a schema of its own through `search_path` |
 | `BLOCK_SECRET` | At least 32 characters. The secrets of webhooks are derived from it: change it and every receiver needs its new one, and what the block had encrypted can no longer be read |
 | `BLOCK_RATE_PER_MINUTE` | Requests a minute for one key; 600 by default |
+| `BLOCK_ISSUER_KEY`, `BLOCK_ISSUED_PERMISSIONS` | Only in a sandbox: below |
 | `PORT` | 8080 by default |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | The block serves TLS 1.3 itself. Without them, put a TLS proxy in front |
 | `NEXUS_ISSUER` | The platform's address. Without it there is no administrators' tab, and keys are managed by the command above |
@@ -68,6 +69,15 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 | `INTEGRATION_ALLOW_PRIVATE_TARGETS` | `1` lets webhooks go to a private network, and over plain HTTP. Needed when blocks call each other inside one network |
 
 `key list` shows the keys and `key revoke ID` ends one, together with its webhooks.
+
+## Sandbox
+
+A second copy of a block, with a database of its own and nobody's real data. Developers take keys themselves on the platform's Developer page: up to 3 for each block, good for 90 days.
+
+- On the block: `BLOCK_ISSUER_KEY` (at least 32 characters) and `BLOCK_ISSUED_PERMISSIONS` (what the keys may do, separated by commas).
+- On the platform: `SANDBOX_URL`, `SANDBOX_BLOCKS` (`messaging=http://host:8080,…`) and `SANDBOX_ISSUER_KEY` (the same key).
+
+Never set these on a block with real data, and keep `/issued-keys` closed at the reverse proxy.
 
 ## Webhooks
 
