@@ -351,6 +351,8 @@ func (f *Field) check(s *Schema, a at) error {
 		return errors.New("a secret is a value, not a group or a file; files are always encrypted")
 	case f.Secret && (f.Link != nil || f.PrimaryKey):
 		return errors.New("a secret is no link and no primary key")
+	case f.ReadOnly && a.listed:
+		return errors.New("a field in a list is not read-only on its own; the list can be")
 	case len(f.Triggers) > 0 && (a.listed || !f.single()):
 		return errors.New("only a field with one value has triggers")
 	}

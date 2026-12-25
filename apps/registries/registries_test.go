@@ -613,6 +613,19 @@ func TestASchemaGrows(t *testing.T) {
 	w.do(409, "POST", "/v1/databases/births/publish", `{"acceptBreaking":true}`)
 }
 
+func TestOnlyAWholeListIsReadOnly(t *testing.T) {
+	w := newWorld(t)
+	schema := func(list, line string) string {
+		return `{"type":"object","properties":{"Lines":{"type":"array"` + list + `,"items":{"type":"object","properties":{"Paid":{"type":"boolean"` + line + `},"In":{"type":"object","properties":{"Sum":{"type":"number"}}}}}}}}`
+	}
+	if o := w.do(400, "POST", "/v1/databases", `{"code":"bills","name":"Bills","schema":`+schema("", `,"readOnly":true`)+`}`); !strings.Contains(o.str("error"), "Lines/Paid") {
+		t.Errorf("it says %v", o)
+	}
+	w.do(201, "POST", "/v1/databases", `{"code":"bills","name":"Bills","schema":`+schema(`,"readOnly":true`, "")+`}`)
+	w.do(200, "POST", "/v1/databases/bills/publish", `{}`)
+	w.do(400, "POST", "/data/bills/1.0/create", `{"write":{"content":{"Lines":[{"Paid":true}]}}}`)
+}
+
 func TestWhatBecamePersonalIsSoInEveryVersion(t *testing.T) {
 	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
 	w := newWorld(t)
