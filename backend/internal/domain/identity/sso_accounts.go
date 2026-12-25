@@ -74,9 +74,9 @@ func (h *Handlers) resolveOrProvisionSSOUser(ctx context.Context, cfg federation
 		}
 	}
 
-	// The Gerege number. e-ID accounts carry a synthetic <ge_id>@gemail.com that
-	// no provider calls verified, so the address match below never finds the
-	// person a federated Nexus deployment is vouching for — they were refused
+	// The Gerege number. e-ID accounts carry a synthetic <ge_id>@gemail.com,
+	// which the address match below passes over, so it never finds the person
+	// a federated Nexus deployment is vouching for — they were refused
 	// (private) or opened a second time (public). ge_id is the citizen's
 	// number in the Gerege register, written only from e-ID on both sides, so
 	// it names the same person here as at the configured issuer. An account
@@ -106,7 +106,10 @@ func (h *Handlers) resolveOrProvisionSSOUser(ctx context.Context, cfg federation
 	// what makes federating an existing deployment possible at all. The address
 	// has to be one the provider says it verified: a provider that lets people
 	// set an unverified email would otherwise let anyone claim any account by
-	// typing its address into their profile.
+	// typing its address into their profile. And it has to be the account's own:
+	// one this platform made up for it (identity.invalid, the Gerege number at
+	// gemail.com, a real domain) names whoever holds that mailbox, not the
+	// person.
 	//
 	// The lookup does not join memberships. It did, and the join answered "who
 	// is this" with "where do they work": an account belonging to no
@@ -118,7 +121,9 @@ func (h *Handlers) resolveOrProvisionSSOUser(ctx context.Context, cfg federation
 	email := strings.ToLower(strings.TrimSpace(identity.Email))
 	if email != "" && identity.EmailVerified {
 		if err = h.db.QueryRow(ctx,
-			`SELECT id::text FROM registry.users WHERE lower(email) = $1
+			`SELECT id::text FROM registry.users
+			  WHERE lower(email) = $1 AND lower(email) NOT LIKE '%.invalid'
+			    AND (ge_id IS NULL OR lower(email) <> ge_id::text || '@gemail.com')
 			  ORDER BY created_at LIMIT 1`, email).Scan(&userID); err == nil {
 			h.linkSSOIdentity(ctx, userID, issuer, identity)
 			workspaceID, err = h.authn.LandingWorkspaceFor(ctx, userID)
