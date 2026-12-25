@@ -52,6 +52,7 @@ type Node struct {
 	Calls   string  `json:"calls,omitempty"`  // the process of a call activity
 	Inputs  []Value `json:"inputs,omitempty"`
 	Outputs []Value `json:"outputs,omitempty"`
+	Rules   []Rule  `json:"rules,omitempty"` // of a business rule task
 	Loop    *Loop   `json:"loop,omitempty"`
 }
 
@@ -103,6 +104,12 @@ type Value struct {
 	Value string `json:"value"`
 }
 
+// Rule is a row of a decision table: the first one that holds gives its values.
+type Rule struct {
+	When string  `json:"when,omitempty"` // an expression; without one it always holds
+	Set  []Value `json:"set,omitempty"`
+}
+
 // Loop runs an activity once for every item of a list, or as long as a
 // condition holds.
 type Loop struct {
@@ -148,7 +155,7 @@ const (
 
 // What the elements are. Those that are only drawn have no token.
 var (
-	activities = []string{"task", "manualTask", "userTask", "serviceTask", "scriptTask", "sendTask", "receiveTask", "subProcess", "callActivity"}
+	activities = []string{"task", "manualTask", "userTask", "serviceTask", "scriptTask", "businessRuleTask", "sendTask", "receiveTask", "subProcess", "callActivity"}
 	events     = []string{"startEvent", "endEvent", "intermediateCatchEvent", "intermediateThrowEvent", "boundaryEvent"}
 	gateways   = []string{"exclusiveGateway", "inclusiveGateway", "parallelGateway", "eventBasedGateway"}
 	drawings   = []string{"textAnnotation", "dataObjectReference", "dataStoreReference", "group", "lane", "participant"}
@@ -254,7 +261,10 @@ var (
 	callMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 )
 
-const maxElements = 1000
+const (
+	maxElements = 1000
+	maxRules    = 100
+)
 
 // check says what is wrong with a model that is to be run.
 func (m *Model) check() []Fault {
@@ -443,6 +453,17 @@ func (m *Model) checkNode(n *Node, say sayer) {
 				bad("%q is not a header", h.Name)
 			}
 			expression("header "+h.Name, h.Value)
+		}
+	case "businessRuleTask":
+		if len(n.Rules) == 0 || len(n.Rules) > maxRules {
+			bad("it has 1 to %d rules", maxRules)
+		}
+		for i, r := range n.Rules {
+			expression(fmt.Sprintf("rule %d", i+1), r.When)
+			values(fmt.Sprintf("rule %d", i+1), r.Set)
+			if r.When == "" && i < len(n.Rules)-1 {
+				bad("rule %d always holds, so those after it never do", i+1)
+			}
 		}
 	case "callActivity":
 		if !processKey.MatchString(n.Calls) {

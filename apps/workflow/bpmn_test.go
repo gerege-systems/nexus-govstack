@@ -54,14 +54,16 @@ func everything(t *testing.T) *Model {
 // extended has one of each of BPMN's extended elements that run here.
 func extended(t *testing.T) *Model {
 	t.Helper()
-	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on endEvent:e`, `
+	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e`, `
 		s>again
 		again>off
-		on>e`, func(m *Model) {
+		on>fee
+		fee>e`, func(m *Model) {
 		at := m.byID
 		m.Description, m.Type, m.Closed = "Rarer", "Public", true
 		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
 		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
+		at["fee"].Rules = []Rule{{When: "area < 100 && kind === \"home\"", Set: []Value{{"fee", "0"}, {"why", "'small'"}}}, {When: "area < 500"}, {Set: []Value{{"fee", "area * 10"}}}}
 	})
 }
 
@@ -114,7 +116,7 @@ func TestWhatCannotBeRunIsRefused(t *testing.T) {
 		t.Errorf("a file without any names or places: %v %v", err, m.check())
 	}
 	for inner, want := range map[string]string{
-		`<businessRuleTask id="a"/>`:                               "businessRuleTask",
+
 		`<complexGateway id="a"/>`:                                 "complexGateway",
 		`<adHocSubProcess id="a"/>`:                                "adHocSubProcess",
 		`<transaction id="a"/>`:                                    "transaction",
@@ -191,6 +193,10 @@ func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
 		"for an arrow":                   func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "on"}) },
 		"or on as long as a condition":   func(m *Model) { m.byID["again"].Loop.Over = "people" },
 		"or as long as what it goes on":  func(m *Model) { m.byID["again"].Loop = &Loop{} },
+		"it has 1 to 100 rules":          func(m *Model) { m.byID["fee"].Rules = nil },
+		"rule 1 always holds":            func(m *Model) { m.byID["fee"].Rules[0].When = "" },
+		"rule 2: Unexpected":             func(m *Model) { m.byID["fee"].Rules[1].When = "area <" },
+		"rule 3: \"a b\" is not a name":  func(m *Model) { m.byID["fee"].Rules[2].Set[0].Name = "a b" },
 		"a loop has at most 1000 rounds": func(m *Model) { m.byID["again"].Loop.Most = 1001 },
 		"loop: ":                         func(m *Model) { m.byID["again"].Loop.While = "a b" },
 	} {

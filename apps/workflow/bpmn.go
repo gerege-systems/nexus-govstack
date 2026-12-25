@@ -347,6 +347,9 @@ func (r *reading) ours(own *element, n *Node) {
 		return
 	}
 	n.Inputs, n.Outputs = valuesOf(own, "input"), valuesOf(own, "output")
+	for _, u := range own.all(nsOwn, "rule") {
+		n.Rules = append(n.Rules, Rule{When: u.attr("when"), Set: valuesOf(u, "set")})
+	}
 	if c := own.one(nsOwn, "call"); c != nil {
 		n.Call = &Call{Connection: c.attr("connection"), Method: c.attr("method"), Path: c.attr("path"), Headers: valuesOf(c, "header"), Body: c.inner(nsOwn, "body"),
 			Retries: number(c.attr("retries")), Timeout: number(c.attr("timeout"))}
@@ -652,7 +655,7 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 
 func writeOurs(w *writer, n *Node) {
 	key := n.Event != nil && n.Event.Key != ""
-	if len(n.Inputs)+len(n.Outputs)+len(n.Fields) == 0 && n.Call == nil && n.Send == nil && n.Task == nil && n.Loop == nil && !key {
+	if len(n.Inputs)+len(n.Outputs)+len(n.Fields)+len(n.Rules) == 0 && n.Call == nil && n.Send == nil && n.Task == nil && n.Loop == nil && !key {
 		return
 	}
 	w.begin("bpmn:extensionElements")
@@ -685,6 +688,13 @@ func writeOurs(w *writer, n *Node) {
 	}
 	for _, v := range n.Outputs {
 		w.leaf("nexus:output", "name", v.Name, "value", v.Value)
+	}
+	for _, u := range n.Rules {
+		w.begin("nexus:rule", "when", u.When)
+		for _, v := range u.Set {
+			w.leaf("nexus:set", "name", v.Name, "value", v.Value)
+		}
+		w.end()
 	}
 	if l := n.Loop; l != nil {
 		w.leaf("nexus:loop", "over", l.Over, "item", l.Item, "collect", l.Collect, "into", l.Into)

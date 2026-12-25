@@ -277,6 +277,10 @@ func (x *running) enter(t *token) error {
 		for _, name := range gone {
 			x.st.unset(t.Scope, name)
 		}
+	case "businessRuleTask":
+		if err := x.decide(t, n); err != nil {
+			return err
+		}
 	case "userTask":
 		return x.ask(t, n)
 	case "serviceTask":
@@ -328,6 +332,32 @@ func (x *running) enter(t *token) error {
 		return x.end(t, n)
 	}
 	return x.leave(t)
+}
+
+// decide takes the values of the first rule that holds, and logs which it was,
+// so that a decision can be explained.
+func (x *running) decide(t *token, n *Node) error {
+	for i, r := range n.Rules {
+		if r.When != "" {
+			v, err := x.eval(r.When, t.Scope, nil)
+			if err != nil {
+				return named(err, fmt.Sprintf("rule %d", i+1))
+			}
+			if !truthy(v) {
+				continue
+			}
+		}
+		set, err := x.values(r.Set, t.Scope, nil)
+		if err != nil {
+			return named(err, fmt.Sprintf("rule %d", i+1))
+		}
+		x.log(n.ID, "decided", map[string]any{"rule": i + 1})
+		for name, v := range set {
+			x.st.set(t.Scope, name, v)
+		}
+		return nil
+	}
+	return thrown{"NO_RULE", "no rule of " + n.title() + " holds"}
 }
 
 // open begins what is inside a token.

@@ -490,3 +490,39 @@ func TestALoopGoesOnAsLongAsItsConditionHolds(t *testing.T) {
 		t.Errorf("a loop with a broken condition stands at %v", x.at())
 	}
 }
+
+func TestTheFirstRuleThatHoldsDecides(t *testing.T) {
+	m := drawn(t, "startEvent:s businessRuleTask:fee endEvent:e boundaryEvent:none endEvent:e2", "s>fee\nfee>e\nnone>e2", func(m *Model) {
+		m.byID["fee"].Rules = []Rule{
+			{When: "vars.pensioner", Set: []Value{{"fee", "0"}, {"why", "'pensioner'"}}},
+			{When: "area < 100", Set: []Value{{"fee", "5000"}}},
+			{When: "area < 1000", Set: []Value{{"fee", "area * 100"}}},
+		}
+		m.byID["none"].AttachedTo, m.byID["none"].Event, m.byID["none"].Outputs = "fee", &Event{Kind: kindError, Name: "NO_RULE"}, []Value{{"why", "error.code"}}
+	})
+	for _, c := range []struct {
+		vars     map[string]any
+		fee, why any
+		rule     int
+	}{
+		{map[string]any{"area": 50.0, "pensioner": true}, 0.0, "pensioner", 1},
+		{map[string]any{"area": 50.0}, 5000.0, nil, 2},
+		{map[string]any{"area": 200.0}, 20000.0, nil, 3},
+		{map[string]any{"area": 2000.0}, nil, "NO_RULE", 0},
+	} {
+		x := begun(t, m, c.vars)
+		x.isOver(t, "completed")
+		if x.value("fee") != c.fee || x.value("why") != c.why {
+			t.Errorf("%v gives %v because %v", c.vars, x.value("fee"), x.value("why"))
+		}
+		rule := 0
+		for _, s := range x.steps {
+			if s.action == "decided" {
+				rule = s.detail["rule"].(int)
+			}
+		}
+		if rule != c.rule {
+			t.Errorf("the log says rule %d and not %d", rule, c.rule)
+		}
+	}
+}
