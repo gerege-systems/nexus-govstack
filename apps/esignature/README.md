@@ -77,7 +77,8 @@ curl https://esignature.example.mn/v1/documents -H "Authorization: Bearer $KEY" 
 
 1. Үйлчилгээ иргэнийг Identity блокоор `openid esignature` scope-той нэвтрүүлнэ.
 2. Авсан access token-оо `X-GovStack-AuthenticationToken`-д, сонгосон нэрийг `pseudonym`-д хийж
-   `POST /v1/cert/create` дуудна. Иргэн утсан дээрээ гэрчилгээгээ сонгоно.
+   `POST /v1/cert/create` дуудна. Иргэн утсан дээрээ гэрчилгээгээ сонгоно. Дараа нь өөр `pseudonym`
+   өгвөл түүгээр солигдох ба орхисон нэрийг нь өөр хэнд ч өгөхгүй.
 
 Түүнээс хойш нэвтрэх шаардлагагүй. `GET /v1/token/pseodonym/{pseudonym}` token өгнө. Түүнийг
 `X-Pseodonym-Token`-д хийж `POST /v1/sign/pseudonym` дуудвал hash дээр гарын үсэг зуруулна.

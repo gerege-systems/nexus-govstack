@@ -76,7 +76,8 @@ This is GovStack's API, spelled as there. A person registers once, under a name 
 
 1. The service signs them in at the Identity block with the scope `openid esignature`.
 2. `POST /v1/cert/create` with the access token in `X-GovStack-AuthenticationToken` and a
-   `pseudonym`. The person chooses the certificate on the phone.
+   `pseudonym`. The person chooses the certificate on the phone. With another `pseudonym` later
+   the person has that one instead, and nobody else gets the one they gave up.
 
 From then on no sign-in is needed. `GET /v1/token/pseodonym/{pseudonym}` gives a token, and
 `POST /v1/sign/pseudonym` with it in `X-Pseodonym-Token` has the hash signed. Without the token

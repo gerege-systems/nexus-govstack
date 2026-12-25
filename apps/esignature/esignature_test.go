@@ -658,6 +658,61 @@ func TestAPseudonymIsOnePersons(t *testing.T) {
 	w.as(bold, 422, "POST", "/v1/cert/create", map[string]any{"CSR": "-----BEGIN"})
 }
 
+func TestAPseudonymThatWasGivenUpIsNobodyElses(t *testing.T) {
+	w := newWorld(t)
+	w.register(bold, "bold", nil)
+	var token struct{ JWT string }
+	w.call(200, "GET", "/v1/token/pseodonym/bold", nil, &token)
+	if a := w.register(bold, "bold2", nil); a.Status.Code != "OK" {
+		t.Fatalf("a new name: %+v", a)
+	}
+	for _, name := range []string{"bold", "bold2"} {
+		if a := w.register(saruul, name, nil); a.Status.Code != "ERROR" || a.Status.Message != errTaken.Error() {
+			t.Errorf("%s was given to somebody else: %+v", name, a)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'certificate'`); n != 2 {
+		t.Errorf("%d phones rang", n) // Saruul's did not
+	}
+	// It names nobody now, and a token that was made for it does not either.
+	w.Do(404, "GET", "/v1/token/pseodonym/bold", w.key, "")
+	raw, _ := json.Marshal(hashOf("a"))
+	r := httptest.NewRequest("POST", "/v1/sign/pseudonym", bytes.NewReader(raw))
+	r.Header.Set("Authorization", "Bearer "+w.key)
+	r.Header.Set(headerPseudonym, token.JWT)
+	rec := httptest.NewRecorder()
+	if w.Router.ServeHTTP(rec, r); rec.Code != 404 {
+		t.Errorf("the old token gives %d %s", rec.Code, rec.Body)
+	}
+	// Whose it was may take it back, and go on.
+	for _, name := range []string{"bold", "bold2", "bold"} {
+		if a := w.register(bold, name, nil); a.Status.Code != "OK" || a.Pseudonym != name {
+			t.Errorf("back to %s: %+v", name, a)
+		}
+	}
+	if a := w.register(saruul, "saruul", nil); a.Status.Code != "OK" {
+		t.Errorf("a free name: %+v", a)
+	}
+}
+
+func TestAPseudonymGivenUpMeanwhileIsNobodyElses(t *testing.T) {
+	w := newWorld(t)
+	w.register(bold, "bold", nil)
+	// As when the name was looked up just before Bold gave it up.
+	q := &request{kind: kindCertificate, signatureType: withDevice, order: order{Individual: saruul, Pseudonym: "bold"}}
+	w.register(bold, "bold2", nil)
+	if err := w.e.start(context.Background(), w.client, q, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if q, err := w.e.requestBy(context.Background(), `id = $1`, q.id); err != nil || q.status != "failed" || q.message != errTaken.Error() {
+		t.Errorf("%+v %v", q, err)
+	}
+	if n := w.count(`SELECT count(*) FROM people`); n != 1 {
+		t.Errorf("%d people are registered", n)
+	}
+}
+
 func TestTheAuthoritysOutageCostsNoSignature(t *testing.T) {
 	w := newWorld(t)
 	down := func(yes bool) {
