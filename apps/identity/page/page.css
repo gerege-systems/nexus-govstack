@@ -79,6 +79,14 @@ h1:focus {
   outline: none;
 }
 
+/* Only at a developer's own computer. */
+.local {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  text-align: center;
+  background: light-dark(#fff4d6, #2e2816);
+}
+
 header {
   display: flex;
   gap: 1rem;

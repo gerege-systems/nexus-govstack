@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="/authorize/page.css" />
   </head>
   <body>
+    {{- if .Local}}
+    <p class="local">{{.T.local}}</p>
+    {{- end}}
     <header>
       <span class="here">{{template "mark"}} {{.Here}}</span>
       <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}">{{.T.other}}</a>

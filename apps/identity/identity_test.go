@@ -1279,3 +1279,23 @@ func TestMadeUpPeopleAreOnlyForTests(t *testing.T) {
 		t.Error("an address without TLS was taken")
 	}
 }
+
+// Only a developer's own computer says which made-up number signs in.
+func TestTheNoticeIsOnlyAtHome(t *testing.T) {
+	for _, c := range []struct {
+		issuer, provider string
+		shown            bool
+	}{
+		{"http://localhost:8090", "test", true},
+		{"http://127.0.0.1:8090", "test", true},
+		{"http://localhost:8090", "", false},
+		{"https://sso.example.mn", "test", false},
+	} {
+		t.Setenv("IDENTITY_PROVIDER", c.provider)
+		i := &identity{Block: &blocksdk.Block{}, settings: settings{issuer: c.issuer}}
+		rec := opened(http.HandlerFunc(i.front), "/", "document")
+		if got := strings.Contains(rec.Body.String(), texts["mn"]["local"]); got != c.shown {
+			t.Errorf("%s with the provider %q: shown is %t", c.issuer, c.provider, got)
+		}
+	}
+}

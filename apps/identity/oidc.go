@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -180,7 +182,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 func cookieOf(hash []byte) string { return "identity-" + hex.EncodeToString(hash[:8]) }
 
 type view struct {
-	Wrong, Front              bool
+	Wrong, Front, Local       bool
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
@@ -205,11 +207,17 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 	v.Switch = "?" + q.Encode()
 	here, _ := url.Parse(i.issuer) // checked when the block started
 	v.Here = here.Host
+	v.Local = local(here.Hostname()) && os.Getenv("IDENTITY_PROVIDER") == "test"
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	w.WriteHeader(status)
 	_ = pageTemplate.Execute(w, v) // the browser went away
+}
+
+// local reports whether a block is at its developer's own computer.
+func local(host string) bool {
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback()
 }
 
 // front is for somebody who typed the block's address: there is no service to
