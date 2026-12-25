@@ -991,6 +991,51 @@ func TestAutomations(t *testing.T) {
 	}
 }
 
+func TestTheAutomationOfARevokedKeyStops(t *testing.T) {
+	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
+	w := newWorld(t)
+	ctx := context.Background()
+	got := []string{}
+	outside := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = append(got, r.URL.Path) }))
+	defer outside.Close()
+	c, key := w.Key(permManage, permData)
+	other, reader := w.Key(permManage, permData)
+	w.do(200, "PUT", "/v1/databases/births/grants/client:"+c.ID, `{"services":["*","manage"]}`)
+	// One in a database of others, and one in its own that others use.
+	w.as(key, nil, 201, "POST", "/v1/databases", `{"code":"theirs","name":"Theirs","schema":{"type":"object","properties":{"A":{"type":"string"}}}}`)
+	w.as(key, nil, 200, "POST", "/v1/databases/theirs/publish", `{}`)
+	w.as(key, nil, 200, "PUT", "/v1/databases/theirs/grants/client:"+other.ID, `{"services":["*","manage"]}`)
+	automation := func(key, code, name, field string) {
+		t.Helper()
+		w.as(key, nil, 200, "PUT", "/v1/databases/"+code+"/automations/"+name, `{"enabled":true,"everySeconds":10,"url":"`+outside.URL+"/"+name+`","map":{"x":"{`+field+`}"}}`)
+	}
+	automation(key, "births", "gone", "Name")
+	automation(w.key, "births", "stays", "Name")
+	automation(key, "theirs", "gone-too", "A")
+	automation(reader, "theirs", "stays-too", "A")
+	if _, err := w.DB().Exec(ctx, `UPDATE block_clients SET revoked_at = now() WHERE id::text = $1`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.as(key, nil, 401, "GET", "/v1/databases/theirs", "")
+	w.birth("Bat", "AA00000001", "")
+	w.as(reader, nil, 200, "POST", "/data/theirs/1.0/create", `{"write":{"content":{"A":"1"}}}`)
+	if err := w.g.automate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"/stays", "/stays-too"}) {
+		t.Errorf("sent to %v", got)
+	}
+	if o := w.do(200, "GET", "/v1/databases/births/automations", ""); !strings.Contains(o.str("automations", 0, "lastError"), "revoked") || o.str("automations", 1, "lastError") != "" {
+		t.Errorf("the automations say %v", o)
+	}
+	// Whoever saves it again answers for it from then on.
+	automation(reader, "theirs", "gone-too", "A")
+	if err := w.g.automate(ctx); err != nil || !slices.Contains(got, "/gone-too") {
+		t.Errorf("sent to %v: %v", got, err)
+	}
+}
+
 func TestATextThatIsPutTogetherHasALimit(t *testing.T) {
 	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
 	w := newWorld(t)

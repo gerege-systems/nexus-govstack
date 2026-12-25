@@ -244,6 +244,14 @@ func (g *registries) runAutomation(ctx context.Context, a due) error {
 	if a.spec.By != "" {
 		as := r
 		as.admin, as.subject = false, a.spec.By
+		// The grants of a key stay when it is revoked.
+		var revoked bool
+		if err := g.DB().QueryRow(ctx, `SELECT EXISTS (SELECT FROM block_clients WHERE 'client:' || id::text = $1 AND revoked_at IS NOT NULL)`, a.spec.By).Scan(&revoked); err != nil {
+			return err
+		}
+		if revoked {
+			return forbidden("the key that saved the automation was revoked: somebody else has to save it again")
+		}
 		if err := g.manages(as, g.DB(), d); err != nil {
 			return forbidden("whoever saved the automation does not manage the database any more")
 		}

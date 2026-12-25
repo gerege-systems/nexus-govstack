@@ -145,7 +145,8 @@ there, and who used it, stays, and the chain still holds.
   has `sharing`. Secret fields cannot be shared.
 - An automation looks every so often (10 seconds or more) for records for which its conditions
   hold, and sends each to another database here or to an https address, field by field. What
-  the other side answers can be written back. After ten failures a record is left alone.
+  the other side answers can be written back. After ten failures a record is left alone. It works
+  for whoever saved it, and stops when that key is revoked, until another one saves it again.
 
 ## What it keeps
 
