@@ -1476,3 +1476,28 @@ func TestTwoWritersOfOneValue(t *testing.T) {
 		t.Errorf("eight writers of one plate were answered %v", got)
 	}
 }
+
+func TestAnOlderVersionsTriggerDoesNotTellASecret(t *testing.T) {
+	w := newWorld(t)
+	schema := func(secret, triggers string) string {
+		return `{"type":"object","properties":{"No":{"type":"string"},"Pin":{"type":"string"` + secret + `},"Copy":{"type":"string"` + secret + `` + triggers + `},"Out":{"type":"string"` + triggers + `},
+			"Is":{"type":"string"` + strings.Replace(triggers, `{"actions":[{"type":"set-value","value":"{No}/{Pin}"}]}`, `{"conditions":[{"field":"Pin","logic":"==","value":"1234"}],"actions":[{"type":"set-value","value":"yes"}]}`, 1) + `}}}`
+	}
+	w.do(201, "POST", "/v1/databases", `{"code":"pins","name":"Pins","schema":`+schema("", `,"triggers":[{"actions":[{"type":"set-value","value":"{No}/{Pin}"}]}]`)+`}`)
+	key := w.do(200, "PUT", "/v1/databases/pins/key", `{}`).str("key")
+	w.do(200, "POST", "/v1/databases/pins/publish", `{}`)
+	const content = `{"write":{"content":{"No":"1","Pin":"1234"}}}`
+	if o := w.do(200, "POST", "/data/pins/1.0/create", content); o.str("content", "Out") != "1/1234" || o.str("content", "Is") != "yes" {
+		t.Errorf("before: %v", o)
+	}
+	w.do(200, "PUT", "/v1/databases/pins/schema", schema(`,"secret":true`, ""))
+	w.do(200, "POST", "/v1/databases/pins/publish", `{"acceptBreaking":true}`)
+	id := w.do(200, "POST", "/data/pins/1.0/create", content).str("content", keyRecord)
+	o := w.read(w.as(w.key, headers{headerKey: key}, 200, "POST", "/data/pins/2.0/read", `{"query":{"content":{"`+keyRecord+`":"`+id+`"}}}`))
+	if o.str("content", "Out") != "1/" || o.get("content", "Is") != nil || o.str("content", "Pin") != "1234" {
+		t.Errorf("after: %v", o)
+	}
+	if o.str("content", "Copy") != "1/1234" { // it is a secret itself
+		t.Errorf("a secret made of a secret: %v", o)
+	}
+}

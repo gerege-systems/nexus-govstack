@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -583,7 +584,7 @@ func filled(text string, most int, put func(name string) string) (string, bool) 
 // numbering gives a record the next number of its database, once.
 type numbering struct {
 	code    string
-	root    *Field // the record with what is a secret by now: scripts do not see it
+	root    *Field // the record with what is a secret by now
 	scripts *scripting
 	next    func() (int64, error)
 	mine    string
@@ -600,11 +601,33 @@ func (n *numbering) index() (string, error) {
 	return n.mine, nil
 }
 
+// secret reports whether a field is one by now, also when the version that a
+// record is written by does not say so.
+func (n *numbering) secret(id int) bool {
+	p, ok := (&Schema{Properties: n.root.Properties}).byID()[id]
+	return !ok || p.Secret
+}
+
+// tells reports whether a trigger would tell something of what became a secret
+// by whether it runs. The version that made it one has no such trigger.
+func (t *Trigger) tells(s *Schema, f *Field, n *numbering) bool {
+	if !slices.ContainsFunc(t.Actions, func(a TriggerAction) bool { return !n.secret(cmp.Or(a.FieldID, f.ID)) }) {
+		return false // it only changes secrets
+	}
+	return slices.ContainsFunc(t.Conditions, func(c TriggerCondition) bool {
+		of := f
+		if c.Field != "" {
+			_, of = s.find(c.Field)
+		}
+		return of != nil && n.secret(of.ID)
+	})
+}
+
 // trigger runs what the schema says is done to a record that is written.
 func (s *Schema) trigger(record doc, n *numbering) error {
 	return s.walk(func(a at, f *Field) error {
 		for _, t := range f.Triggers {
-			if !t.holds(s, a, f, record) {
+			if t.tells(s, f, n) || !t.holds(s, a, f, record) {
 				continue
 			}
 			for _, act := range t.Actions {
@@ -619,7 +642,7 @@ func (s *Schema) trigger(record doc, n *numbering) error {
 				}
 				if act.Type == actionScript {
 					shown := now
-					if p, ok := (&Schema{Properties: n.root.Properties}).byID()[target.ID]; !ok || p.Secret {
+					if n.secret(target.ID) {
 						shown = nil
 					}
 					v, there, err := n.scripts.run(act.Value, where.name(), shown, plainRecord(n.root, record))
@@ -704,8 +727,11 @@ func (a TriggerAction) do(s *Schema, target *Field, now any, record doc, n *numb
 		case tokenDate:
 			return time.Now().Format(time.DateOnly)
 		default:
-			from, _ := s.find(name)
-			return text(value(record, from.ids))
+			at, from := s.find(name)
+			if n.secret(from.ID) && !n.secret(target.ID) {
+				return ""
+			}
+			return text(value(record, at.ids))
 		}
 	})
 	if failed != nil {
