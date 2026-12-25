@@ -224,6 +224,9 @@ func (g *registries) add(r request, tx pgx.Tx, code string, a about, s *Schema) 
 	if !codeForm.MatchString(code) {
 		return nil, invalid("a code is up to 40 Latin letters, digits, hyphens and underscores, and starts with a letter")
 	}
+	if r.person != "" { // it would be of all the people there are
+		return nil, invalid("a database is made by a system: leave " + headerPerson + " out")
+	}
 	if strings.EqualFold(code, "mypersonaldatausage") {
 		return nil, invalid("this code is an address of the block itself")
 	}

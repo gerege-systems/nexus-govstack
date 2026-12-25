@@ -379,6 +379,20 @@ func TestAllServicesAreNotTheDatabaseItself(t *testing.T) {
 	w.as(key, nil, 200, "POST", "/v1/databases/mine/publish", `{}`)
 }
 
+func TestADatabaseIsNotMadeInAPersonsName(t *testing.T) {
+	w := newWorld(t)
+	w.people["hers"] = "AA00000001 registries"
+	hers := headers{headerPerson: "hers"}
+	const schema = `"schema":{"type":"object","properties":{"Note":{"type":"string"}}}}`
+	w.as(w.key, hers, 400, "POST", "/v1/databases", `{"code":"case7","name":"Case",`+schema)
+	w.as(w.key, hers, 400, "POST", "/database/modify", `{"code":"case7","catalogName":"Case",`+schema)
+	if n := w.count(`SELECT count(*) FROM databases WHERE code = 'case7'`); n != 0 {
+		t.Error("the database is there")
+	}
+	w.do(201, "POST", "/v1/databases", `{"code":"case7","name":"Case",`+schema)
+	w.as(w.key, hers, 404, "GET", "/v1/databases/case7", "")
+}
+
 func TestAnyoneNeverWrites(t *testing.T) {
 	w := newWorld(t)
 	w.do(201, "POST", "/v1/databases", `{"code":"news","name":"News","classification":"open","schema":{"type":"object","properties":{"No":{"type":"string","primaryKey":true},"Text":{"type":"string"}}}}`)
