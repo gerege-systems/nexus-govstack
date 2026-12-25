@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
@@ -1066,6 +1067,45 @@ func TestAutomations(t *testing.T) {
 	}
 	if o := w.do(200, "GET", births+"?query.District=South", ""); o.get("count") != 2.0 {
 		t.Errorf("what was answered is not kept: %v", o)
+	}
+}
+
+func TestASlowAddressDoesNotHoldUpTheOthers(t *testing.T) {
+	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the addresses outside are this test
+	most := maxRound
+	maxRound = 100 * time.Millisecond
+	defer func() { maxRound = most }()
+	w := newWorld(t)
+	got := []string{}
+	outside := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path)
+		if r.URL.Path == "/slow" {
+			time.Sleep(60 * time.Millisecond)
+			rw.WriteHeader(503)
+		}
+	}))
+	defer outside.Close()
+	for i := range 10 {
+		w.birth(fmt.Sprint("B", i), "AA00000001", "")
+	}
+	for _, name := range []string{"slow", "quick"} {
+		w.do(200, "PUT", "/v1/databases/births/automations/"+name, `{"enabled":true,"everySeconds":3600,"url":"`+outside.URL+"/"+name+`","map":{"x":"{ID}"}}`)
+	}
+	if err := w.g.automate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if at := slices.Index(got, "/quick"); at < 1 || at > 3 {
+		t.Errorf("the other one began after %d answers", at)
+	}
+	// What was left is not kept until the next time, an hour later.
+	if len(got) != 20 {
+		t.Errorf("sent %d", len(got))
+	}
+	if o := w.do(200, "GET", "/v1/databases/births/automations", ""); o.get("automations", 0, "done") != 10.0 || o.get("automations", 1, "failed") != 10.0 {
+		t.Errorf("the automations are %v", o)
+	}
+	if n := w.count(`SELECT count(*) FROM automations WHERE next_at < now() + interval '30 minutes'`); n != 0 {
+		t.Errorf("%d are to run again now", n)
 	}
 }
 
