@@ -109,7 +109,9 @@ A person's number in another system and their signature are encrypted in the dat
 revisions, events and logs there is only the block's own id for them.
 `DELETE /service/individual/record/` forgets a person: their records of agreements marked
 `forgettable` are deleted, with the text of the revisions. The hashes stay, so the chain still
-holds.
+holds. If a deleted record came after a consent to an earlier revision that is not
+`forgettable`, that consent stays in the history and is taken back, so forgetting never puts
+it in force again.
 
 The whole API is at `/openapi.json`. It is GovStack's Consent BB API 1.1.0-rc1, and GovStack's
 4 tests pass. Hashes are SHA-256 where its text says SHA-1, which is no longer safe.

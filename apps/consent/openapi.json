@@ -1995,7 +1995,7 @@
         "tags": [
           "service"
         ],
-        "description": "Deletes their records of forgettable agreements, with what the revisions say of them. Permission: consent.record.",
+        "description": "Deletes their records of forgettable agreements, with what the revisions say of them. An older consent to the same agreement that cannot be forgotten is taken back. Permission: consent.record.",
         "security": [
           {
             "key": []

@@ -561,6 +561,33 @@ func TestAPersonIsForgottenAndTheChainHolds(t *testing.T) {
 	w.valid(true)
 }
 
+// The older answers cannot be forgotten here, and the newest can.
+func TestForgettingBringsNoOlderConsentIntoForce(t *testing.T) {
+	for _, newest := range []string{"false", "true"} {
+		t.Run("newest="+newest, func(t *testing.T) {
+			w := newWorld(t, nil)
+			w.do(200, "POST", "/config/webhook/", `{"webhook":{"payloadUrl":"https://example.mn/hook","contentType":"application/json","disabled":false,"secretKey":""}}`)
+			w.do(200, "POST", "/config/data-agreement/", strings.Replace(agreementJSON, `"forgettable":true`, `"forgettable":false`, 1))
+			old := w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/2/", "").get("consentRecord", "id").(string)
+			w.do(200, "PUT", "/config/data-agreement/2/", strings.Replace(agreementJSON, `"version":"1.0"`, `"version":"2.0"`, 1))
+			w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/2/?optIn="+newest, "")
+			before := w.events()[eventRecord]
+			w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+			if o := w.do(200, "GET", "/service/verification/consent-records/?individualId="+w.person, ""); o.len("consentRecords") != 0 {
+				t.Errorf("in force are %v", o)
+			}
+			if o := w.do(200, "GET", "/audit/consent-record/"+old+"/", ""); o.get("consentRecord", "optIn") != false || o.get("revision", "authorizedByIndividual", "id") != w.person {
+				t.Errorf("the older record is %v", o)
+			}
+			want := map[string]int{"false": 1, "true": 2}[newest] // one for each yes
+			if n := w.events()[eventRecord] - before; n != want {
+				t.Errorf("%d events, want %d", n, want)
+			}
+			w.valid(true)
+		})
+	}
+}
+
 func TestWhoAPersonIsElsewhereIsNotReadable(t *testing.T) {
 	w := newWorld(t, nil)
 	if again := w.individual("AA00000000"); again != w.person {
