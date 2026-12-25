@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 type sessionRP struct {

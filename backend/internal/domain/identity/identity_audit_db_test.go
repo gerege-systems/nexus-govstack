@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 )
 
 func auditedFor(t *testing.T, f *linkFixture, action string) bool {

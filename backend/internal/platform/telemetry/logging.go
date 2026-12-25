@@ -15,8 +15,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 	"go.opentelemetry.io/otel/trace"
 )
 

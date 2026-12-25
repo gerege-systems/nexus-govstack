@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 type source struct{ tools []nexus.AssistantTool }

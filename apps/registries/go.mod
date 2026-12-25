@@ -1,13 +1,13 @@
-module github.com/gerege-systems/nexus-govstack/apps/registries
+module github.com/govstack-mn/nexus-govstack/apps/registries
 
 go 1.26.0
 
 toolchain go1.26.12
 
 require (
-	github.com/gerege-systems/nexus-govstack/backend v0.0.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
+	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/xuri/excelize/v2 v2.11.1
 	go.yaml.in/yaml/v3 v3.0.6
@@ -63,4 +63,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/gerege-systems/nexus-govstack/backend => ../../backend
+replace github.com/govstack-mn/nexus-govstack/backend => ../../backend

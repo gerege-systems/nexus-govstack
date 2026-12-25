@@ -13,9 +13,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // StreamTimeout bounds an answer said as it is written. Longer than

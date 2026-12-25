@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // isolateSigningKeys runs a test against an empty key table and restores the

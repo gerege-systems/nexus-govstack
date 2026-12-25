@@ -47,14 +47,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/mailrail"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/pgerr"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/mailrail"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/pgerr"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 const (

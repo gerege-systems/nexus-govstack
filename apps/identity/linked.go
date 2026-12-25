@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
 )
 

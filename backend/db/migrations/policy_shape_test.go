@@ -10,7 +10,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // Tables whose tenant_isolation policy is deliberately the narrow form, and

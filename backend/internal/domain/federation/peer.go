@@ -41,7 +41,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 )
 
 // peerKey is what a key may be: it becomes a route segment and a cookie name.

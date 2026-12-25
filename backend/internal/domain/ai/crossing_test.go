@@ -10,7 +10,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
 )
 
 // chain plays a model that makes its calls one per round, then answers.

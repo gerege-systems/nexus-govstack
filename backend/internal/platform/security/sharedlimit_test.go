@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // A nil limiter is what every caller gets when no Redis is configured, and it

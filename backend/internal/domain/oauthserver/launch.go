@@ -15,8 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // An app's tab is an external app this platform frames instead of linking to.

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 )
 
 // The shipped catalog must be able to answer in every language the API claims

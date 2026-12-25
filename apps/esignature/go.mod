@@ -1,4 +1,4 @@
-module github.com/gerege-systems/nexus-govstack/apps/esignature
+module github.com/govstack-mn/nexus-govstack/apps/esignature
 
 go 1.26.0
 
@@ -8,9 +8,9 @@ require (
 	github.com/digitorus/pkcs7 v0.0.0-20230818184609-3a137a874352
 	github.com/digitorus/timestamp v0.0.0-20231217203849-220c5c2851b7
 	github.com/gerege-systems/eid-mongolia-sdk-go v0.36.1
-	github.com/gerege-systems/nexus-govstack/backend v0.0.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-jose/go-jose/v4 v4.1.9
+	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	golang.org/x/crypto v0.61.0
 )
@@ -60,7 +60,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/gerege-systems/nexus-govstack/backend => ../../backend
+replace github.com/govstack-mn/nexus-govstack/backend => ../../backend
 
 // The SDK signs PDFs with this one.
 replace github.com/digitorus/pdf => github.com/craftzbay/pdf v0.1.3-eid.2

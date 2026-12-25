@@ -10,9 +10,9 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // verificationFromEnv is how an approved session is checked before it becomes

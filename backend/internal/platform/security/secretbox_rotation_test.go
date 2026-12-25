@@ -10,7 +10,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // A sealing key can be changed without every stored credential becoming

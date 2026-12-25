@@ -12,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthclients"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthclients"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // AuthMiddleware is "who is making this request, and for which workspace".

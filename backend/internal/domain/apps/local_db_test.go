@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // The local App Store (registry.local_apps, 00171): the catalogue is the

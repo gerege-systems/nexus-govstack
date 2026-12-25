@@ -21,8 +21,8 @@ import (
 	"testing"
 
 	"github.com/fxamacker/cbor/v2"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // softAuthenticator is a passkey held in memory: what a phone's secure

@@ -10,9 +10,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // A parked identity expires on the database's clock, the one every read of the

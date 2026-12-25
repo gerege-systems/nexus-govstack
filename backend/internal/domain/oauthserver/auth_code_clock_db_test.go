@@ -10,7 +10,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 )
 
 // An authorization code expires on the database's clock, the one

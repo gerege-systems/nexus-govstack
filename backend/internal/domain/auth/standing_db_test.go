@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // A session proved a second factor when it was a passkey or e-ID sign-in, or a

@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/netguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/netguard"
 )
 
 // newAssetFetchClient fetches a URL the user typed, without letting it reach

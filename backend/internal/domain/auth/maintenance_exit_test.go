@@ -12,8 +12,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // Maintenance must not trap anybody in the workspace it is on.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/access"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/access"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

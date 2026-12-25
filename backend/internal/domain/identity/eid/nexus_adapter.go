@@ -9,7 +9,7 @@ package eid
 import (
 	"context"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // AsSigner presents the e-ID client as the SDK's nexus.EIDSigner.

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // CookieSpec names a cookie and the path it is confined to.

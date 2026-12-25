@@ -19,11 +19,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blockapi"
 )
 
 // The block's own portal, where people apply. They sign in with OpenID Connect,

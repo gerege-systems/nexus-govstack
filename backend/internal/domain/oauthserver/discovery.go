@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // HandleOIDCDiscovery advertises exactly what is implemented.

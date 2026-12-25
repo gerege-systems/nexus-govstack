@@ -14,7 +14,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // requestError is a refusal the caller can act on: the audio was not audio, the

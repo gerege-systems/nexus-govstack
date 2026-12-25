@@ -10,8 +10,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // Generator is what every client here and the gemini client answer to.

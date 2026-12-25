@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/jwtverify"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/jwtverify"
 )
 
 // Why an id_token_hint was not believed. They are never shown to the caller —

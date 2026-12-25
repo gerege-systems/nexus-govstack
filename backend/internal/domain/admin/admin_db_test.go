@@ -15,8 +15,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/admin"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/admin"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // person writes an active account as the superuser and returns its address.

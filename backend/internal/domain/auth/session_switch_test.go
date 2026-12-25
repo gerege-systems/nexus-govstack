@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

@@ -11,10 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/access"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/flags"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/access"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/flags"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 func (h *Handlers) GateMiddleware(appID string) func(http.Handler) http.Handler {

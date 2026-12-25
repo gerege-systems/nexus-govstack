@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // Two people joining a hard-limited workspace at the same moment: the

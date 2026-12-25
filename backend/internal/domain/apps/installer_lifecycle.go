@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
 	"github.com/jackc/pgx/v5"
 )
 

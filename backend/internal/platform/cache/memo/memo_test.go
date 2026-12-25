@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
 )
 
 func TestAnEntryStopsBeingReadableWhenItExpires(t *testing.T) {

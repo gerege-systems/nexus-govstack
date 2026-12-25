@@ -15,12 +15,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/admin"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/admin"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // The setup page makes exactly one first administrator: the caller who shows

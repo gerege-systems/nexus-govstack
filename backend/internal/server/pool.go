@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 )
 
 // How the API's connection pool is sized and bounded.

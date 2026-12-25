@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 )
 
 // EnsureDefaultClient registers the platform's own first-party client from

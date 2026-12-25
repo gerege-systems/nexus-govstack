@@ -10,8 +10,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // SkillCard is one skill the person asking has on: the model sees the name and

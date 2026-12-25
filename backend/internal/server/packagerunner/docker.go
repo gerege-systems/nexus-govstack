@@ -18,7 +18,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // Container is one package version as Docker runs it.

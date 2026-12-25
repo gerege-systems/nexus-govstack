@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // A signed-in person has a budget of their own: past it they get 429 while

@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 func TestTheManifestIsValid(t *testing.T) {

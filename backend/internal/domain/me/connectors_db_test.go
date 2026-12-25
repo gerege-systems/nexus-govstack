@@ -23,8 +23,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/me"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/me"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // mcpAnswer serves tools/list and tools/call for one tool, "echo".

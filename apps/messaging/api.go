@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 )
 
 func (m *messaging) create(w http.ResponseWriter, r *http.Request, c blocksdk.Client) {

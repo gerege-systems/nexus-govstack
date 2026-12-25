@@ -16,8 +16,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // The data policy (settings.AIDataPolicy): what may leave the platform for a

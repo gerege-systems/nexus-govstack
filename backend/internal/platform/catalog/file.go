@@ -9,7 +9,7 @@ package catalog
 import (
 	"path/filepath"
 
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // LoadFile reads catalog/apps.json and the manifests beside it.

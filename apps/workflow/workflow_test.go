@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blockapi"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 func TestTheManifestIsValid(t *testing.T) {

@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // The citizen's Gerege number, and the address it gives them.

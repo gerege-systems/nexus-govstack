@@ -14,7 +14,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // On the mock rail nothing reaches the CA: the CA here fails the test on any

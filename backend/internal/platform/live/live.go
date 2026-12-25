@@ -28,7 +28,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
 )
 
 // Channel is the Postgres channel the triggers notify.

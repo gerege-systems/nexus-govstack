@@ -25,7 +25,7 @@
  *
  * This package is versioned with the module and does not break inside a major
  * version. That is the whole point of it: a distribution repository pins
- * `github.com/gerege-systems/nexus-govstack/backend vX.Y.Z` and expects its
+ * `github.com/govstack-mn/nexus-govstack/backend vX.Y.Z` and expects its
  * modules to keep compiling until X changes. Anything that would break a
  * caller goes through deprecation and one major cycle — see CONTRIBUTING.
  *

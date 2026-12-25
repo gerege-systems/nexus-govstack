@@ -24,9 +24,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // Social is one sign-in button that is not Google.

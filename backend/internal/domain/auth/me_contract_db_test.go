@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // What the real handlers send during Maintenance has the shape of the two

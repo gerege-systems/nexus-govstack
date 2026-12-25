@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
 )
 
 // serve answers every request with events, and counts the requests.

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // A RootOnly permission reaches the workspace's root role and nothing else — not

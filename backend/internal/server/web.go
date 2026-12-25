@@ -14,7 +14,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // webShell serves the React shell (web/, built to web/dist) from dir, on the

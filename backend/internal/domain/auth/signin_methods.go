@@ -17,8 +17,8 @@ package auth
 import (
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // The sign-in methods RequireSignInMethod gates.

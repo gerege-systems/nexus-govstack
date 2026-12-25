@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/directory"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/directory"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

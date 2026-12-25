@@ -49,11 +49,11 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

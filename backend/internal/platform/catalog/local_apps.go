@@ -9,7 +9,7 @@ package catalog
 import (
 	"log/slog"
 
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // A deployment's own apps beside the App Store's (docs/APPS.md).

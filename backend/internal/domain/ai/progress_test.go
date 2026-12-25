@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
 )
 
 // writing streams its answer in two pieces.

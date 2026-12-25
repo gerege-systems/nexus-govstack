@@ -19,7 +19,7 @@ const (
 	nsDD   = "http://www.omg.org/spec/DD/20100524/DI"
 	// nsOwn is of what BPMN leaves to whoever runs the process: which address a
 	// service task calls, what a form asks.
-	nsOwn = "https://github.com/gerege-systems/nexus-govstack/bpmn"
+	nsOwn = "https://github.com/govstack-mn/nexus-govstack/bpmn"
 )
 
 // element is a piece of XML.

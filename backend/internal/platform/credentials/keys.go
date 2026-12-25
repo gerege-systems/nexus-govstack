@@ -9,7 +9,7 @@ package credentials
 import (
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // The credentials this platform holds.

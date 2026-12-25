@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/appsdk"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/appsdk"
 )
 
 // ForAdmin lets through an administrator of the workspace that runs the block,

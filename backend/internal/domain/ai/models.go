@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // Model is one a person may pick for a conversation. ID is "provider:model".

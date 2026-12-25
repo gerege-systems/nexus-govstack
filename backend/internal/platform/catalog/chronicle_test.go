@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 )
 
 // catalogDir is the bundled catalogue, from this package's directory.

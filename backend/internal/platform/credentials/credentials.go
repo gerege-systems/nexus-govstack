@@ -37,7 +37,7 @@ package credentials
 import (
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/reloader"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/reloader"
 )
 
 // Spec declares one credential.

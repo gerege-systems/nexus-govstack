@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 
 	pqtotp "github.com/pquerna/otp/totp"
 )

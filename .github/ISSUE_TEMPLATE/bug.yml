@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Эмзэг байдлыг [энд](https://github.com/gerege-systems/nexus-govstack/security/advisories/new) нууцаар мэдээлнэ. Нууц үг, token, хувийн мэдээлэл бүү бич.
+        Эмзэг байдлыг [энд](https://github.com/govstack-mn/nexus-govstack/security/advisories/new) нууцаар мэдээлнэ. Нууц үг, token, хувийн мэдээлэл бүү бич.
 
-        For a vulnerability, use [Report a vulnerability](https://github.com/gerege-systems/nexus-govstack/security/advisories/new) instead. Leave out passwords, tokens and personal data.
+        For a vulnerability, use [Report a vulnerability](https://github.com/govstack-mn/nexus-govstack/security/advisories/new) instead. Leave out passwords, tokens and personal data.
   - type: textarea
     id: steps
     attributes:

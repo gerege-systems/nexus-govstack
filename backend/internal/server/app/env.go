@@ -12,10 +12,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

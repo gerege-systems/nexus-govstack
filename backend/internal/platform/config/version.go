@@ -11,7 +11,7 @@ package config
 // It is a var rather than a const so a release build can stamp the version it
 // actually is:
 //
-//	go build -ldflags "-X github.com/gerege-systems/nexus-govstack/backend/internal/platform/config.PlatformVersion=1.2.0"
+//	go build -ldflags "-X github.com/govstack-mn/nexus-govstack/backend/internal/platform/config.PlatformVersion=1.2.0"
 //
 // A manifest names the platform it needs (`"platform": ">=1.1.0"`), and a store
 // that separates from this binary has to be told which platform is asking. A

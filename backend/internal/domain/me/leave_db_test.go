@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/me"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/me"
 )
 
 // The founder deletes and restores their workspace; nobody else can; an

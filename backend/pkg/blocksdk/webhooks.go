@@ -25,10 +25,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/netguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/netguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5"
 )
 

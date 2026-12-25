@@ -37,7 +37,7 @@ import (
 	"time"
 
 	// Its floor for TLS must be on the default transport before Transport clones it.
-	_ "github.com/gerege-systems/nexus-govstack/backend/internal/platform/outbound"
+	_ "github.com/govstack-mn/nexus-govstack/backend/internal/platform/outbound"
 )
 
 // allowPrivateEnv lets a deployment open its own private network to the guard.

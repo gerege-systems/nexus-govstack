@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/gateway"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/gateway"
 )
 
 // resolveGeID fills in the citizen's Gerege number when the session did not

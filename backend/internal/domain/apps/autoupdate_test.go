@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

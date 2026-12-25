@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // A trusted-proxy list wider than a /24 or a /64 is said once at startup;

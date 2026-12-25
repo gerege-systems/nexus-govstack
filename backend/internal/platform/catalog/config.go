@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // Where the catalogue comes from.

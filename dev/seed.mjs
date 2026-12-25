@@ -149,7 +149,7 @@ const seeds = {
   async workflow() {
     const api = at('workflow');
     const value = `<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:nexus="https://github.com/gerege-systems/nexus-govstack/bpmn" targetNamespace="http://example.mn/permits">
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:nexus="https://github.com/govstack-mn/nexus-govstack/bpmn" targetNamespace="http://example.mn/permits">
   <process id="permit" name="Барилгын зөвшөөрөл" isExecutable="true">
     <startEvent id="asked" name="Хүсэлт"><extensionElements>
       <nexus:field name="address" title="Хаяг" type="text" required="true"/>

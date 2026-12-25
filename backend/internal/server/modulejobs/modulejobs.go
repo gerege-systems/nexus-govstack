@@ -22,11 +22,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/flags"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/flags"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 const (

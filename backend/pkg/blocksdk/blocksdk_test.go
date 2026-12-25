@@ -21,9 +21,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/netguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/appsdk"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/netguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/appsdk"
 	"github.com/jackc/pgx/v5"
 )
 

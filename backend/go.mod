@@ -1,4 +1,4 @@
-module github.com/gerege-systems/nexus-govstack/backend
+module github.com/govstack-mn/nexus-govstack/backend
 
 go 1.26.0
 

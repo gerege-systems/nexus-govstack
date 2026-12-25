@@ -12,7 +12,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 	"github.com/jackc/pgx/v5"
 )
 

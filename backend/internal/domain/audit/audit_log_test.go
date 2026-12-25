@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 )
 
 // The log leaves the deployment (a collector, a vendor); the row does not. So

@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // seedFloorFromCache raises the replay floor to the cached document's

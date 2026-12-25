@@ -21,8 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // callbackRP records the callback a QR start was asked for.

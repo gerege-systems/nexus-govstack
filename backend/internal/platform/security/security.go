@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // PagesPrefix is where modules' own pages are mounted; see nexus.PageServer.

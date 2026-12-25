@@ -37,7 +37,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
 )
 
 // DefaultBaseURL is the production gateway. Overridden by GEREGE_API_URL for a

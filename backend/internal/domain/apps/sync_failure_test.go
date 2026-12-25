@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 )
 
 // The catalogue status is shown in /admin: a category and a status code,

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // EID is a nexus.EIDSigner in mock mode whose citizen approves at once: Poll

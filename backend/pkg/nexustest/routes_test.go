@@ -16,8 +16,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexustest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexustest"
 )
 
 // failures is a testing.TB that keeps what RequireDeclaredRoutes reports

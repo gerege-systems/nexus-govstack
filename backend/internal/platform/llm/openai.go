@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
 )
 
 // OpenAI is a Chat Completions client: OpenAI itself, DeepSeek and Qwen, which

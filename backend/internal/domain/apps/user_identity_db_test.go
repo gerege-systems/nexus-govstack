@@ -11,9 +11,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // UserOf answers for the person the request is bound to, from the identity

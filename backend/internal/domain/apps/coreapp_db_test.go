@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
 )
 
 // A core app is every workspace's: the sweep installs it, its administrator

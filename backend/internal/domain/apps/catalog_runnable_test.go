@@ -3,8 +3,8 @@ package apps
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // The catalogue outlives the split, and the store keeps advertising what left.

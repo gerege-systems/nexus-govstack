@@ -12,7 +12,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 )
 
 //go:embed migrations/*.sql

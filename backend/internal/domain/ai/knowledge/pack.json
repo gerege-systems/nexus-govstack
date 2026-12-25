@@ -1,7 +1,7 @@
 [
  {
   "title": "Gerege Nexus",
-  "content": "[Монгол](README.md) · **English**\n\n[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)\n[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)\n\nAn open source platform for digital public services. A person or an organisation\nsigns in once and uses every service from one place. Whoever builds a service gets\nsign-in, permissions, consent and an audit trail from the platform instead of\nwriting them again.\n\nIt is being built towards the [GovStack](https://govstack.global) building block\nspecifications. [docs/GOVSTACK.en.md](docs/GOVSTACK.en.md) says which requirements\nare met and what shows it. That is our own assessment; GovStack has not reviewed it.",
+  "content": "[Монгол](README.md) · **English**\n\n[![CI](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml)\n[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)\n\nAn open source platform for digital public services. A person or an organisation\nsigns in once and uses every service from one place. Whoever builds a service gets\nsign-in, permissions, consent and an audit trail from the platform instead of\nwriting them again.\n\nIt is being built towards the [GovStack](https://govstack.global) building block\nspecifications. [docs/GOVSTACK.en.md](docs/GOVSTACK.en.md) says which requirements\nare met and what shows it. That is our own assessment; GovStack has not reviewed it.",
   "source": "README.en.md"
  },
  {
@@ -11,7 +11,7 @@
  },
  {
   "title": "Gerege Nexus › Try it",
-  "content": "You need Docker with Compose, and `openssl`.\n\n```sh\ngit clone https://github.com/gerege-systems/nexus-govstack.git\ncd nexus-govstack\ncp .env.example deploy/.env          # set the four secrets and the address\ndocker compose -f deploy/docker-compose.yml up -d --build\n```\n\n[docs/DEPLOYMENT.en.md](docs/DEPLOYMENT.en.md) covers the first administrator, every\nsetting and the checks.",
+  "content": "You need Docker with Compose, and `openssl`.\n\n```sh\ngit clone https://github.com/govstack-mn/nexus-govstack.git\ncd nexus-govstack\ncp .env.example deploy/.env          # set the four secrets and the address\ndocker compose -f deploy/docker-compose.yml up -d --build\n```\n\n[docs/DEPLOYMENT.en.md](docs/DEPLOYMENT.en.md) covers the first administrator, every\nsetting and the checks.",
   "source": "README.en.md"
  },
  {
@@ -36,7 +36,7 @@
  },
  {
   "title": "Gerege Nexus",
-  "content": "**Монгол** · [English](README.en.md)\n\n[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)\n[![Лиценз: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)\n\nТөрийн болон олон нийтийн цахим үйлчилгээнд зориулсан нээлттэй эхийн платформ.\nИргэн, байгууллага нэг удаа нэвтрээд бүх үйлчилгээгээ нэг дороос ашиглана.\nҮйлчилгээ хөгжүүлэгч нэвтрэлт, эрх, зөвшөөрөл, бүртгэлийг дахин бичихгүй,\nплатформоос авна.\n\nПлатформыг [GovStack](https://govstack.global)-ийн building block-ийн шаардлагад\nнийцүүлэн хөгжүүлж байна. Аль шаардлагыг хангасан, юугаар нотлохыг\n[docs/GOVSTACK.md](docs/GOVSTACK.md)-д бичсэн. Энэ нь бидний өөрийн үнэлгээ бөгөөд\nGovStack-ийн баг хянаагүй.",
+  "content": "**Монгол** · [English](README.en.md)\n\n[![CI](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml)\n[![Лиценз: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)\n\nТөрийн болон олон нийтийн цахим үйлчилгээнд зориулсан нээлттэй эхийн платформ.\nИргэн, байгууллага нэг удаа нэвтрээд бүх үйлчилгээгээ нэг дороос ашиглана.\nҮйлчилгээ хөгжүүлэгч нэвтрэлт, эрх, зөвшөөрөл, бүртгэлийг дахин бичихгүй,\nплатформоос авна.\n\nПлатформыг [GovStack](https://govstack.global)-ийн building block-ийн шаардлагад\nнийцүүлэн хөгжүүлж байна. Аль шаардлагыг хангасан, юугаар нотлохыг\n[docs/GOVSTACK.md](docs/GOVSTACK.md)-д бичсэн. Энэ нь бидний өөрийн үнэлгээ бөгөөд\nGovStack-ийн баг хянаагүй.",
   "source": "README.md"
  },
  {
@@ -46,7 +46,7 @@
  },
  {
   "title": "Gerege Nexus › Туршиж үзэх",
-  "content": "Compose-той Docker болон `openssl` хэрэгтэй.\n\n```sh\ngit clone https://github.com/gerege-systems/nexus-govstack.git\ncd nexus-govstack\ncp .env.example deploy/.env          # дөрвөн нууц утга, хаягаа бөглөнө\ndocker compose -f deploy/docker-compose.yml up -d --build\n```\n\nАнхны админаа үүсгэх, бүх тохиргоо, шалгах жагсаалтыг\n[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)-ээс үзнэ үү.",
+  "content": "Compose-той Docker болон `openssl` хэрэгтэй.\n\n```sh\ngit clone https://github.com/govstack-mn/nexus-govstack.git\ncd nexus-govstack\ncp .env.example deploy/.env          # дөрвөн нууц утга, хаягаа бөглөнө\ndocker compose -f deploy/docker-compose.yml up -d --build\n```\n\nАнхны админаа үүсгэх, бүх тохиргоо, шалгах жагсаалтыг\n[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)-ээс үзнэ үү.",
   "source": "README.md"
  },
  {

@@ -12,8 +12,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/ai"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/chat"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/chat"
 )
 
 // assistant lends the AI service to kept conversations (internal/domain/chat),

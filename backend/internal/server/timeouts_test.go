@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/ai"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
 )
 
 // /auth/eid/poll blocks for eid.PollWindow while the citizen decides. A write

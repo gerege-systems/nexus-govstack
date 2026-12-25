@@ -11,9 +11,9 @@ package ai
 import (
 	"context"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 )
 
 // observed wraps a generator so every model call lands in

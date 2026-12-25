@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // A decoy runs like an unanswered push and then expires; it never completes.

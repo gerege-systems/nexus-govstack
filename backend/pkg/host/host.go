@@ -9,7 +9,7 @@
 // process; a distribution's main calls Run and nothing else.
 package host
 
-import "github.com/gerege-systems/nexus-govstack/backend/internal/server"
+import "github.com/govstack-mn/nexus-govstack/backend/internal/server"
 
 // Options is what a distribution varies: its modules, its default apps and
 // its version. Everything else is read from the environment.

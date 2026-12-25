@@ -7,7 +7,7 @@ import (
 
 	"github.com/pressly/goose/v3/lock"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // Two runs started together must not both apply the platform's migrations: the

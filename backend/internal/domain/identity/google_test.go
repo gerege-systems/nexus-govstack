@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
 )
 
 func googleServer(t *testing.T, mutate ...func(*federation.Config)) *Handlers {

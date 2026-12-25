@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/ai"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
 )
 
 func TestCopilotServiceQueryValidation(t *testing.T) {

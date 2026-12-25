@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/netguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/netguard"
 )
 
 // memoryCache is the session store a test needs: the platform's own is Postgres.

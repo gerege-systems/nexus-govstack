@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // The manifest is what a platform syncs: it has to pass the platform's own

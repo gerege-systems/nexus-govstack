@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/time/rate"
 )

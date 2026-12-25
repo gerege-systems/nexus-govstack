@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	eidrp "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	eidrp "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // ValidateProduction rejects dangerous implicit development defaults before

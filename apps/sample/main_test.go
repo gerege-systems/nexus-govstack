@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // The manifest is what a platform's catalogue takes in.

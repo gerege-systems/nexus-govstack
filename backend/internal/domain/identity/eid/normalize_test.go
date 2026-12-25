@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // The relying party reports no deadline for push sessions and keeps them alive

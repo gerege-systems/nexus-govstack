@@ -5,7 +5,7 @@
 ## Reporting a vulnerability
 
 Please do not open a public issue. Use
-[Report a vulnerability](https://github.com/gerege-systems/nexus-govstack/security/advisories/new)
+[Report a vulnerability](https://github.com/govstack-mn/nexus-govstack/security/advisories/new)
 and say what you did, what happened, what you expected, and which commit or
 version it was. Only the maintainers can see the report.
 

@@ -14,7 +14,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 //go:embed migrations/*.sql

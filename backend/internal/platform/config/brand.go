@@ -3,7 +3,7 @@ package config
 import (
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // defaultBrandName is what this platform calls itself when nobody has said

@@ -17,7 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/me"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/me"
 )
 
 // mcpNames reads what an assistant is told: the server's title, the resource's

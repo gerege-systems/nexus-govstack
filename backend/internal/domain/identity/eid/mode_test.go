@@ -3,7 +3,7 @@ package eid
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 )
 
 // The e-Government screen reports what the deployment actually does: e-ID is

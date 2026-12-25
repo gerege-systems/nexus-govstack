@@ -41,7 +41,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/jwtverify"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/jwtverify"
 )
 
 // Config is a deployment's relying-party configuration, read from the

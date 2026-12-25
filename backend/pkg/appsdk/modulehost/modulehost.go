@@ -49,9 +49,9 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/appsdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/appsdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // Options is the package.

@@ -29,7 +29,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // App types. An app is a Go module compiled into this binary unless it says

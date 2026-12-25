@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // pushRP answers a push by registration number: started for one number, and

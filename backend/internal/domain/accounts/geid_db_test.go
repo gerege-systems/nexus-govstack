@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 
 	"github.com/google/uuid"
 )

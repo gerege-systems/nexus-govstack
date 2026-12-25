@@ -36,11 +36,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/accounts"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/accounts"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 )
 
 // An account with no membership is still found by its Gerege number.

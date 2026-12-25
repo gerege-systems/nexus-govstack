@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/admin"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/admin"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 type fixedCatalog []catalog.CatalogApp

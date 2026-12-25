@@ -18,8 +18,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexustest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexustest"
 )
 
 // canary is a module the size of a test, written the way a distribution writes

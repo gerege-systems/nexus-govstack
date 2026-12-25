@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/exaring/otelpgx"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
@@ -35,7 +35,7 @@ import (
 type ShutdownFunc func(context.Context) error
 
 // TracerName is what every span this platform creates is attributed to.
-const TracerName = "github.com/gerege-systems/nexus-govstack/backend"
+const TracerName = "github.com/govstack-mn/nexus-govstack/backend"
 
 // tracer is what the rest of the platform reaches for. It starts as a no-op and
 // stays one unless SetupTracing installs a real provider, so a call site does

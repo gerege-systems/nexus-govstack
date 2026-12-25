@@ -9,7 +9,7 @@ package httpx
 import (
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 )
 
 // SetCookie sets a short-lived flow cookie: HttpOnly, SameSite=Lax, Secure in

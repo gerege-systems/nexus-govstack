@@ -21,12 +21,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	_ "github.com/gerege-systems/nexus-govstack/backend/internal/platform/outbound" // TLS 1.3 for the calls it makes
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/server/packagerunner"
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	_ "github.com/govstack-mn/nexus-govstack/backend/internal/platform/outbound" // TLS 1.3 for the calls it makes
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/server/packagerunner"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 func main() {

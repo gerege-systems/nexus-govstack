@@ -25,7 +25,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/host/hosttest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/host/hosttest"
 )
 
 type object = map[string]any

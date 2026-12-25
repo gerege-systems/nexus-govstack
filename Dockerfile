@@ -25,7 +25,7 @@ COPY backend/ ./
 ARG VERSION=
 RUN set -eu; \
     ld="-w -s"; \
-    if [ -n "$VERSION" ]; then ld="$ld -X github.com/gerege-systems/nexus-govstack/backend/internal/platform/config.PlatformVersion=$VERSION"; fi; \
+    if [ -n "$VERSION" ]; then ld="$ld -X github.com/govstack-mn/nexus-govstack/backend/internal/platform/config.PlatformVersion=$VERSION"; fi; \
     go build -trimpath -ldflags="$ld" -o /out/api ./cmd/api; \
     for c in migrate bootstrap oidc-signing-key; do go build -trimpath -ldflags="-w -s" -o /out/$c ./cmd/$c; done
 
