@@ -199,6 +199,9 @@ func (g *registration) prepare(ctx context.Context, tx pgx.Tx, a *application, s
 	if err != nil {
 		return nil, err
 	}
+	if have != nil && have.RevokedAt != nil {
+		return nil, conflict("REVOKED", "it was revoked, and is not made again")
+	}
 	var number, code string
 	if have != nil {
 		number, code = *have.Number, *have.Code

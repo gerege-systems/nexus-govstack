@@ -1589,3 +1589,32 @@ func TestAnOperatorWhoIsNamedSeesTheApplicationsOfTheirGroups(t *testing.T) {
 	w.person("b", 200, "GET", "/applications/"+id, "")
 	w.person("b", 200, "GET", own, "")
 }
+
+func TestWhatWasRevokedStaysRevoked(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		first, second := human("first", "second"), human("second", theEnd)
+		first.Gives, second.SentBack = []string{"paper"}, &Outcome{To: []string{"first"}}
+		simple(first, second)(s)
+		certified(s)
+	})
+	id := w.apply("a", `{}`)
+	w.approve("first")
+	d := w.results("a", id)[0]
+	w.do(200, "POST", "/v1/applications/"+id+"/results/"+d.str("id")+"/revoke", "")
+	w.sendBack("second")
+	first := "/v1/work/tasks/" + w.task("first")
+	if o := w.person("front@example.mn", 409, "POST", first+"/results/paper", ""); o.str("code") != "REVOKED" {
+		t.Fatalf("%v", o)
+	}
+	w.person("front@example.mn", 409, "POST", first+"/documents", upload("paper", "paper.pdf", pdf))
+	w.approve("first")
+	w.approve("second")
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+	if c := w.read(w.as("", nil, 200, "GET", "/v1/verify/"+d.str("code"), "")); c.str("state") != "revoked" {
+		t.Fatalf("%v", c)
+	}
+}
