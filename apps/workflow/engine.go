@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -684,11 +685,21 @@ func (g *workflow) work(ctx context.Context) error {
 	return ctx.Err()
 }
 
+// caught makes an error of a panic, so that what caused it is put off like
+// anything else that fails, and is not the first again in the next run.
+func caught(ctx context.Context, err *error) {
+	if p := recover(); p != nil {
+		slog.ErrorContext(ctx, "the engine panicked", "panic", p, "stack", string(debug.Stack()))
+		*err = fmt.Errorf("panic: %v", p)
+	}
+}
+
 // ring lets one timer that is due make its token go on.
 func (g *workflow) ring(ctx context.Context) (bool, error) {
 	var instance, id string
-	err := pgx.BeginFunc(ctx, g.DB(), func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT i.id, w.id FROM waits w JOIN instances i ON i.id = w.instance_id WHERE w.kind = 'timer' AND w.due_at <= now() AND NOT i.suspended
+	err := pgx.BeginFunc(ctx, g.DB(), func(tx pgx.Tx) (err error) {
+		defer caught(ctx, &err)
+		err = tx.QueryRow(ctx, `SELECT i.id, w.id FROM waits w JOIN instances i ON i.id = w.instance_id WHERE w.kind = 'timer' AND w.due_at <= now() AND NOT i.suspended
 				ORDER BY w.due_at LIMIT 1 FOR UPDATE OF i SKIP LOCKED`).Scan(&instance, &id)
 		if err != nil {
 			return err
@@ -741,7 +752,8 @@ func (g *workflow) schedule(ctx context.Context) (bool, error) {
 		}
 		began = true
 		// What is wrong with the start is noted, and does not stop the next one.
-		failed := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
+		failed := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) (err error) {
+			defer caught(ctx, &err)
 			v, err := g.latest(ctx, tx, process)
 			if err != nil {
 				return err
@@ -831,7 +843,8 @@ func (g *workflow) later(ctx context.Context, j job, wait time.Duration) error {
 	return err
 }
 
-func (g *workflow) perform(ctx context.Context, j job) error {
+func (g *workflow) perform(ctx context.Context, j job) (err error) {
+	defer caught(ctx, &err)
 	done := func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `DELETE FROM jobs WHERE id = $1`, j.id)
 		if err == nil && tag.RowsAffected() == 0 {

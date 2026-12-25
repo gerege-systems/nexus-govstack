@@ -697,6 +697,41 @@ func TestADateThatIsTooFarAwayStopsOnlyItsInstance(t *testing.T) {
 	}
 }
 
+func TestWhatPanicsDoesNotKeepTheOthersWaiting(t *testing.T) {
+	w := newWorld(t)
+	calls := w.neighbour("bank", func(int, *http.Request, string) (int, string) { return 200, `{}` })
+	after := func(m *Model) { m.byID["c"].Event = &Event{Kind: kindTimer, After: "PT1H"} }
+	call := func(m *Model) { m.byID["c"].Call = &Call{Connection: "bank", Method: "GET", Path: "/"} }
+	clock := func(m *Model) { m.byID["s"].Event = &Event{Kind: kindTimer, Every: "R/PT1H"} }
+	for _, key := range []string{"bad", "good"} {
+		w.publish(key+"-timer", "startEvent:s intermediateCatchEvent:c task:t endEvent:e", "s>c\nc>t\nt>e", after)
+		w.publish(key+"-call", "startEvent:s serviceTask:c task:t endEvent:e", "s>c\nc>t\nt>e", call)
+		w.publish(key+"-clock", "startEvent:s task:t endEvent:e", "s>t\nt>e", clock)
+		w.start(key+"-timer", `{}`)
+		w.start(key+"-call", `{}`)
+		if key == "bad" { // an event of no kind, which no check would let through
+			for _, kind := range []string{"-timer", "-call", "-clock"} {
+				v, err := w.g.latest(context.Background(), w.DB(), key+kind)
+				if err != nil {
+					t.Fatal(err)
+				}
+				v.Model.byID["t"].Type = "intermediateCatchEvent"
+			}
+		}
+	}
+	w.exec(`UPDATE waits SET due_at = now() - CASE WHEN process_key LIKE 'bad%' THEN interval '2 hours' ELSE interval '1 hour' END FROM instances i WHERE i.id = instance_id`)
+	w.exec(`UPDATE triggers SET next_at = now() - CASE WHEN process_key LIKE 'bad%' THEN interval '2 hours' ELSE interval '1 hour' END`)
+	w.work()
+	if n := w.count(`SELECT count(*) FROM instances WHERE process_key LIKE 'good%' AND state = 'completed'`); n != 3 {
+		t.Errorf("%d of 3 went on", n)
+	}
+	// Those that panicked are tried again later.
+	if n := w.count(`SELECT count(*) FROM waits WHERE due_at > now()`) + w.count(`SELECT count(*) FROM jobs WHERE due_at > now() AND leased_until IS NULL`) +
+		w.count(`SELECT count(*) FROM triggers WHERE process_key = 'bad-clock' AND next_at > now() AND last_error <> ''`); n != 3 || calls.Load() != 2 {
+		t.Errorf("%d of 3 wait for later, after %d calls", n, calls.Load())
+	}
+}
+
 func TestAnswersAtOnce(t *testing.T) {
 	w := newWorld(t)
 	w.publish("quick", "startEvent:s intermediateThrowEvent:x callActivity:c endEvent:e", "s>x\nx>c\nc>e", func(m *Model) {
