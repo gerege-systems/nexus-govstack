@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { startAuthentication } from '@simplewebauthn/browser';
@@ -20,8 +20,6 @@ type Methods = {
   dev_login?: boolean;
 };
 
-const goTo = (url: string) => window.location.replace(url);
-
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
  * e-ID (e-ID Mongolia's own button: a QR code, or a registration number), and
@@ -29,7 +27,7 @@ const goTo = (url: string) => window.location.replace(url);
  * A passkey and the password are off until an administrator turns them on in
  * /admin; the card shows only what the server would accept.
  */
-export function SignIn({ onSignedIn, next = '/', leave = goTo }: { onSignedIn: () => void; next?: string; leave?: (url: string) => void }) {
+export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; next?: string }) {
   const t = useT();
   const setLang = useSetAtom(langAtom);
   const [error, setError] = useState('');
@@ -48,12 +46,8 @@ export function SignIn({ onSignedIn, next = '/', leave = goTo }: { onSignedIn: (
   const here = new URLSearchParams(window.location.search);
   const refused = here.get('sso_error');
   const startURL = provider && `${provider}?${new URLSearchParams({ next, ...(here.get('again') ? { again: '1' } : {}) })}`;
-  // Where people sign in only at the provider, its page is the sign-in: a button
-  // here that leads to the same button there would be one press too many.
-  const onward = methods.data && !local && !refused ? startURL : undefined;
-  useEffect(() => {
-    if (onward) leave(onward);
-  }, [onward, leave]);
+  // Where people sign in only at the provider, this is the platform's front page: what it is, and one button.
+  const front = !!provider && !local;
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
@@ -105,24 +99,26 @@ export function SignIn({ onSignedIn, next = '/', leave = goTo }: { onSignedIn: (
     });
   };
 
-  if (onward) return null;
-
   const field = 'w-full rounded-xl border border-line-strong bg-card px-3.5 py-3 outline-none focus:border-link focus:ring-1 focus:ring-link';
 
   return (
     <main className="flex min-h-full flex-col bg-card lg:grid lg:grid-cols-2">
-      <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-right-bottom bg-no-repeat px-6 py-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:px-16 lg:py-14">
+      <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-[position:right_-15rem_bottom] bg-no-repeat px-6 py-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:bg-right-bottom lg:px-16 lg:py-14">
         <p className="flex items-center gap-3 font-head text-xl font-extrabold">
           <Mark light className="size-10 text-xl" />
           {t('app.name')}
         </p>
-        <p className="hidden max-w-xl pt-[14vh] font-head text-5xl/tight font-extrabold tracking-tight lg:block">{t('signin.about')}</p>
+        <p
+          className={`font-head lg:max-w-xl font-extrabold tracking-tight lg:block lg:pt-[14vh] lg:text-5xl/tight ${front ? 'max-w-60 pt-6 text-2xl' : 'hidden'}`}
+        >
+          {t('signin.about')}
+        </p>
       </div>
       <div className="mx-auto w-full max-w-md px-6 py-10 lg:self-center">
         <div className="mb-6 flex items-start justify-between gap-2">
           <div>
-            <h1 className="text-4xl font-extrabold tracking-tight">{t('signin.title')}</h1>
-            <p className="mt-1 text-ink-muted">{t('signin.lede')}</p>
+            <h1 className="text-4xl font-extrabold tracking-tight">{t(front ? 'signin.front' : 'signin.title')}</h1>
+            <p className="mt-1 text-ink-muted">{t(front ? 'signin.frontLede' : 'signin.lede')}</p>
           </div>
           <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
             {t('common.lang')}
