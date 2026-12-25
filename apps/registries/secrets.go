@@ -119,7 +119,11 @@ func (v *vault) opened(d *database, id string, record doc) (doc, error) {
 			return value, nil
 		}
 		sealed, _ := value.(doc)[keySealed].(string)
-		return open(f.ID, sealed)
+		plain, err := open(f.ID, sealed)
+		if err != nil && f.Format == formatJSON && !f.Secret {
+			return value, nil // somebody wrote it so, when that was not refused yet
+		}
+		return plain, err
 	})
 }
 

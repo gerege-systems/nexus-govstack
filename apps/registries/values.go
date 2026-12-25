@@ -83,6 +83,9 @@ func (f *Field) parse(v any, where string) (any, error) {
 			}
 			return m, nil
 		case formatJSON:
+			if isSealed(m) {
+				return nil, wrong(where, "has nothing but %s, which is how a secret is kept", keySealed)
+			}
 			return m, nil
 		}
 		return parse(f, m, where)

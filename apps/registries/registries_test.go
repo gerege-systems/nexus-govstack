@@ -961,6 +961,57 @@ func TestStatisticsDocumentAndRetention(t *testing.T) {
 	w.do(200, "GET", births, "")
 }
 
+func TestAValueThatLooksLikeASecret(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	schema := func(more string) string {
+		return `{"type":"object","properties":{"No":{"type":"string","primaryKey":true},"Answers":{"type":"object","format":"json"},"Lines":{"type":"array","items":{"type":"object","properties":{"Any":{"type":"object","format":"json"}}}}` + more + `}}`
+	}
+	w.do(201, "POST", "/v1/databases", `{"code":"forms","name":"Forms","schema":`+schema("")+`}`)
+	w.do(200, "POST", "/v1/databases/forms/publish", `{}`)
+	const at = "/data/forms/1.0"
+	w.do(400, "POST", at+"/create", `{"write":{"content":{"No":"1","Answers":{"$sealed":"x"}}}}`)
+	w.do(400, "POST", at+"/create", `{"write":{"content":{"No":"1","Lines":[{"Any":{"$sealed":"x"}}]}}}`)
+	w.do(200, "POST", at+"/create", `{"write":{"content":{"No":"0","Answers":{"$sealed":"x","other":1}}}}`)
+
+	// Records that were written with one before are still used, and deleted.
+	ids := []string{}
+	for _, no := range []string{"1", "2", "3"} {
+		ids = append(ids, w.do(200, "POST", at+"/create", `{"write":{"content":{"No":"`+no+`","Answers":{"a":1},"Lines":[{"Any":{"a":1}}]}}}`).str("content", keyRecord))
+	}
+	if _, err := w.DB().Exec(ctx, `UPDATE records SET data = replace(data::text, '{"a": 1}', '{"$sealed": "x"}')::jsonb`); err != nil {
+		t.Fatal(err)
+	}
+	w.do(200, "PUT", at+"/update", `{"query":{"content":{"No":"1"}},"write":{"content":{"Answers":{"b":2}}}}`)
+	w.do(200, "PUT", "/v1/databases/forms/key", `{}`)
+	w.do(200, "PUT", "/v1/databases/forms/key", `{}`)
+	w.do(200, "PUT", "/v1/databases/forms/schema", schema(`,"New":{"type":"string"}`))
+	w.do(200, "POST", "/v1/databases/forms/publish", `{}`)
+	if o := w.do(200, "POST", at+"/read", `{"query":{"content":{"No":"2"}}}`); o.str("content", "Answers", keySealed) != "x" {
+		t.Errorf("the record is now %v", o)
+	}
+	w.do(204, "DELETE", at+"/2/delete", "")
+	w.do(204, "POST", "/v1/databases/forms/records/"+ids[2]+"/erase", "")
+}
+
+func TestOneBrokenRecordDoesNotStopRetention(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.do(200, "PUT", "/v1/databases/births", `{"name":"Births","retentionDays":1}`)
+	broken := w.birth("Bat", "AA00000001", `,"Diagnosis":"flu"`)
+	w.birth("Bold", "AA00000002", "")
+	w.birth("Dorj", "AA00000003", "")
+	if _, err := w.DB().Exec(ctx, `UPDATE records SET archived_at = now() - interval '9 days', data = regexp_replace(data::text, '"\$sealed": "[^"]*"', '"$sealed": "x"')::jsonb`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.g.clean(ctx); err == nil {
+		t.Error("nobody is told of the record that cannot be erased")
+	}
+	if n := w.count(`SELECT count(*) FROM records`); n != 1 || w.count(`SELECT count(*) FROM records WHERE id = $1`, broken) != 1 {
+		t.Errorf("%d records are left", n)
+	}
+}
+
 func TestTwoWritersOfOneValue(t *testing.T) {
 	w := newWorld(t)
 	w.do(201, "POST", "/v1/databases", `{"code":"plates","name":"Plates","schema":{"type":"object","properties":{"Plate":{"type":"string","primaryKey":true}}}}`)
