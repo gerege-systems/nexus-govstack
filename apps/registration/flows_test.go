@@ -1043,3 +1043,78 @@ func TestTheExampleGivesNothingWhileItsFeeIsDue(t *testing.T) {
 	}
 	w.person("a", 200, "GET", mine, "")
 }
+
+func TestACorrectedApplicationGoesToWhomItConcernsNow(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		clerk, inspector := human("clerk", theEnd), human("inspector", theEnd)
+		clerk.Registrations, inspector.Registrations, inspector.Gives = []string{"only"}, []string{"danger"}, []string{"paper"}
+		simple(human("first", "clerk", "inspector"), clerk, inspector)(s)
+		certified(s)
+		s.Registrations = append(s.Registrations, &Registration{ID: "danger", Name: Text{"": "Danger"}, Optional: "all", Results: s.Registrations[0].Results})
+		s.Registrations[0].Results = nil
+	})
+	id := w.apply("a", `{}`)
+	mine := "/v1/my/applications/" + id
+	again := func(change string) {
+		t.Helper()
+		w.sendBack("clerk")
+		w.person("a", 200, "PATCH", mine, change)
+		w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	}
+	w.approve("first")
+	for _, step := range []struct{ change, open string }{
+		{`{"chosen":["danger"]}`, "clerk inspector"},
+		{`{"chosen":[]}`, "clerk"},
+		{`{"chosen":["danger"]}`, "clerk inspector"}, // it had it, and never decided
+	} {
+		again(step.change)
+		if got := w.open(); got != step.open {
+			t.Fatalf("after %s it is at %q, want %q", step.change, got, step.open)
+		}
+	}
+	w.approve("clerk")
+	if len(w.results("a", id)) != 0 {
+		t.Fatal("only the inspector gives it")
+	}
+	w.approve("inspector")
+	if got := w.state("a", id); got != stateApproved || len(w.results("a", id)) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func TestARoleThatACorrectionNeedsComesBeforeThoseAfterIt(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		clerk, director := human("clerk", "director"), human("director", "last")
+		director.When = &Condition{Field: "number_of", Op: ">", Value: 100}
+		clerk.Rejected = &Outcome{To: []string{"last"}}
+		simple(clerk, director, human("last", theEnd))(s)
+	})
+	id := w.apply("a", `{"number_of":5}`)
+	mine := "/v1/my/applications/" + id
+	w.approve("clerk")
+	w.sendBack("last")
+	w.person("a", 200, "PATCH", mine, `{"values":{"number_of":500}}`)
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	for _, role := range []string{"director", "last"} {
+		if got := w.open(); got != role {
+			t.Fatalf("it is at %q, want %q", got, role)
+		}
+		w.approve(role)
+	}
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+
+	// Where the clerk did not approve, the director is not on the way.
+	id = w.apply("b", `{"number_of":500}`)
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("clerk")+"/decision", `{"decision":"rejected","note":"no"}`)
+	w.sendBack("last")
+	w.person("b", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	if got := w.open(); got != "last" {
+		t.Fatal(got)
+	}
+}

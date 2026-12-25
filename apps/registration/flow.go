@@ -321,7 +321,10 @@ func (g *registration) send(ctx context.Context, tx pgx.Tx, a *application, by w
 	to := a.service.Start
 	action := "sent"
 	if a.State == stateSentBack {
-		to, action = a.Flow.Resume, "sent again"
+		if to, err = m.again(ctx); err != nil {
+			return err
+		}
+		action = "sent again"
 	}
 	a.Flow.Resume, a.Marks = nil, nil
 	if a.Number == nil {
@@ -352,6 +355,58 @@ func (g *registration) send(ctx context.Context, tx pgx.Tx, a *application, by w
 		}
 	}
 	return g.save(ctx, tx, a)
+}
+
+// again are the roles that get an application that was corrected: those that had
+// it, and those on its way that it went past, or that never decided, and that it
+// concerns now. Whoever comes after one of these waits until it has approved.
+func (m *mover) again(ctx context.Context) ([]string, error) {
+	rows, err := m.tx.Query(ctx, `SELECT DISTINCT ON (role) role, state FROM tasks WHERE application_id = $1 AND state <> 'cancelled' ORDER BY role, created_at DESC`, m.a.ID)
+	if err != nil {
+		return nil, err
+	}
+	last := map[string]string{}
+	var id, state string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &state}, func() error { last[id] = state; return nil }); err != nil {
+		return nil, err
+	}
+	s, missed, seen := m.a.service, []string{}, map[string]bool{}
+	var walk func(ids []string)
+	walk = func(ids []string) {
+		for _, id := range ids {
+			r := s.role(id)
+			if r == nil || seen[id] || slices.Contains(m.a.Flow.Resume, id) {
+				continue
+			}
+			seen[id] = true
+			went := map[string]*Outcome{approved: r.Approved, rejected: r.Rejected, sentBack: r.SentBack}[last[id]]
+			switch {
+			case went != nil && len(went.To) > 0:
+				walk(went.To)
+			case r.When.holds(s, m.st.sc) && m.concerns(r):
+				missed = append(missed, id)
+			case r.Approved != nil:
+				walk(r.Approved.To)
+			}
+		}
+	}
+	walk(s.Start)
+	return append(missed, slices.DeleteFunc(slices.Clone(m.a.Flow.Resume), func(id string) bool { return s.after(missed, id) })...), nil
+}
+
+// after is whether a role gets an application when some others approve.
+func (s *Service) after(some []string, id string) bool {
+	seen := map[string]bool{}
+	var walk func(from string) bool
+	walk = func(from string) bool {
+		r := s.role(from)
+		if r == nil || r.Approved == nil || seen[from] {
+			return false
+		}
+		seen[from] = true
+		return slices.Contains(r.Approved.To, id) || slices.ContainsFunc(r.Approved.To, walk)
+	}
+	return slices.ContainsFunc(some, walk)
 }
 
 // decided is what comes after a role's decision. The task is closed already.

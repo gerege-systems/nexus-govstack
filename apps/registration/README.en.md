@@ -151,7 +151,8 @@ refused as long as something is missing.
 
 Each official sees the tasks of their groups, and of each application only what the registrations
 of their role ask for. They approve, reject, or send back with marks on what is wrong, and write to
-the applicant. What they change in the applicant's answers is marked. The page does all of it, and so can
+the applicant. A corrected application goes back to the roles that had it, and also to those that it went
+past before and that it concerns now. What they change in the applicant's answers is marked. The page does all of it, and so can
 another back office:
 
 ```sh
