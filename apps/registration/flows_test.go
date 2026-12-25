@@ -1698,3 +1698,26 @@ func TestWhatIsUsedInManyPlacesIsWorkedOutOnce(t *testing.T) {
 		t.Fatalf("it takes %d days, want %d", n, deep)
 	}
 }
+
+func TestACertificateIsPrintedWithAnyLetters(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		certified(s)
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "called", Type: "text", Label: Text{"": "Name"}}, &Element{ID: "code", Type: "text", Label: Text{"": "Code"}})
+		s.Templates[0].Name = Text{"": "T 😀"}
+		s.Templates[0].Items = append(s.Templates[0].Items, &Item{Type: "text", Text: Text{"": "{called}"}}, &Item{Type: "qr", Text: Text{"": "{code}"}})
+	})
+	for _, name := range []string{"Өлзий", "Бат 😀", "\U0010FFFF", "a\u2028b"} {
+		id := w.apply("a", string(encode(map[string]string{"called": name, "code": name})))
+		w.approve("desk")
+		if len(w.results("a", id)) != 1 {
+			t.Fatalf("%q", name)
+		}
+	}
+	w.apply("a", string(encode(map[string]string{"code": strings.Repeat("x", 5000)})))
+	if o := w.person("front@example.mn", 409, "POST", "/v1/work/tasks/"+w.task("desk")+"/decision", `{"decision":"approved"}`); o.str("code") != "QR_CODE" {
+		t.Fatalf("the official is told why: %v", o)
+	}
+}

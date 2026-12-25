@@ -51,7 +51,7 @@ func (t *Template) print(p paper) ([]byte, error) {
 	f.SetAutoPageBreak(false, 0)
 	f.AddUTF8FontFromBytes("Noto", "", fontRegular)
 	f.AddUTF8FontFromBytes("Noto", "B", fontBold)
-	f.SetTitle(t.Name.in(p.lang), true)
+	f.SetTitle(printable(t.Name.in(p.lang)), true)
 	f.SetCreator("Gerege Nexus Registration", true)
 	f.SetLang(p.lang)
 	f.AddPage()
@@ -106,7 +106,7 @@ func (p *paper) item(i *Item, x, y float64) error {
 		}
 		f.SetFont("Noto", style, size)
 		f.SetXY(x, y)
-		f.MultiCell(width, size*0.3528*1.4, text, "", map[string]string{"center": "C", "right": "R"}[i.Align]+"T", false)
+		f.MultiCell(width, size*0.3528*1.4, printable(text), "", map[string]string{"center": "C", "right": "R"}[i.Align]+"T", false)
 	case "image":
 		kind, body, err := p.picture(i.Image)
 		if err != nil {
@@ -124,6 +124,17 @@ func (p *paper) item(i *Item, x, y float64) error {
 	return f.Error()
 }
 
+// printable has a sign in place of what the letters of a PDF do not go up to,
+// such as an emoji. With it nothing would be printed.
+func printable(text string) string {
+	return strings.Map(func(c rune) rune {
+		if c > 0xFFFF {
+			return '\uFFFD'
+		}
+		return c
+	}, text)
+}
+
 func rgb(c string) (r, g, b int) {
 	n, err := strconv.ParseInt(strings.TrimPrefix(c, "#"), 16, 32)
 	if err != nil {
@@ -137,7 +148,7 @@ func (p *paper) qr(text string, x, y, side float64) error {
 	code, err := qrcode.NewQRCodeWriter().Encode(text, gozxing.BarcodeFormat_QR_CODE, 0, 0, map[gozxing.EncodeHintType]any{
 		gozxing.EncodeHintType_CHARACTER_SET: "UTF-8", gozxing.EncodeHintType_MARGIN: 0, gozxing.EncodeHintType_ERROR_CORRECTION: "M"})
 	if err != nil {
-		return err
+		return conflict("QR_CODE", "a QR code of the template cannot hold its text, which is of "+strconv.Itoa(len(text))+" bytes")
 	}
 	one := side / float64(code.GetWidth())
 	for row := range code.GetHeight() {
