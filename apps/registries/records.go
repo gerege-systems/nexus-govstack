@@ -299,6 +299,9 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 	if !ok || s.Deleted || !s.Visible && !r.admin {
 		return u, missing("service")
 	}
+	if a.Subject == subjectAnyone && writes(s.Kind) { // it was another one when it was granted
+		return u, forbidden("anyone can only read")
+	}
 	u.service = s
 	wanted := r.param("versionNumber")
 	if wanted == "" || r.admin && wanted == "draft" {

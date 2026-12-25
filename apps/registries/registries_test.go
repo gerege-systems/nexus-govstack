@@ -379,6 +379,26 @@ func TestAllServicesAreNotTheDatabaseItself(t *testing.T) {
 	w.as(key, nil, 200, "POST", "/v1/databases/mine/publish", `{}`)
 }
 
+func TestAnyoneNeverWrites(t *testing.T) {
+	w := newWorld(t)
+	w.do(201, "POST", "/v1/databases", `{"code":"news","name":"News","classification":"open","schema":{"type":"object","properties":{"No":{"type":"string","primaryKey":true},"Text":{"type":"string"}}}}`)
+	w.do(200, "POST", "/v1/databases/news/publish", `{}`)
+	w.do(200, "PUT", "/v1/databases/news/services/front", `{"kind":"list"}`)
+	w.do(200, "PUT", "/v1/databases/news/grants/anyone", `{"services":["front","data-list","data-schema"]}`)
+	_, key := w.Key(permData)
+	w.as("", nil, 200, "POST", "/data/news/1.0/custom/front", `{}`)
+	// The service is made another one, of the same name.
+	w.do(200, "PUT", "/v1/databases/news/services/front", `{"kind":"create"}`)
+	const content = `{"write":{"content":{"No":"1","Text":"by nobody"}}}`
+	w.as("", nil, 403, "POST", "/data/news/1.0/custom/front", content)
+	w.as(key, nil, 403, "POST", "/data/news/1.0/custom/front", content)
+	if o := w.read(w.as("", nil, 200, "GET", "/data/news/1.0/openapi.json", "")); len(o.get("paths").(map[string]any)) != 2 {
+		t.Errorf("anyone is told of %v", o.get("paths"))
+	}
+	w.do(200, "POST", "/data/news/1.0/custom/front", content)
+	w.as("", nil, 200, "GET", "/data/news/1.0", "")
+}
+
 func TestAMaskedGroupIsNotSearched(t *testing.T) {
 	w := newWorld(t)
 	w.do(201, "POST", "/v1/databases", `{"code":"homes","name":"Homes","schema":{"type":"object","properties":{"No":{"type":"string","primaryKey":true},
