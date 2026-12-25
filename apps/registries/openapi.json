@@ -2814,6 +2814,162 @@
         }
       }
     },
+    "/data/{registryName}/{versionNumber}/{id}/related": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "The records that a record is related to, and how",
+        "tags": ["data"],
+        "description": "Follows databases whose schema is a relation, as far as the caller may list those and read what is at their ends: at most 500 lines. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "depth",
+            "in": "query",
+            "required": false,
+            "description": "How many lines away, 1 when it is left out",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "relation",
+            "in": "query",
+            "required": false,
+            "description": "The code of the one relation to follow",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Records, and the lines between them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Related"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/data/{registryName}/{versionNumber}/schema": {
       "parameters": [
         {
@@ -6720,6 +6876,19 @@
                 "type": "string"
               }
             }
+          },
+          "relation": {
+            "type": "object",
+            "description": "Every record is a line between two others: from and to are required fields with links",
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -7662,6 +7831,85 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "RelatedEnd": {
+        "type": "object",
+        "required": ["database", "field", "value"],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "value": {},
+          "record": {
+            "type": "string",
+            "format": "uuid",
+            "description": "When the caller may read it"
+          }
+        }
+      },
+      "Related": {
+        "type": "object",
+        "required": ["records", "lines", "more"],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["database", "record", "distance", "content"],
+              "properties": {
+                "database": {
+                  "type": "string"
+                },
+                "record": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "distance": {
+                  "type": "integer",
+                  "description": "How many lines away"
+                },
+                "content": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["database", "record", "from", "to", "content"],
+              "properties": {
+                "database": {
+                  "type": "string",
+                  "description": "The relation"
+                },
+                "record": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "from": {
+                  "$ref": "#/components/schemas/RelatedEnd"
+                },
+                "to": {
+                  "$ref": "#/components/schemas/RelatedEnd"
+                },
+                "content": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more lines than were followed"
           }
         }
       },

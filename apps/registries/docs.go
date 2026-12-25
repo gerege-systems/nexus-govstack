@@ -91,7 +91,7 @@ func operation(s service, view *Field) (path, method string, op map[string]any) 
 		out := []any{}
 		for _, n := range names {
 			kind := "string"
-			if n == "page" || n == "pageSize" {
+			if n == "page" || n == "pageSize" || n == "depth" {
 				kind = "integer"
 			}
 			out = append(out, map[string]any{"name": n, "in": "query", "schema": kindOf(kind)})
@@ -148,6 +148,13 @@ func operation(s service, view *Field) (path, method string, op map[string]any) 
 			objectOf(map[string]any{"records": map[string]any{"type": "array", "items": kindOf("string"), "minItems": 1, "maxItems": maxEntries}}, "records")}}, nil, answers(200, "How many", counted))
 	case "archive":
 		path, method, op = "/{id}/archive", "post", say("Archive a record", nil, append(inPath("id"), inQuery("undo")...), answers(204, "Archived", nil))
+	case "related":
+		end := objectOf(map[string]any{"database": kindOf("string"), "field": kindOf("string"), "value": map[string]any{}, "record": kindOf("string")}, "database", "field", "value")
+		path, method, op = "/{id}/related", "get", say("The records that one is related to, and how", nil, append(inPath("id"), inQuery("depth", "relation")...),
+			answers(200, "Records, and the lines between them", objectOf(map[string]any{
+				"records": map[string]any{"type": "array", "items": objectOf(map[string]any{"database": kindOf("string"), "record": kindOf("string"), "distance": kindOf("integer"), "content": kindOf("object")})},
+				"lines":   map[string]any{"type": "array", "items": objectOf(map[string]any{"database": kindOf("string"), "record": kindOf("string"), "from": end, "to": end, "content": kindOf("object")})},
+				"more":    kindOf("boolean")}, "records", "lines", "more")))
 	case "schema":
 		path, method, op = "/schema", "get", say("The fields", nil, nil, answers(200, "The schema", kindOf("object")))
 	case "export":

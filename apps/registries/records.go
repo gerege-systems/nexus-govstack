@@ -429,6 +429,8 @@ func (g *registries) run(u *use) (any, error) {
 		return g.deleteEntries(u)
 	case "archive":
 		return g.archiveOne(u)
+	case "related":
+		return g.related(u)
 	case "schema":
 		return u.view.schema(), nil
 	case "export":

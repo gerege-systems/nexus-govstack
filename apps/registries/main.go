@@ -110,6 +110,7 @@ func setup(b *blocksdk.Block, s settings) *registries {
 	service("POST", "/validate", "validate")
 	service("POST", "/{id}/archive", "archive")
 	service("GET", "/schema", "schema")
+	service("GET", "/{id}/related", "related")
 	service("GET", "/export", "export")
 	service("POST", "/files", "upload")
 	service("GET", "/files/{file}", "download")

@@ -477,12 +477,12 @@ func shows(group *Field) int {
 // kinds are the services that every database has. A service's place here is its
 // number in GovStack's API, so a new one goes to the end. GovStack's names for them are data-create and so on.
 var kinds = []string{"list", "read", "exists", "read-value", "create", "create-entries", "update", "update-entries", "update-or-create",
-	"validate", "delete", "archive", "schema", "export", "upload", "download", "delete-entries"}
+	"validate", "delete", "archive", "schema", "export", "upload", "download", "delete-entries", "related"}
 
 var serviceName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,59}$`)
 
 func writes(kind string) bool {
-	return !slices.Contains([]string{"list", "read", "exists", "read-value", "schema", "export", "download"}, kind)
+	return !slices.Contains([]string{"list", "read", "exists", "read-value", "schema", "export", "download", "related"}, kind)
 }
 
 // service is one way to use a database, as it was set up.
@@ -754,7 +754,7 @@ func (g *registries) saveService(r request) (any, error) {
 		return nil, invalid("a service's name is lower-case Latin letters, digits and hyphens, and does not start with data-")
 	case !slices.Contains(kinds, kind):
 		return nil, invalid("kind is one of " + strings.Join(kinds, ", "))
-	case !isGeneric && slices.Contains([]string{"read-value", "upload", "download", "schema", "export"}, kind):
+	case !isGeneric && slices.Contains([]string{"read-value", "upload", "download", "schema", "export", "related"}, kind):
 		return nil, invalid("there is no copy of " + kind)
 	case len(body.Description) > 2000:
 		return nil, invalid("the description is too long")

@@ -19,6 +19,8 @@ type Schema struct {
 	IncrementIndex int64             `json:"incrementIndex,omitempty"`
 	// Uniques are sets of fields that no two records have the same values in.
 	Uniques [][]string `json:"uniques,omitempty"`
+	// Relation makes every record a line between two others.
+	Relation *Relation `json:"relation,omitempty"`
 }
 
 // Field is one of a record's values. Which record it was, and with which
@@ -277,7 +279,7 @@ func (s *Schema) check() error {
 			}
 		}
 	}
-	return nil
+	return s.Relation.check(s)
 }
 
 // single reports whether a field has one plain value.
@@ -463,6 +465,13 @@ func compare(old, now *Schema) []change {
 		if !slices.ContainsFunc(old.Uniques, func(o []string) bool { return slices.Equal(o, set) }) {
 			changes = append(changes, change{strings.Join(set, " + "), "now unique together", true})
 		}
+	}
+	if !sameRelation(old, now) {
+		what := "no longer a relation"
+		if now.Relation != nil {
+			what = "a relation from " + now.Relation.From + " to " + now.Relation.To
+		}
+		changes = append(changes, change{"", what, false})
 	}
 	return changes
 }
