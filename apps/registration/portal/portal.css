@@ -260,7 +260,8 @@ main > button.danger {
 .wizard > form > h2 {
   margin: 0;
 }
-@media (max-width: 60rem) {
+/* Signed in, the head has the most in it: below this its menu goes on a row of its own. */
+@media (max-width: 88rem) {
   header {
     flex-wrap: wrap;
     justify-content: space-between;
@@ -273,6 +274,8 @@ main > button.danger {
     padding: 0 0.5rem 0.5rem;
     overflow-x: auto;
   }
+}
+@media (max-width: 40rem) {
   .who {
     display: none;
   }
