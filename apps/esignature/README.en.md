@@ -91,9 +91,9 @@ says who. It answers when they have signed.
 The signature is the bare one, for a library to put into XAdES, CAdES, JWS or ASiC. For PDFs use
 `/v1/documents`, which makes the whole document.
 
-`PATCH /v1/cert/{certificateId}` suspends or revokes a certificate in this block. To end it
-everywhere, the person does so in the e-ID application, and this block learns of it at the next
-signature.
+`PATCH /v1/cert/{certificateId}` suspends or revokes a certificate in this block, which then
+has nothing signed with it, whoever asks. To end it everywhere, the person does so in the e-ID
+application, and this block learns of it at the next signature.
 
 ## The log
 

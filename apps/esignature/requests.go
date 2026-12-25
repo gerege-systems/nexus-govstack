@@ -342,6 +342,13 @@ func (e *esignature) advance(ctx context.Context, q *request) error {
 	if q.kind == kindCertificate {
 		return e.next(ctx, q, "finish", q.code, p, nil, time.Now().Add(finishWithin))
 	}
+	why, err := e.endedHere(ctx, q, h)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return e.end(ctx, q, "failed", why, nil, nil)
+	}
 	if !q.fits(h) {
 		return e.end(ctx, q, "failed", "this person's key signs only SHA2-256", nil, nil)
 	}
@@ -394,6 +401,16 @@ func (e *esignature) finish(ctx context.Context, q *request) error {
 	certificate, err := x509.ParseCertificate(p.Holder.Certificate)
 	if err != nil {
 		return err
+	}
+	if q.kind != kindCertificate { // of which keepCertificate finds it
+		// Once more: the person may have ended it while the phone waited.
+		why, err := e.endedHere(ctx, q, p.Holder)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			return e.end(ctx, q, "failed", why, nil, nil)
+		}
 	}
 	if q.kind != kindDocument { // for documents the SDK asks
 		over, err := e.provider.revoked(ctx, certificate)

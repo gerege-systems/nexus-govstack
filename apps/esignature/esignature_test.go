@@ -580,6 +580,63 @@ func TestAPersonRulesTheirCertificates(t *testing.T) {
 	w.as(bold, 400, "GET", "/v1/cert/list?filter=OLD", nil)
 }
 
+func TestACertificateThatWasEndedHereSignsNothing(t *testing.T) {
+	for _, code := range []string{"SUSPEND", "REVOKE"} {
+		t.Run(code, func(t *testing.T) {
+			w := newWorld(t)
+			a := w.register(bold, "bold", nil)
+			change := func(code string) {
+				t.Helper()
+				w.as(bold, 200, "PATCH", "/v1/cert/"+a.CertificateID, map[string]any{"requestTimestamp": "", "status": govStatus{code, "утсаа гээсэн"}})
+			}
+			body := map[string]any{"individualId": bold, "title": "Гэрээ", "document": aPDF("x")}
+			once := func() (got signatureAnswer) {
+				t.Helper()
+				w.working(func() {
+					if err := json.Unmarshal(w.as(bold, 200, "POST", "/v1/sign/onetime", hashOf("a")), &got); err != nil {
+						t.Fatal(err)
+					}
+				})
+				return got
+			}
+			// Ended while the phone waits for the PIN.
+			before, hash := w.signDocument(body), w.signHash(200, "bold", hashOf("a")).SignatureID
+			change(code)
+			w.work()
+			if v := w.document(before.ID); v.Status != "failed" || !strings.Contains(v.Message, "here") {
+				t.Errorf("a document that waited is %+v", v)
+			}
+			var got signatureAnswer
+			if w.call(200, "GET", "/v1/sign/response/"+hash, nil, &got); got.Status.Code != "ERROR" || got.Signature != "" {
+				t.Errorf("a hash that waited is %+v", got)
+			}
+			// And afterwards, when the phone gives the same one again.
+			rang := len(w.provider.asked)
+			doc := w.signDocument(body)
+			if w.work(); w.document(doc.ID).Status != "failed" {
+				t.Errorf("a document is %+v", w.document(doc.ID))
+			}
+			if got := once(); got.Status.Code != "ERROR" || got.Signature != "" {
+				t.Errorf("a hash is %+v", got)
+			}
+			if len(w.provider.asked) != rang {
+				t.Error("the person was asked for the PIN")
+			}
+			// Another certificate of the person's signs, as does one put back.
+			if code == "SUSPEND" {
+				change("ACTIVATE")
+			} else {
+				w.provider.mu.Lock()
+				delete(w.provider.people, bold)
+				w.provider.mu.Unlock()
+			}
+			if got := once(); got.Status.Code != "OK" {
+				t.Errorf("a good certificate gives %+v", got)
+			}
+		})
+	}
+}
+
 func TestAPseudonymIsOnePersons(t *testing.T) {
 	w := newWorld(t)
 	first := w.register(bold, "bold", nil)
