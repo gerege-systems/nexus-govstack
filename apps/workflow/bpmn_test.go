@@ -55,20 +55,27 @@ func everything(t *testing.T) *Model {
 func extended(t *testing.T) *Model {
 	t.Helper()
 	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e
-		boundaryEvent:rich intermediateCatchEvent:ready endEvent:e2 subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
+		boundaryEvent:rich intermediateCatchEvent:ready endEvent:e2 subProcess:sub startEvent:sub.s intermediateThrowEvent:sub.tell endEvent:sub.e boundaryEvent:told endEvent:e3 subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
 		s>again
 		again>off
 		on>fee
 		fee>e
 		back.s>back.e
 		nag.s>nag.e
+		ready>sub
+		sub.s>sub.tell
+		sub.tell>sub.e
+		told>e3
 		rich>ready
-		ready>e2`, func(m *Model) {
+		sub>e2`, func(m *Model) {
 		at := m.byID
 		at["back"].ByEvent, at["back"].Inputs, at["back.s"].Event = true, []Value{{"mine", "1"}}, &Event{Kind: kindMessage, Name: "withdrawn", Key: "id"}
 		at["nag"].ByEvent, at["nag.s"].KeepsRunning, at["nag.s"].Event = true, true, &Event{Kind: kindTimer, Every: "R/P1D"}
 		at["rich"].AttachedTo, at["rich"].KeepsRunning, at["rich"].Event = "fee", true, &Event{Kind: kindCondition, When: "fee > 100 && why !== \"\""}
 		at["ready"].Event = &Event{Kind: kindCondition, When: "paid"}
+		at["sub.tell"].Event, at["sub.tell"].Inputs = &Event{Kind: kindEscalation, Name: "LATE"}, []Value{{"days", "3"}}
+		at["sub.e"].Event = &Event{Kind: kindEscalation, Name: "VERY_LATE"}
+		at["told"].AttachedTo, at["told"].KeepsRunning, at["told"].Event = "sub", true, &Event{Kind: kindEscalation}
 		m.Description, m.Type, m.Closed = "Rarer", "Public", true
 		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
 		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
@@ -217,6 +224,8 @@ func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
 		"which condition it waits for":           func(m *Model) { m.byID["ready"].Event.When = "" },
 		"condition: Unexpected":                  func(m *Model) { m.byID["ready"].Event.When = "paid >" },
 		"it cannot be for a conditional":         func(m *Model) { m.byID["s"].Event = &Event{Kind: kindCondition, When: "true"} },
+		"the escalation has no code":             func(m *Model) { m.byID["sub.tell"].Event.Name = "" },
+		"from inside a sub-process":              func(m *Model) { m.byID["told"].AttachedTo = "fee" },
 		"a loop has at most 1000 rounds":         func(m *Model) { m.byID["again"].Loop.Most = 1001 },
 		"loop: ":                                 func(m *Model) { m.byID["again"].Loop.While = "a b" },
 	} {

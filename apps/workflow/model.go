@@ -60,7 +60,7 @@ type Node struct {
 // Event is what an event waits for or does.
 type Event struct {
 	Kind string `json:"kind"`           // one of those below
-	Name string `json:"name,omitempty"` // of the message, the signal or the link; an error's code, "" for any
+	Name string `json:"name,omitempty"` // of the message, the signal or the link; the code of an error or an escalation, "" for any
 	Key  string `json:"key,omitempty"`  // an expression that says which of several waiting instances
 	// One of these of a timer. A text that begins with = is an expression.
 	At    string `json:"at,omitempty"`    // a moment
@@ -144,13 +144,14 @@ type Flow struct {
 }
 
 const (
-	kindTimer     = "timer"
-	kindMessage   = "message"
-	kindSignal    = "signal"
-	kindError     = "error"
-	kindTerminate = "terminate"
-	kindLink      = "link"
-	kindCondition = "conditional"
+	kindTimer      = "timer"
+	kindMessage    = "message"
+	kindSignal     = "signal"
+	kindError      = "error"
+	kindTerminate  = "terminate"
+	kindLink       = "link"
+	kindCondition  = "conditional"
+	kindEscalation = "escalation"
 
 	flowAssociation = "association"
 	flowMessage     = "message"
@@ -550,16 +551,16 @@ func (m *Model) checkNode(n *Node, say sayer) {
 func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(string, string), textOr func(string, string, func(string) error)) {
 	allowed := map[string][]string{
 		"startEvent":             {"", kindTimer, kindMessage, kindSignal},
-		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate},
+		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate, kindEscalation},
 		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindCondition, kindLink},
-		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink},
-		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError},
+		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink, kindEscalation},
+		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation},
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
 	}[n.Type]
 	inside := m.startsByEvent(n)
 	if inside {
-		allowed = []string{kindTimer, kindMessage, kindSignal, kindCondition, kindError}
+		allowed = []string{kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation}
 	}
 	e := n.Event
 	if e == nil {
@@ -579,6 +580,9 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		}
 		if n.KeepsRunning && e.Kind == kindError {
 			bad("an error always ends its activity")
+		}
+		if to := m.byID[n.AttachedTo]; e.Kind == kindEscalation && to != nil && to.Type != "subProcess" {
+			bad("an escalation comes from inside a sub-process")
 		}
 	}
 	if inside && n.KeepsRunning && e.Kind == kindError {
@@ -604,9 +608,9 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		case n.Type == "intermediateCatchEvent" && to != n:
 			bad("the link %s is caught in two places", e.Name)
 		}
-	case kindError:
-		if n.Type == "endEvent" && e.Name == "" {
-			bad("the error has no code")
+	case kindError, kindEscalation:
+		if (n.Type == "endEvent" || n.Type == "intermediateThrowEvent") && e.Name == "" {
+			bad("the %s has no code", e.Kind)
 		}
 	case kindTimer:
 		given := 0

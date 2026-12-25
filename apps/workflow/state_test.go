@@ -696,3 +696,50 @@ func TestAConditionWithoutEndIsStopped(t *testing.T) {
 		t.Errorf("it stands at %v", x.at())
 	}
 }
+
+func TestAnEscalationTellsWhatIsAround(t *testing.T) {
+	m := drawn(t, `startEvent:s subProcess:sub startEvent:sub.s intermediateThrowEvent:sub.tell userTask:sub.u endEvent:sub.last endEvent:e
+		boundaryEvent:late userTask:chief endEvent:e2 boundaryEvent:any endEvent:e3`, `
+		s>sub
+		sub.s>sub.tell
+		sub.tell>sub.u
+		sub.u>sub.last
+		sub>e
+		late>chief
+		chief>e2
+		any>e3`, func(m *Model) {
+		m.byID["sub.tell"].Event, m.byID["sub.tell"].Inputs = &Event{Kind: kindEscalation, Name: "LATE"}, []Value{{"days", "waited + 1"}}
+		m.byID["sub.last"].Event = &Event{Kind: kindEscalation, Name: "OVER"}
+		m.byID["late"].AttachedTo, m.byID["late"].KeepsRunning, m.byID["late"].Event = "sub", true, &Event{Kind: kindEscalation, Name: "LATE"}
+		m.byID["any"].AttachedTo, m.byID["any"].Event, m.byID["any"].Outputs = "sub", &Event{Kind: kindEscalation}, []Value{{"code", "escalation.code"}}
+	})
+	x := begun(t, m, map[string]any{"waited": 2.0})
+	x.standsAt(t, "chief/task", "sub.u/task", "sub/scope") // the work goes on
+	if x.value("days") != 3.0 {
+		t.Errorf("the chief is told %v", x.st.Scopes[root].Vars)
+	}
+	x.do(t, "sub.u", nil, nil)
+	x.standsAt(t, "chief/task") // the other one ends the sub-process
+	if x.value("code") != "OVER" || len(x.st.Scopes) != 1 {
+		t.Errorf("the values are %v, the scopes %v", x.st.Scopes[root].Vars, x.st.Scopes)
+	}
+
+	// Nobody has to take it, and it goes as far out as somebody does.
+	m = drawn(t, `startEvent:s subProcess:sub startEvent:sub.s intermediateThrowEvent:sub.tell endEvent:sub.e endEvent:last
+		subProcess:hear startEvent:hear.s scriptTask:hear.t endEvent:hear.e`, `
+		s>sub
+		sub.s>sub.tell
+		sub.tell>sub.e
+		sub>last
+		hear.s>hear.t
+		hear.t>hear.e`, func(m *Model) {
+		m.byID["sub.tell"].Event, m.byID["last"].Event = &Event{Kind: kindEscalation, Name: "A"}, &Event{Kind: kindEscalation, Name: "B"}
+		m.byID["hear"].ByEvent, m.byID["hear.s"].KeepsRunning, m.byID["hear.s"].Event = true, true, &Event{Kind: kindEscalation, Name: "A"}
+		script(m, "hear.t", "vars.heard = (vars.heard || '') + escalation_")
+		m.byID["hear.s"].Outputs = []Value{{"escalation_", "escalation.code"}}
+	})
+	x = begun(t, m, nil)
+	if x.isOver(t, "completed"); x.value("heard") != "A" {
+		t.Errorf("heard was %v", x.value("heard"))
+	}
+}

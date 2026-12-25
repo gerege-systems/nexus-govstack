@@ -120,7 +120,7 @@ func local(name string) string { return name[strings.LastIndex(name, ":")+1:] }
 
 type reading struct {
 	m       *Model
-	names   map[string]string // of messages, signals and errors, by id
+	names   map[string]string // of messages, signals, errors and escalations, by id
 	shapes  map[string][4]int
 	edges   map[string][][2]int
 	byEvent map[string]bool // whether a sub-process is started by an event
@@ -156,9 +156,9 @@ func readBPMN(from io.Reader) (*Model, error) {
 		switch e.name {
 		case "message", "signal":
 			r.names[e.attr("id")] = e.attr("name")
-		case "error":
-			r.names[e.attr("id")] = e.attr("errorCode")
-			if e.attr("errorCode") == "" {
+		case kindError, kindEscalation:
+			r.names[e.attr("id")] = e.attr(e.name + "Code")
+			if e.attr(e.name+"Code") == "" {
 				r.names[e.attr("id")] = e.attr("name")
 			}
 		case "BPMNDiagram":
@@ -294,7 +294,7 @@ func (r *reading) node(e *element, parent string) {
 		switch kind {
 		case kindTimer:
 			n.Event.At, n.Event.After, n.Event.Every = k.inner(nsBPMN, "timeDate"), k.inner(nsBPMN, "timeDuration"), k.inner(nsBPMN, "timeCycle")
-		case kindMessage, kindSignal, kindError:
+		case kindMessage, kindSignal, kindError, kindEscalation:
 			n.Event.Name = r.names[local(k.attr(kind+"Ref"))]
 		case kindLink:
 			n.Event.Name = k.attr("name")
@@ -451,7 +451,7 @@ func (m *Model) writeBPMN() []byte {
 	refs := map[string]string{} // kind and name to id
 	for _, n := range m.Nodes {
 		e := n.Event
-		if e == nil || e.Name == "" || e.Kind != kindMessage && e.Kind != kindSignal && e.Kind != kindError {
+		if e == nil || e.Name == "" || !slices.Contains([]string{kindMessage, kindSignal, kindError, kindEscalation}, e.Kind) {
 			continue
 		}
 		key := e.Kind + " " + e.Name
@@ -459,8 +459,8 @@ func (m *Model) writeBPMN() []byte {
 			continue
 		}
 		refs[key] = fmt.Sprintf("%s_%d", e.Kind, len(refs)+1)
-		if e.Kind == kindError {
-			w.leaf("bpmn:error", "id", refs[key], "name", e.Name, "errorCode", e.Name)
+		if e.Kind == kindError || e.Kind == kindEscalation {
+			w.leaf("bpmn:"+e.Kind, "id", refs[key], "name", e.Name, e.Kind+"Code", e.Name)
 		} else {
 			w.leaf("bpmn:"+e.Kind, "id", refs[key], "name", e.Name)
 		}

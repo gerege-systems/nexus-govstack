@@ -298,8 +298,8 @@ func (x *running) enter(t *token) error {
 	x.unwait(t.ID)
 	if n.activity() && !t.Round {
 		for _, b := range x.m.on[n.ID] {
-			if b.event(kindError) {
-				continue
+			if b.event(kindError) || b.event(kindEscalation) {
+				continue // it comes from inside
 			}
 			if err := x.wait(t, b); err != nil {
 				return err
@@ -344,6 +344,12 @@ func (x *running) enter(t *token) error {
 	case "serviceTask":
 		return x.call(t, n)
 	case "sendTask", "intermediateThrowEvent":
+		if n.event(kindEscalation) {
+			if stays, err := x.escalate(t, n); !stays || err != nil {
+				return err
+			}
+			break
+		}
 		if waits, err := x.send(t, n); waits || err != nil {
 			return err
 		}
@@ -467,7 +473,7 @@ func (x *running) keep(t *token, n *Node, extra map[string]any, plain map[string
 func (x *running) listen(scope, parent string) error {
 	x.deafen(scope)
 	for _, start := range x.m.eventual(parent) {
-		if start.event(kindError) {
+		if start.event(kindError) || start.event(kindEscalation) {
 			continue
 		}
 		if err := x.await(&wait{Scope: scope}, start, scope); err != nil {
@@ -534,7 +540,7 @@ func (x *running) happened(w *wait, values map[string]any) error {
 		return fmt.Errorf("wait %s is of nothing", w.ID)
 	}
 	if n.Type == "boundaryEvent" {
-		return x.boundary(t, n, w, values)
+		return x.boundary(t, n, w, map[string]any{"message": values}, values)
 	}
 	if t.Node != n.ID { // it stood at an event-based gateway
 		t.Node = n.ID
@@ -547,7 +553,9 @@ func (x *running) happened(w *wait, values map[string]any) error {
 	return x.leave(t)
 }
 
-func (x *running) boundary(t *token, n *Node, w *wait, values map[string]any) error {
+// boundary is that the event on the edge of an activity came. extra is what its
+// outputs see, and plain what is kept when it has none.
+func (x *running) boundary(t *token, n *Node, w *wait, extra, plain map[string]any) error {
 	b := &token{ID: x.st.number(), Node: n.ID, Scope: t.Scope}
 	x.st.Tokens = append(x.st.Tokens, b)
 	x.log(n.ID, "entered", nil)
@@ -558,11 +566,7 @@ func (x *running) boundary(t *token, n *Node, w *wait, values map[string]any) er
 		x.remove(b)
 		return x.trouble(t, err)
 	}
-	extra := map[string]any{"message": values}
-	if w.Kind == kindError {
-		extra = values
-	}
-	if err := x.keep(b, n, extra, values); err != nil {
+	if err := x.keep(b, n, extra, plain); err != nil {
 		return x.trouble(b, err)
 	}
 	return x.leave(b)
@@ -989,6 +993,10 @@ func (x *running) end(t *token, n *Node) error {
 	switch {
 	case n.event(kindError):
 		return thrown{n.Event.Name, ""}
+	case n.event(kindEscalation):
+		if stays, err := x.escalate(t, n); !stays || err != nil {
+			return err
+		}
 	case n.event(kindTerminate):
 		scope := t.Scope
 		x.clear(scope)
@@ -1144,7 +1152,7 @@ func taker(kind, code string, all []*Node) *Node {
 	return found
 }
 
-// takers looks for what takes an error with a code: a boundary event of what
+// takers looks for what takes an error or an escalation with a code: a boundary event of what
 // the token stands in, then an event sub-process beside it, then the same around
 // everything it is inside of. at is where it was found.
 func (x *running) takers(t *token, kind, code string) (at *token, found *Node) {
@@ -1164,6 +1172,31 @@ func (x *running) takers(t *token, kind, code string) (at *token, found *Node) {
 	return nil, nil
 }
 
+func (x *running) take(at *token, taker *Node, kind string, extra, plain map[string]any) error {
+	if taker.Type == "boundaryEvent" {
+		return x.boundary(at, taker, &wait{Kind: kind}, extra, plain)
+	}
+	return x.outbreak(at.Scope, taker, &wait{Kind: kind}, extra, plain)
+}
+
+// escalate tells what is around a token that somebody else should know. That is
+// no error: without anybody to take it, or with one that ends nothing, the token
+// goes on. It reports whether the token is still there.
+func (x *running) escalate(t *token, n *Node) (bool, error) {
+	values, err := x.values(n.Inputs, t.Scope, nil)
+	if err != nil {
+		return true, err
+	}
+	at, found := x.takers(t, kindEscalation, n.Event.Name)
+	x.log(n.ID, "escalated", map[string]any{"code": n.Event.Name})
+	if found == nil {
+		return true, nil
+	}
+	extra := map[string]any{"message": values, "escalation": map[string]any{"code": n.Event.Name}}
+	err = x.take(at, found, kindEscalation, extra, values)
+	return x.st.token(t.ID) != nil, err
+}
+
 // trouble gives an error to whatever takes it. Without that an error that the
 // process throws at its end ends it, and any other waits for somebody to repair
 // it.
@@ -1174,11 +1207,8 @@ func (x *running) trouble(t *token, err error) error {
 	}
 	if at, found := x.takers(t, kindError, e.Code); found != nil {
 		x.log(at.Node, "error", map[string]any{"code": e.Code})
-		values, w := map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}}, &wait{Kind: kindError}
-		if found.Type == "boundaryEvent" {
-			return x.boundary(at, found, w, values)
-		}
-		return x.outbreak(at.Scope, found, w, values, values)
+		values := map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}}
+		return x.take(at, found, kindError, values, values)
 	}
 	if x.m.byID[t.Node].Type == "endEvent" && x.m.byID[t.Node].event(kindError) {
 		x.log(t.Node, "error", map[string]any{"code": e.Code})
