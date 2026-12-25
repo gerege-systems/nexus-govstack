@@ -87,7 +87,7 @@ PATCH /api/v1/conversations/{id} | internal/server/app.(*Service).signedIn-fm | 
 POST /api/v1/ai/stt | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/ai.(*Service).HandleAISTT-fm
 POST /api/v1/ai/tts | internal/server/app.(*Service).signedIn-fm > RequirePermission > RateLimit > QuotaGate | internal/domain/ai.(*Service).HandleAITTS-fm
 POST /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
-POST /api/v1/auth/apple/callback |  | internal/domain/identity.AppleFormPost
+POST /api/v1/auth/apple/callback | SharedRateLimitMiddleware[own#1] | internal/domain/identity.AppleFormPost
 POST /api/v1/auth/eid/mock-approve | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | internal/domain/identity.(*Handlers).HandleEIDMockApprove-fm
 POST /api/v1/auth/eid/poll | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[poll] | (*Handlers).RequireLocalLogin
 POST /api/v1/auth/eid/qr | internal/platform/security.RequireJSONBody > SharedRateLimitMiddleware[eid-qr] | internal/domain/identity.(*Handlers).HandleEIDQR-fm
@@ -142,11 +142,11 @@ POST /api/v1/workspace/apps/{slug}/disable | internal/server/app.(*Service).sign
 POST /api/v1/workspace/apps/{slug}/enable | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleEnableApp-fm
 POST /api/v1/workspace/apps/{slug}/install | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleInstallApp-fm
 POST /api/v1/workspace/apps/{slug}/upgrade | internal/server/app.(*Service).signedIn-fm > internal/domain/auth.(*Handlers).RequireAdmin-fm | internal/domain/apps.(*Handlers).HandleUpgradeApp-fm
-POST /oauth2/introspect | SharedRateLimitMiddleware[own#1] | internal/domain/oauthserver.(*SSOProvider).HandleIntrospect-fm
-POST /oauth2/logout |  | internal/domain/oauthserver.(*SSOProvider).HandleEndSession-fm
-POST /oauth2/register | SharedRateLimitMiddleware[own#2] | internal/domain/oauthserver.(*SSOProvider).HandleRegister-fm
-POST /oauth2/revoke | SharedRateLimitMiddleware[own#3] | internal/domain/oauthserver.(*SSOProvider).HandleRevoke-fm
-POST /oauth2/token | SharedRateLimitMiddleware[own#3] | internal/domain/oauthserver.(*SSOProvider).HandleTokenEndpoint-fm
+POST /oauth2/introspect | SharedRateLimitMiddleware[own#2] | internal/domain/oauthserver.(*SSOProvider).HandleIntrospect-fm
+POST /oauth2/logout | SharedRateLimitMiddleware[own#1] | internal/domain/oauthserver.(*SSOProvider).HandleEndSession-fm
+POST /oauth2/register | SharedRateLimitMiddleware[own#3] | internal/domain/oauthserver.(*SSOProvider).HandleRegister-fm
+POST /oauth2/revoke | SharedRateLimitMiddleware[own#4] | internal/domain/oauthserver.(*SSOProvider).HandleRevoke-fm
+POST /oauth2/token | SharedRateLimitMiddleware[own#4] | internal/domain/oauthserver.(*SSOProvider).HandleTokenEndpoint-fm
 POST /oauth2/userinfo |  | internal/domain/oauthserver.(*SSOProvider).HandleUserInfo-fm
 PUT /api/v1/apps/{slug}/* | internal/server/app.(*Service).signedIn-fm | internal/domain/apps.(*Handlers).HandlePackage-fm
 PUT /api/v1/conversations/{id}/messages/{message}/feedback | internal/server/app.(*Service).signedIn-fm | internal/domain/chat.(*Handlers).HandleFeedback-fm

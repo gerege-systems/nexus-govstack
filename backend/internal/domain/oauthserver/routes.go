@@ -18,11 +18,13 @@ import (
 // specification puts them and what SSO_ISSUER advertises — the reverse
 // proxy has to route them to this service explicitly.
 //
-// tokenLimit, introspectLimit and registerLimit are built by the composition
-// root, which holds the Redis client the deployment-wide half of each budget
-// needs; this package does not, and should not for the sake of two lines.
-// /oauth2/token and /oauth2/revoke share tokenLimit on purpose — see ratelimit.go.
-func (s *SSOProvider) ProtocolRoutes(r chi.Router, tokenLimit, introspectLimit, registerLimit func(http.Handler) http.Handler) {
+// tokenLimit, introspectLimit, registerLimit and formLimit are built by the
+// composition root, which holds the Redis client the deployment-wide half of
+// each budget needs; this package does not, and should not for the sake of two
+// lines. /oauth2/token and /oauth2/revoke share tokenLimit on purpose — see
+// ratelimit.go. formLimit is the one browsers' forms share
+// (auth.FormPostRatePerMinute).
+func (s *SSOProvider) ProtocolRoutes(r chi.Router, tokenLimit, introspectLimit, registerLimit, formLimit func(http.Handler) http.Handler) {
 	r.Get("/.well-known/openid-configuration", s.HandleOIDCDiscovery)
 	r.Get("/.well-known/jwks.json", s.HandleJWKS)
 
@@ -43,9 +45,10 @@ func (s *SSOProvider) ProtocolRoutes(r chi.Router, tokenLimit, introspectLimit, 
 	r.Post("/oauth2/userinfo", s.HandleUserInfo)
 	// RP-initiated logout, which the discovery document has advertised since it
 	// was written. Like the authorization endpoint it is a browser destination:
-	// it reads the session cookie and answers with a redirect.
+	// it reads the session cookie and answers with a redirect. The posted one
+	// reads a body from anybody, so it is budgeted.
 	r.Get("/oauth2/logout", s.HandleEndSession)
-	r.Post("/oauth2/logout", s.HandleEndSession)
+	r.With(formLimit).Post("/oauth2/logout", s.HandleEndSession)
 }
 
 // PublicRoutes are the provider's routes under the API that answer without a

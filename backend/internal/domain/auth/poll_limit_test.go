@@ -94,3 +94,18 @@ func TestEIDStartBudgetIsItsOwnAndCoversASharedAddress(t *testing.T) {
 			EIDStartRatePerMinute, EIDStartBurst, LoginRatePerMinute, LoginBurst)
 	}
 }
+
+// A relying party's sign-out and Apple's return are posted by ordinary
+// people's browsers, and a mobile operator puts thousands of those behind one
+// address: they do not draw on the sign-in budget, and theirs covers them.
+func TestTheFormPostBudgetCoversASharedAddress(t *testing.T) {
+	if spent := exhaust(t, NewLoginLimiter(), 100); spent > LoginBurst {
+		t.Fatalf("login let %d through, more than its burst", spent)
+	}
+	if allowed := exhaust(t, NewFormPostLimiter(), FormPostBurst); allowed != FormPostBurst || allowed < 50 {
+		t.Errorf("only %d people behind one address got through together", allowed)
+	}
+	if FormPostRatePerMinute < 240 {
+		t.Errorf("%d posts a minute is too few for a carrier NAT", FormPostRatePerMinute)
+	}
+}
