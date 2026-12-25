@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +16,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -628,6 +632,133 @@ func TestStartingOverDoesNotRingThePhoneMoreOften(t *testing.T) {
 	}
 	if n := w.count(`SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM attempts)`); n != 0 {
 		t.Errorf("%d rows are kept for ever", n)
+	}
+}
+
+// ringing is a provider that takes its time to reach a phone.
+type ringing struct {
+	*scripted
+	rang  atomic.Int32
+	while func(context.Context) error // what happens meanwhile
+}
+
+func (p *ringing) ring(ctx context.Context) error {
+	p.rang.Add(1)
+	if p.while != nil {
+		return p.while(ctx)
+	}
+	time.Sleep(100 * time.Millisecond)
+	return nil
+}
+
+func (p *ringing) ask(ctx context.Context, id, _ string) (begun, error) {
+	return p.begin(id), p.ring(ctx)
+}
+
+func (p *ringing) answer(ctx context.Context, _, _ string, _ challenge) (*evidence, error) {
+	if err := p.ring(ctx); err != nil {
+		return nil, err
+	}
+	return nil, errNotProven
+}
+
+// send is for requests at the same time, which must not end the test themselves.
+func (b *browser) send(ctx context.Context, path, body string) int {
+	req := httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(body))
+	req.Header.Set(headerXSRF, "1")
+	for _, c := range b.cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	b.Router.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func onThePage(b *browser) (path, body string) {
+	return "/authorize/start", `{"transactionId":"` + b.id + `","individualId":"` + person + `"}`
+}
+
+func byTheWallet(b *browser) (path, body string) {
+	_, linkedID := b.wallet(b)
+	return "/linked-authorization/authenticate", `{"requestTime":"2026-12-22T09:00:00Z","request":{"linkedTransactionId":"` + linkedID +
+		`","individualId":"` + person + `","challengeList":[{"authFactorType":"WLA"}]}}`
+}
+
+func TestAsksAtTheSameTimeAreCounted(t *testing.T) {
+	for name, way := range map[string]func(*browser) (string, string){"on the page": onThePage, "by the wallet": byTheWallet} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			p := &ringing{scripted: w.provider}
+			w.i.provider = p
+			w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+			var all sync.WaitGroup
+			for range 3 * asksInTenMinutes {
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				all.Go(func() { b.send(context.Background(), path, body) })
+			}
+			all.Wait()
+			if n := p.rang.Load(); n != asksInTenMinutes {
+				t.Errorf("the phone rang %d times", n)
+			}
+		})
+	}
+	t.Run("of one page", func(t *testing.T) {
+		w := newWorld(t)
+		w.i.provider = &ringing{scripted: w.provider}
+		w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+		_, b := w.visit(200, nil)
+		var all sync.WaitGroup
+		for n := range 3 * attemptsOnPage {
+			all.Go(func() {
+				b.send(context.Background(), "/authorize/start", fmt.Sprintf(`{"transactionId":"%s","individualId":"1000000001%02d"}`, b.id, n))
+			})
+		}
+		all.Wait()
+		if n := w.count(`SELECT count(*) FROM attempts`); n != attemptsOnPage {
+			t.Errorf("one page asked %d times", n)
+		}
+	})
+}
+
+func TestAProvidersOutageIsNotCounted(t *testing.T) {
+	for name, way := range map[string]func(*browser) (string, string){"on the page": onThePage, "by the wallet": byTheWallet} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			p := &ringing{scripted: w.provider, while: func(context.Context) error {
+				if n := w.DB().Stat().AcquiredConns(); n != 0 {
+					t.Errorf("%d connections wait for the provider", n)
+				}
+				return errors.New("eidmongolia.mn is down")
+			}}
+			w.i.provider = p
+			w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+			for range asksInTenMinutes + 1 {
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				if code := b.send(context.Background(), path, body); code != 500 {
+					t.Errorf("answered %d", code)
+				}
+				if s := b.post(200, "/authorize/status", fields{}).text("status"); s != "none" && s != "waiting" {
+					t.Errorf("the page says %s", s)
+				}
+			}
+			if n := w.count(`SELECT count(*) FROM attempts WHERE target_print IS NOT NULL`); n != 0 {
+				t.Errorf("%d asks were counted", n)
+			}
+
+			// But whoever goes away while the phone rings has rung it.
+			for range asksInTenMinutes + 1 {
+				ctx, leave := context.WithCancel(context.Background())
+				p.while = func(ctx context.Context) error { leave(); return ctx.Err() }
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				b.send(ctx, path, body)
+			}
+			if n := p.rang.Load(); n != asksInTenMinutes+1+asksInTenMinutes {
+				t.Errorf("the provider was asked %d times", n)
+			}
+		})
 	}
 }
 

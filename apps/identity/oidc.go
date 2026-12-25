@@ -256,31 +256,22 @@ func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
 	if t == nil {
 		return
 	}
-	var tried int
-	if err := i.DB().QueryRow(r.Context(), `SELECT count(*) FROM attempts WHERE transaction_hash = $1`, t.hash).Scan(&tried); err != nil {
-		blocksdk.Broken(w, r, err)
-		return
-	}
-	if tried >= attemptsOnPage {
-		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", "too many tries; start again at the service")
-		return
-	}
 	if body.Wallet && i.walletLink != "" {
-		code, _, err := i.newLinkCode(r.Context(), t.hash)
+		err := i.mayTry(r.Context(), i.DB(), t.hash)
+		var code string
+		if err == nil {
+			code, _, err = i.newLinkCode(r.Context(), t.hash)
+		}
 		if err != nil {
-			blocksdk.Broken(w, r, err)
+			i.notStarted(w, r, err)
 			return
 		}
 		i.answerPage(w, r, pageStatus{Status: "waiting"}, i.walletLink+code)
 		return
 	}
 	id, err := i.ask(r.Context(), request{transaction: t.hash, individual: body.IndividualID, text: t.client.name})
-	if errors.Is(err, errAskedTooOften) {
-		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", err.Error())
-		return
-	}
 	if err != nil {
-		blocksdk.Broken(w, r, err)
+		i.notStarted(w, r, err)
 		return
 	}
 	a, err := i.attemptBy(r.Context(), `id = $1`, id)
@@ -289,6 +280,14 @@ func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i.showAttempt(w, r, t, a)
+}
+
+func (i *identity) notStarted(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errAskedTooOften) || errors.Is(err, errTooManyTries) {
+		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", err.Error())
+		return
+	}
+	blocksdk.Broken(w, r, err)
 }
 
 func (i *identity) answerPage(w http.ResponseWriter, r *http.Request, s pageStatus, link string) {

@@ -21,7 +21,10 @@ const (
 	asksInTenMinutes = 5
 )
 
-var errAskedTooOften = errors.New("this person was asked too often in the last ten minutes")
+var (
+	errAskedTooOften = errors.New("this person was asked too often in the last ten minutes")
+	errTooManyTries  = errors.New("too many tries; start again at the service")
+)
 
 // attempt is one try to find out who somebody is.
 type attempt struct {
@@ -71,53 +74,80 @@ type request struct {
 // ask starts an attempt. For somebody who is not known it looks the same as for
 // somebody who does not answer, so that it cannot be used to find out who is.
 func (i *identity) ask(ctx context.Context, r request) (string, error) {
-	var b begun
+	var national string
+	var known bool
 	var target []byte
-	var err error
-	if r.individual == "" {
-		b, err = i.provider.show(ctx, r.text)
-	} else {
-		var national string
-		var ok bool
-		if national, ok, err = i.resolve(ctx, r.individual); err != nil {
+	if r.individual != "" {
+		var err error
+		if national, known, err = i.resolve(ctx, r.individual); err != nil {
 			return "", err
 		}
 		target = i.print("national", r.individual)
-		if ok {
+		if known {
 			target = i.print("national", national)
 		}
-		if err := i.mayAsk(ctx, target); err != nil {
-			return "", err
+	}
+	// It is written down before the phone rings, so that many at once are no
+	// way around the limits.
+	var id string
+	if err := pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
+		if r.transaction != nil {
+			if _, err := tx.Exec(ctx, `SELECT FROM transactions WHERE hash = $1 FOR NO KEY UPDATE`, r.transaction); err != nil {
+				return err
+			}
+			if err := i.mayTry(ctx, tx, r.transaction); err != nil {
+				return err
+			}
 		}
-		err = errNoSuchPerson
-		if ok {
-			b, err = i.provider.ask(ctx, national, r.text)
+		if target != nil {
+			if err := i.mayAsk(ctx, tx, target); err != nil {
+				return err
+			}
 		}
-		if errors.Is(err, errNoSuchPerson) {
-			n, _ := rand.Int(rand.Reader, big.NewInt(100000)) // never fails
-			b, err = begun{code: fmt.Sprintf("%05d", n), expires: time.Now().Add(attemptLife)}, nil
+		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+			return err
 		}
+		var checks []byte
+		if r.checks != nil {
+			var err error
+			if checks, err = i.sealJSON(r.checks, "checks:"+id); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, system_id, target_print, purpose, checks, expires_at) VALUES ($1, $2, nullif($3, '')::uuid, $4, $5, $6, $7)`,
+			id, r.transaction, r.system, target, r.purpose, checks, time.Now().Add(attemptLife))
+		return err
+	}); err != nil {
+		return "", err
+	}
+	// Whoever asked may go away, and the phone rings all the same.
+	ctx = context.WithoutCancel(ctx)
+	b, err := begun{}, errNoSuchPerson
+	if r.individual == "" {
+		b, err = i.provider.show(ctx, r.text)
+	} else if known {
+		b, err = i.provider.ask(ctx, national, r.text)
+	}
+	if errors.Is(err, errNoSuchPerson) {
+		n, _ := rand.Int(rand.Reader, big.NewInt(100000)) // never fails
+		b, err = begun{code: fmt.Sprintf("%05d", n), expires: time.Now().Add(attemptLife)}, nil
 	}
 	if err != nil {
-		return "", err
+		return "", errors.Join(err, i.forget(ctx, id)) // the provider's trouble is not the person's
 	}
-	var id string
-	if err := i.DB().QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
-		return "", err
-	}
-	var state, checks []byte
+	var state []byte
 	if b.state != nil {
 		state = i.Seal(b.state, "state:"+id)
 	}
-	if r.checks != nil {
-		if checks, err = i.sealJSON(r.checks, "checks:"+id); err != nil {
-			return "", err
-		}
-	}
-	_, err = i.DB().Exec(ctx, `INSERT INTO attempts (id, transaction_hash, system_id, provider_state, verification_code, target_print, purpose, checks, expires_at)
-		VALUES ($1, $2, nullif($3, '')::uuid, $4, $5, $6, $7, $8, $9)`,
-		id, r.transaction, r.system, state, b.code, target, r.purpose, checks, earlier(b.expires, time.Now().Add(attemptLife)))
+	_, err = i.DB().Exec(ctx, `UPDATE attempts SET provider_state = $2, verification_code = $3, expires_at = $4 WHERE id = $1 AND status = 'waiting'`,
+		id, state, b.code, earlier(b.expires, time.Now().Add(attemptLife)))
 	return id, err
+}
+
+// forget takes an attempt away that asked nobody, so that it does not count.
+func (i *identity) forget(ctx context.Context, id string) error {
+	_, err := i.DB().Exec(ctx, `DELETE FROM attempts WHERE id = $1`, id)
+	return err
 }
 
 func earlier(a, b time.Time) time.Time {
@@ -128,15 +158,35 @@ func earlier(a, b time.Time) time.Time {
 }
 
 // mayAsk keeps a phone from ringing for ever. What the person approved was
-// wanted, and does not count.
-func (i *identity) mayAsk(ctx context.Context, target []byte) error {
+// wanted, and does not count. One at a time for a person, until tx ends: each
+// sees the asks before it.
+func (i *identity) mayAsk(ctx context.Context, tx pgx.Tx, target []byte) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(encode($1, 'hex'), 0))`, target); err != nil {
+		return err
+	}
 	var asked int
-	if err := i.DB().QueryRow(ctx, `SELECT count(*) FROM attempts WHERE target_print = $1 AND status <> 'approved' AND created_at > now() - interval '10 minutes'`, target).
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM attempts WHERE target_print = $1 AND status <> 'approved' AND created_at > now() - interval '10 minutes'`, target).
 		Scan(&asked); err != nil {
 		return err
 	}
 	if asked >= asksInTenMinutes {
 		return errAskedTooOften
+	}
+	return nil
+}
+
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// mayTry keeps one page from trying for ever.
+func (i *identity) mayTry(ctx context.Context, db querier, transaction []byte) error {
+	var tried int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM attempts WHERE transaction_hash = $1`, transaction).Scan(&tried); err != nil {
+		return err
+	}
+	if tried >= attemptsOnPage {
+		return errTooManyTries
 	}
 	return nil
 }
