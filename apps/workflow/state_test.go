@@ -743,3 +743,143 @@ func TestAnEscalationTellsWhatIsAround(t *testing.T) {
 		t.Errorf("heard was %v", x.value("heard"))
 	}
 }
+
+// calls makes service tasks of elements, to a connection of the same name.
+func calls(m *Model, ids ...string) {
+	for _, id := range ids {
+		m.byID[id].Call = &Call{Connection: id, Method: "POST", Path: "/"}
+	}
+}
+
+// undone connects a step with what undoes it.
+func undone(m *Model, step, event, by string) {
+	m.byID[event].AttachedTo, m.byID[event].Event, m.byID[by].Undoes = step, &Event{Kind: kindCompensate}, true
+	m.Flows = append(m.Flows, &Flow{ID: event + "_" + by, Kind: flowAssociation, From: event, To: by})
+}
+
+func (x *running) logged(action string) (out []string) {
+	for _, s := range x.steps {
+		if s.action == action {
+			out = append(out, s.element)
+		}
+	}
+	return out
+}
+
+func TestWhatWasDoneIsUndoneBackwards(t *testing.T) {
+	m := drawn(t, `startEvent:s scriptTask:book boundaryEvent:unbook scriptTask:free scriptTask:pay boundaryEvent:unpay serviceTask:refund
+		scriptTask:sign boundaryEvent:unsign scriptTask:tear userTask:look exclusiveGateway:x intermediateThrowEvent:back endEvent:e endEvent:all`, `
+		s>book
+		book>pay
+		pay>look
+		look>x
+		x>back !good
+		x>sign
+		sign>e
+		back>all`, func(m *Model) {
+		m.byID["x"].Default = "f6"
+		for _, id := range []string{"book", "pay", "sign", "free", "tear"} {
+			script(m, id, "vars.did = (vars.did || '') + '"+id+" '")
+		}
+		undone(m, "book", "unbook", "free")
+		undone(m, "pay", "unpay", "refund")
+		undone(m, "sign", "unsign", "tear")
+		calls(m, "refund")
+		m.byID["back"].Event, m.byID["all"].Event = &Event{Kind: kindCompensate, Name: "pay"}, &Event{Kind: kindCompensate}
+	})
+	x := begun(t, m, nil)
+	x.do(t, "look", nil, map[string]any{"good": true})
+	x.isOver(t, "completed")
+	x = begun(t, m, nil)
+	x.do(t, "look", nil, map[string]any{"good": false})
+	x.standsAt(t, "back/undo", "refund/call") // it is waited for
+	x.do(t, "refund", nil, nil)
+	x.isOver(t, "completed")
+	// What was not done, and what is undone already, is left alone.
+	if got := x.logged("undone"); !slices.Equal(got, []string{"pay", "book"}) || x.value("did") != "book pay free " {
+		t.Errorf("undone were %v: %v", got, x.value("did"))
+	}
+	if len(x.st.Scopes) != 1 {
+		t.Errorf("scopes are left: %v", x.st.Scopes)
+	}
+}
+
+func TestWhatWasDoneInsideIsUndoneWithItsOwnValues(t *testing.T) {
+	m := drawn(t, `startEvent:s subProcess:each startEvent:each.s scriptTask:each.pay boundaryEvent:each.un scriptTask:each.back endEvent:each.e userTask:look endEvent:bad
+		subProcess:oops startEvent:oops.s intermediateThrowEvent:oops.undo endEvent:oops.e`, `
+		s>each
+		each.s>each.pay
+		each.pay>each.e
+		each>look
+		look>bad
+		oops.s>oops.undo
+		oops.undo>oops.e`, func(m *Model) {
+		m.byID["each"].Loop = &Loop{Over: "sums", Item: "sum"}
+		m.byID["each"].Inputs = []Value{{"receipt", "'r' + sum"}}
+		script(m, "each.pay", "vars.paid = (vars.paid || 0) + sum")
+		script(m, "each.back", "vars.paid -= sum; vars.returned = (vars.returned || '') + receipt")
+		undone(m, "each.pay", "each.un", "each.back")
+		m.byID["bad"].Event = &Event{Kind: kindError, Name: "BAD"}
+		m.byID["oops"].ByEvent, m.byID["oops.s"].Event = true, &Event{Kind: kindError}
+		m.byID["oops.undo"].Event = &Event{Kind: kindCompensate, Name: "each"} // everything in it
+	})
+	x := begun(t, m, map[string]any{"sums": []any{1.0, 20.0, 300.0}})
+	if x.standsAt(t, "look/task"); x.value("paid") != 321.0 {
+		t.Fatalf("paid was %v", x.value("paid"))
+	}
+	x.do(t, "look", nil, nil)
+	x.isOver(t, "completed")
+	if x.value("paid") != 0.0 || x.value("returned") != "r300r20r1" {
+		t.Errorf("returned was %v, and %v is still paid", x.value("returned"), x.value("paid"))
+	}
+}
+
+func TestATransactionThatIsCancelledUndoesWhatItDid(t *testing.T) {
+	m := drawn(t, `startEvent:s subProcess:t startEvent:t.s parallelGateway:t.f scriptTask:t.pay boundaryEvent:t.un scriptTask:t.back userTask:t.slow userTask:t.ok
+		exclusiveGateway:t.x endEvent:t.e endEvent:t.e2 endEvent:t.no endEvent:e boundaryEvent:off scriptTask:sorry endEvent:e2`, `
+		s>t
+		t.s>t.f
+		t.f>t.pay
+		t.f>t.slow
+		t.pay>t.ok
+		t.ok>t.x
+		t.x>t.e ok
+		t.x>t.no
+		t.slow>t.e2
+		t>e
+		off>sorry
+		sorry>e2`, func(m *Model) {
+		m.byID["t"].Transaction, m.byID["t.x"].Default = true, "f8"
+		script(m, "t.pay", "vars.paid = true")
+		script(m, "t.back", "if (vars.broken) throw {code: 'BANK'}; vars.paid = false")
+		script(m, "sorry", "vars.sorry = !vars.paid")
+		undone(m, "t.pay", "t.un", "t.back")
+		m.byID["t.no"].Event, m.byID["off"].Event, m.byID["off"].AttachedTo = &Event{Kind: kindCancel}, &Event{Kind: kindCancel}, "t"
+	})
+	x := begun(t, m, nil)
+	x.do(t, "t.ok", nil, map[string]any{"ok": true})
+	x.do(t, "t.slow", nil, nil)
+	if x.isOver(t, "completed"); x.value("paid") != true || x.value("sorry") != nil {
+		t.Errorf("the values are %v", x.st.Scopes[root].Vars)
+	}
+	x = begun(t, m, nil)
+	x.do(t, "t.ok", nil, map[string]any{"ok": false})
+	if x.isOver(t, "completed"); x.value("paid") != false || x.value("sorry") != true || len(x.st.Scopes) != 1 {
+		t.Errorf("the values are %v, the scopes %v", x.st.Scopes[root].Vars, x.st.Scopes)
+	}
+
+	// What cannot be undone waits for somebody, and then goes on.
+	x = begun(t, m, map[string]any{"broken": true})
+	x.do(t, "t.ok", nil, map[string]any{"ok": false})
+	x.standsAt(t, "t.back/repair", "t.no/undo", "t/scope")
+	x.st.set(root, "broken", false)
+	for _, k := range x.st.Tokens {
+		if k.For == forRepair {
+			x.again(k)
+		}
+	}
+	x.on(t)
+	if x.isOver(t, "completed"); x.value("sorry") != true {
+		t.Errorf("the values are %v", x.st.Scopes[root].Vars)
+	}
+}

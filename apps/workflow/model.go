@@ -26,6 +26,7 @@ type Model struct {
 	out  map[string][]*Flow // sequence flows only
 	in   map[string][]*Flow
 	on   map[string][]*Node // boundary events of an activity
+	undo map[string]*Node   // what undoes an activity, by the activity's id
 }
 
 // Node is an element with a place in the diagram. Type is its name in BPMN.
@@ -43,6 +44,8 @@ type Node struct {
 	AttachedTo   string `json:"attachedTo,omitempty"`
 	KeepsRunning bool   `json:"keepsRunning,omitempty"` // a boundary event that does not end its activity, or a start that does not end what is around its event sub-process
 	ByEvent      bool   `json:"byEvent,omitempty"`      // a sub-process that an event starts, and no arrow
+	Transaction  bool   `json:"transaction,omitempty"`  // a sub-process that undoes what it did when it is cancelled
+	Undoes       bool   `json:"undoes,omitempty"`       // an activity that is there to undo another
 	Default      string `json:"default,omitempty"`      // the flow taken when no condition holds
 
 	Script  string  `json:"script,omitempty"`
@@ -60,7 +63,7 @@ type Node struct {
 // Event is what an event waits for or does.
 type Event struct {
 	Kind string `json:"kind"`           // one of those below
-	Name string `json:"name,omitempty"` // of the message, the signal or the link; the code of an error or an escalation, "" for any
+	Name string `json:"name,omitempty"` // of the message, the signal or the link; the code of an error or an escalation, "" for any; the id of the activity to undo, "" for all
 	Key  string `json:"key,omitempty"`  // an expression that says which of several waiting instances
 	// One of these of a timer. A text that begins with = is an expression.
 	At    string `json:"at,omitempty"`    // a moment
@@ -152,6 +155,8 @@ const (
 	kindLink       = "link"
 	kindCondition  = "conditional"
 	kindEscalation = "escalation"
+	kindCompensate = "compensate"
+	kindCancel     = "cancel"
 
 	flowAssociation = "association"
 	flowMessage     = "message"
@@ -192,6 +197,12 @@ func (m *Model) landing(from *Node) *Node {
 	return nil
 }
 
+// outside reports whether what the event is about comes while something stands
+// and waits. The rest comes from inside of what the event is on.
+func (n *Node) outside() bool {
+	return n.event(kindTimer) || n.event(kindMessage) || n.event(kindSignal) || n.event(kindCondition)
+}
+
 // title is how people know the element.
 func (n *Node) title() string {
 	if n.Name != "" {
@@ -201,7 +212,7 @@ func (n *Node) title() string {
 }
 
 func (m *Model) index() *Model {
-	m.byID, m.out, m.in, m.on = map[string]*Node{}, map[string][]*Flow{}, map[string][]*Flow{}, map[string][]*Node{}
+	m.byID, m.out, m.in, m.on, m.undo = map[string]*Node{}, map[string][]*Flow{}, map[string][]*Flow{}, map[string][]*Node{}, map[string]*Node{}
 	for _, n := range m.Nodes {
 		m.byID[n.ID] = n
 		if n.AttachedTo != "" {
@@ -214,7 +225,28 @@ func (m *Model) index() *Model {
 			m.in[f.To] = append(m.in[f.To], f)
 		}
 	}
+	for _, f := range m.Flows {
+		if event, by := m.undoes(f); event != nil {
+			m.undo[event.AttachedTo] = by
+		}
+	}
 	return m
+}
+
+// undoes is, of an association between them, the compensation event of an
+// activity and what undoes that. Other tools draw it either way round.
+func (m *Model) undoes(f *Flow) (event, by *Node) {
+	a, b := m.byID[f.From], m.byID[f.To]
+	if f.Kind != flowAssociation || a == nil || b == nil {
+		return nil, nil
+	}
+	if b.Type == "boundaryEvent" {
+		a, b = b, a
+	}
+	if a.Type == "boundaryEvent" && a.event(kindCompensate) && b.Undoes {
+		return a, b
+	}
+	return nil, nil
 }
 
 // starts are the start events of the process, or of a sub-process.
@@ -357,6 +389,8 @@ func (m *Model) checkFlow(f *Flow, say sayer) {
 		say(f.ID, "a sequence flow connects events, activities and gateways")
 	case from.ByEvent || to.ByEvent:
 		say(f.ID, "no arrow leads to an event sub-process, or out of one")
+	case from.Undoes || to.Undoes || from.Type == "boundaryEvent" && from.event(kindCompensate):
+		say(f.ID, "what undoes a step is connected with its compensation event by an association, and with nothing else")
 	case from.Parent != to.Parent:
 		say(f.ID, "a sequence flow does not cross the edge of a sub-process")
 	case to.Type == "startEvent" || to.Type == "boundaryEvent":
@@ -423,11 +457,22 @@ func (m *Model) checkNode(n *Node, say sayer) {
 		}
 	}
 	caught := n.Type == "intermediateCatchEvent" && n.event(kindLink)
-	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught && !n.ByEvent {
+	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught && !n.ByEvent && !n.Undoes {
 		bad("nothing leads to it")
 	}
-	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" || isGateway || caught) {
+	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" && !n.event(kindCompensate) || isGateway || caught) {
 		bad("nothing leads out of it")
+	}
+	if n.Undoes {
+		used := 0
+		for _, f := range m.Flows {
+			if event, by := m.undoes(f); by == n && event.Parent == n.Parent {
+				used++
+			}
+		}
+		if !n.activity() || n.ByEvent || used != 1 {
+			bad("what undoes a step is an activity, connected with one compensation event beside it")
+		}
 	}
 	if n.Default != "" && !slices.ContainsFunc(out, func(f *Flow) bool { return f.ID == n.Default }) {
 		bad("the default flow is not one of its own")
@@ -512,6 +557,9 @@ func (m *Model) checkNode(n *Node, say sayer) {
 	if n.ByEvent && n.Type != "subProcess" {
 		bad("only a sub-process is started by an event")
 	}
+	if n.Transaction && (n.Type != "subProcess" || n.ByEvent) {
+		bad("only a sub-process that arrows lead to is a transaction")
+	}
 
 	names := []string{}
 	for _, f := range n.Fields {
@@ -551,10 +599,10 @@ func (m *Model) checkNode(n *Node, say sayer) {
 func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(string, string), textOr func(string, string, func(string) error)) {
 	allowed := map[string][]string{
 		"startEvent":             {"", kindTimer, kindMessage, kindSignal},
-		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate, kindEscalation},
+		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate, kindEscalation, kindCompensate, kindCancel},
 		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindCondition, kindLink},
-		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink, kindEscalation},
-		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation},
+		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink, kindEscalation, kindCompensate},
+		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation, kindCompensate, kindCancel},
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
 	}[n.Type]
@@ -578,8 +626,8 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		if to := m.byID[n.AttachedTo]; to == nil || !to.activity() || to.Parent != n.Parent {
 			bad("it is on the edge of an activity")
 		}
-		if n.KeepsRunning && e.Kind == kindError {
-			bad("an error always ends its activity")
+		if n.KeepsRunning && (e.Kind == kindError || e.Kind == kindCancel || e.Kind == kindCompensate) {
+			bad("only a timer, a message, a signal, a condition or an escalation can leave its activity running")
 		}
 		if to := m.byID[n.AttachedTo]; e.Kind == kindEscalation && to != nil && to.Type != "subProcess" {
 			bad("an escalation comes from inside a sub-process")
@@ -607,6 +655,19 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 			bad("no link %s is caught here", e.Name)
 		case n.Type == "intermediateCatchEvent" && to != n:
 			bad("the link %s is caught in two places", e.Name)
+		}
+	case kindCompensate:
+		m.checkCompensation(n, bad)
+	case kindCancel:
+		if n.Type == "endEvent" {
+			up := m.byID[n.Parent]
+			if up == nil || !up.Transaction {
+				bad("only a transaction is cancelled")
+			} else if !slices.ContainsFunc(m.on[up.ID], func(b *Node) bool { return b.event(kindCancel) }) {
+				bad("%s has no cancel event on its edge, where it goes on", up.title())
+			}
+		} else if to := m.byID[n.AttachedTo]; to != nil && !to.Transaction {
+			bad("only a transaction is cancelled")
 		}
 	case kindError, kindEscalation:
 		if (n.Type == "endEvent" || n.Type == "intermediateThrowEvent") && e.Name == "" {
@@ -636,6 +697,46 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 	if n.Send != nil && n.Send.Connection != "" && !strings.HasPrefix(n.Send.Path, "/") {
 		bad("the path of the connection begins with /")
 	}
+}
+
+func (m *Model) checkCompensation(n *Node, bad func(string, ...any)) {
+	if n.Type == "boundaryEvent" {
+		used := 0
+		for _, f := range m.Flows {
+			if event, _ := m.undoes(f); event == n {
+				used++
+			}
+		}
+		if used != 1 {
+			bad("it is connected with the one activity that undoes the step")
+		}
+		others := 0
+		for _, b := range m.on[n.AttachedTo] {
+			if b.event(kindCompensate) {
+				others++
+			}
+		}
+		if others > 1 {
+			bad("a step is undone in one way")
+		}
+		return
+	}
+	if n.Event.Name == "" {
+		return
+	}
+	// What it undoes is beside it, or beside the event sub-process that it is in.
+	what := m.byID[n.Event.Name]
+	for parent := n.Parent; what != nil; {
+		if what.Parent == parent && (m.undo[what.ID] != nil || what.Type == "subProcess" && !what.ByEvent) {
+			return
+		}
+		up := m.byID[parent]
+		if up == nil || !up.ByEvent {
+			break
+		}
+		parent = up.Parent
+	}
+	bad("%s is not a step here that can be undone", n.Event.Name)
 }
 
 var isoDuration = regexp.MustCompile(`^P(?:(\d{1,4})Y)?(?:(\d{1,4})M)?(?:(\d{1,4})W)?(?:(\d{1,5})D)?(?:T(?:(\d{1,6})H)?(?:(\d{1,6})M)?(?:(\d{1,8})S)?)?$`)

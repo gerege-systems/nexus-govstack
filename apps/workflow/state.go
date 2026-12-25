@@ -32,6 +32,7 @@ type token struct {
 	Work  string `json:"work,omitempty"` // the task or the job it stands for
 	Round bool   `json:"round,omitempty"`
 	Loop  *loop  `json:"loop,omitempty"`
+	Undo  []done `json:"undo,omitempty"` // what it has still to undo, the first one first
 	Error string `json:"error,omitempty"`
 }
 
@@ -43,8 +44,19 @@ const (
 	forCall   = "call"  // for another system
 	forChild  = "child" // for the process it called
 	forScope  = "scope" // for what is inside it
+	forUndo   = "undo"  // for what undoes a step
 	forRepair = "repair"
 )
+
+// done is a step that is over and could be undone.
+type done struct {
+	Node string `json:"node"`
+	// In are the sub-processes, over as well, that it was inside of, and Vars
+	// the values that they and the rounds of loops had of their own.
+	In    []string       `json:"in,omitempty"`
+	Vars  map[string]any `json:"vars,omitempty"`
+	Scope string         `json:"scope,omitempty"` // that it is undone in
+}
 
 type loop struct {
 	Items []any `json:"items"`
@@ -59,6 +71,7 @@ type scope struct {
 	Parent string         `json:"parent,omitempty"`
 	Owner  string         `json:"owner,omitempty"` // the token that waits for it to end
 	Vars   map[string]any `json:"vars"`
+	Done   []done         `json:"done,omitempty"` // in the order that it was done
 }
 
 const root = "0"
@@ -298,8 +311,8 @@ func (x *running) enter(t *token) error {
 	x.unwait(t.ID)
 	if n.activity() && !t.Round {
 		for _, b := range x.m.on[n.ID] {
-			if b.event(kindError) || b.event(kindEscalation) {
-				continue // it comes from inside
+			if !b.outside() {
+				continue
 			}
 			if err := x.wait(t, b); err != nil {
 				return err
@@ -349,6 +362,9 @@ func (x *running) enter(t *token) error {
 				return err
 			}
 			break
+		}
+		if n.event(kindCompensate) {
+			return x.undo(t, n.Event.Name)
 		}
 		if waits, err := x.send(t, n); waits || err != nil {
 			return err
@@ -473,7 +489,7 @@ func (x *running) keep(t *token, n *Node, extra map[string]any, plain map[string
 func (x *running) listen(scope, parent string) error {
 	x.deafen(scope)
 	for _, start := range x.m.eventual(parent) {
-		if start.event(kindError) || start.event(kindEscalation) {
+		if !start.outside() {
 			continue
 		}
 		if err := x.await(&wait{Scope: scope}, start, scope); err != nil {
@@ -663,16 +679,21 @@ func (x *running) clear(scope string) {
 func (x *running) leave(t *token) error {
 	n := x.m.byID[t.Node]
 	x.unwait(t.ID)
-	t.For, t.Work, t.Error, t.Loop = "", "", "", nil
+	looped := t.Loop != nil
+	t.For, t.Work, t.Error, t.Loop, t.Undo = "", "", "", nil, nil
 	if n.activity() {
 		x.log(n.ID, "left", nil)
 	}
 	if t.Round {
+		x.did(t, n)
 		return x.consume(t)
 	}
 	ways, err := x.ways(t, n)
 	if err != nil {
 		return x.trouble(t, err)
+	}
+	if !looped { // each round was noted by itself
+		x.did(t, n)
 	}
 	if len(ways) == 0 {
 		return x.consume(t)
@@ -742,15 +763,108 @@ func (x *running) close(id string) error {
 		return fmt.Errorf("scope %s has no owner", id)
 	}
 	n := x.m.byID[owner.Node]
+	if owner.For == forUndo {
+		delete(x.st.Scopes, id)
+		return x.undoNext(owner)
+	}
 	if owner.Loop != nil {
 		return x.roundDone(owner, n, id)
 	}
 	err := x.keepFrom(owner, n, id)
+	if err == nil && x.m.undo[n.ID] == nil { // else it is undone as a whole
+		x.lift(id, n.ID)
+	}
 	delete(x.st.Scopes, id)
 	if err != nil {
 		return x.trouble(owner, err)
 	}
 	return x.leave(owner)
+}
+
+// did notes that a step was done, if there is something to undo it.
+func (x *running) did(t *token, n *Node) {
+	if x.m.undo[n.ID] != nil {
+		c := x.st.Scopes[t.Scope]
+		c.Done = append(c.Done, done{Node: n.ID})
+	}
+}
+
+// lift leaves what was done in a scope that is over to the one around it, with
+// the values that it was done with.
+func (x *running) lift(id, node string) {
+	c := x.st.Scopes[id]
+	up := x.st.Scopes[c.Parent]
+	for _, d := range c.Done {
+		vars := clone(c.Vars)
+		maps.Copy(vars, d.Vars)
+		d.Vars = vars
+		if node != "" {
+			d.In = append(slices.Clone(d.In), node)
+		}
+		up.Done = append(up.Done, d)
+	}
+}
+
+// undo undoes one step, or every one, that is over in the process or the
+// sub-process that a token is in, the last one first. In an event sub-process
+// it is as well what is around that.
+func (x *running) undo(t *token, only string) error {
+	t.Undo = nil
+	for at := t.Scope; ; {
+		c := x.st.Scopes[at]
+		kept := []done{}
+		for _, d := range slices.Backward(c.Done) {
+			if only != "" && d.Node != only && !slices.Contains(d.In, only) {
+				kept = append(kept, d)
+				continue
+			}
+			d.Scope = at
+			t.Undo = append(t.Undo, d)
+		}
+		slices.Reverse(kept)
+		c.Done = kept
+		parent, is := x.within(at)
+		if up := x.m.byID[parent]; !is || up == nil || !up.ByEvent {
+			break
+		}
+		at = c.Parent
+	}
+	t.For = forUndo
+	return x.undoNext(t)
+}
+
+func (x *running) undoNext(t *token) error {
+	if len(t.Undo) > 0 {
+		d := t.Undo[0]
+		t.Undo = t.Undo[1:]
+		vars := d.Vars
+		if vars == nil {
+			vars = map[string]any{}
+		}
+		x.log(d.Node, "undone", nil)
+		id := x.st.number()
+		x.st.Scopes[id] = &scope{Parent: d.Scope, Owner: t.ID, Vars: vars}
+		x.spawn(x.m.undo[d.Node].ID, id)
+		return nil
+	}
+	n := x.m.byID[t.Node]
+	switch {
+	case n.event(kindCancel):
+		return x.cancelled(t)
+	case n.Type == "endEvent":
+		return x.consume(t)
+	}
+	return x.leave(t)
+}
+
+// cancelled goes on at the edge of the transaction that a token ends, when
+// everything that was done in it has been undone.
+func (x *running) cancelled(t *token) error {
+	at := x.st.token(x.st.Scopes[t.Scope].Owner)
+	if at.Round { // its loop has the boundary events
+		at = x.st.token(x.st.Scopes[at.Scope].Owner)
+	}
+	return x.boundary(at, taker(kindCancel, "", x.m.on[at.Node]), &wait{Kind: kindCancel}, nil, nil)
 }
 
 // keepFrom writes the outputs of a sub-process, which see its own values.
@@ -867,6 +981,7 @@ func (x *running) roundDone(t *token, n *Node, id string) error {
 		}
 		over = truthy(v)
 	}
+	x.lift(id, "")
 	delete(x.st.Scopes, id)
 	if over {
 		return x.loopDone(t, n)
@@ -997,6 +1112,16 @@ func (x *running) end(t *token, n *Node) error {
 		if stays, err := x.escalate(t, n); !stays || err != nil {
 			return err
 		}
+	case n.event(kindCompensate):
+		return x.undo(t, n.Event.Name)
+	case n.event(kindCancel):
+		x.deafen(t.Scope)
+		for _, o := range x.st.in(t.Scope) {
+			if o != t {
+				x.remove(o)
+			}
+		}
+		return x.undo(t, "")
 	case n.event(kindTerminate):
 		scope := t.Scope
 		x.clear(scope)
@@ -1131,7 +1256,7 @@ func (x *running) within(scope string) (parent string, is bool) {
 		return "", true
 	}
 	owner := x.st.token(x.st.Scopes[scope].Owner)
-	if owner == nil || owner.Loop != nil {
+	if owner == nil || owner.Loop != nil || owner.For == forUndo {
 		return "", false
 	}
 	return owner.Node, true
@@ -1233,7 +1358,7 @@ func (x *running) stuck(t *token, err error) {
 	if t.Work != "" {
 		x.effects = append(x.effects, effect{kind: "drop", token: t.ID, work: t.Work})
 	}
-	t.For, t.Work, t.Error, t.Loop = forRepair, "", cut(strings.TrimSpace(err.Error()), 500), nil
+	t.For, t.Work, t.Error, t.Loop, t.Undo = forRepair, "", cut(strings.TrimSpace(err.Error()), 500), nil, nil
 	var e thrown
 	errors.As(err, &e)
 	x.log(t.Node, "failed", map[string]any{"code": e.Code})

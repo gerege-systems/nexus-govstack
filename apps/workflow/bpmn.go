@@ -268,7 +268,7 @@ func (r *reading) inside(e *element, parent string) {
 			r.add(&Node{ID: k.attr("id"), Type: k.name, Name: k.attr("name"), Parent: parent})
 		default:
 
-			if !slices.Contains(activities, k.name) && !slices.Contains(events, k.name) && !slices.Contains(gateways, k.name) {
+			if k.name != "transaction" && !slices.Contains(activities, k.name) && !slices.Contains(events, k.name) && !slices.Contains(gateways, k.name) {
 				r.unknown = append(r.unknown, k.name)
 				continue
 			}
@@ -280,6 +280,13 @@ func (r *reading) inside(e *element, parent string) {
 func (r *reading) node(e *element, parent string) {
 	n := &Node{ID: e.attr("id"), Type: e.name, Name: e.attr("name"), Parent: parent, AttachedTo: local(e.attr("attachedToRef")), KeepsRunning: e.attr("cancelActivity") == "false" || e.attr("isInterrupting") == "false" && r.byEvent[parent], ByEvent: e.attr("triggeredByEvent") == "true",
 		Default: local(e.attr("default")), Script: strings.TrimSpace(e.inner(nsBPMN, "script")), Calls: local(e.attr("calledElement"))}
+	n.Undoes = e.attr("isForCompensation") == "true"
+	if e.name == "transaction" {
+		n.Type, n.Transaction = "subProcess", true
+		if method := e.attr("method"); method != "" && method != "##Compensate" {
+			r.unknown = append(r.unknown, "a transaction by "+method)
+		}
+	}
 	own := e.one(nsBPMN, "extensionElements")
 	r.add(n)
 	for _, k := range e.kids {
@@ -300,7 +307,12 @@ func (r *reading) node(e *element, parent string) {
 			n.Event.Name = k.attr("name")
 		case kindCondition:
 			n.Event.When = k.inner(nsBPMN, "condition")
-		case kindTerminate:
+		case kindCompensate:
+			n.Event.Name = local(k.attr("activityRef"))
+			if k.attr("waitForCompletion") == "false" {
+				r.unknown = append(r.unknown, "a compensation that is not waited for")
+			}
+		case kindTerminate, kindCancel:
 		default:
 			r.unknown = append(r.unknown, k.name)
 		}
@@ -330,7 +342,7 @@ func (r *reading) node(e *element, parent string) {
 		}
 	}
 	r.ours(own, n)
-	if e.name == "subProcess" {
+	if n.Type == "subProcess" {
 		r.byEvent[n.ID] = n.ByEvent
 		r.inside(e, n.ID)
 	}
@@ -605,7 +617,7 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	} else if n.KeepsRunning {
 		pairs = append(pairs, "cancelActivity", "false")
 	}
-	pairs = append(pairs, "triggeredByEvent", yes(n.ByEvent))
+	pairs = append(pairs, "triggeredByEvent", yes(n.ByEvent), "isForCompensation", yes(n.Undoes))
 	if n.Type == "scriptTask" {
 		pairs = append(pairs, "scriptFormat", "javascript")
 	}
@@ -616,7 +628,11 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	if n.Type == "sendTask" || n.Type == "receiveTask" {
 		pairs = append(pairs, "messageRef", ref)
 	}
-	w.begin("bpmn:"+n.Type, pairs...)
+	name := n.Type
+	if n.Transaction {
+		name = "transaction"
+	}
+	w.begin("bpmn:"+name, pairs...)
 	writeOurs(w, n)
 	for _, f := range m.in[n.ID] {
 		w.text("bpmn:incoming", f.ID)
@@ -646,8 +662,10 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 			w.text("bpmn:timeDuration", e.After)
 			w.text("bpmn:timeCycle", e.Every)
 			w.end()
-		case kindTerminate:
+		case kindTerminate, kindCancel:
 			w.leaf(name)
+		case kindCompensate:
+			w.leaf(name, "activityRef", e.Name)
 		case kindLink:
 			w.leaf(name, "name", e.Name)
 		case kindCondition:

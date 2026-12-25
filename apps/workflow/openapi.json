@@ -4014,13 +4014,18 @@
               "timer",
               "message",
               "signal",
+              "conditional",
               "error",
+              "escalation",
+              "compensate",
+              "cancel",
+              "link",
               "terminate"
             ]
           },
           "name": {
             "type": "string",
-            "description": "Of the message or the signal; an error's code"
+            "description": "Of the message, the signal or the link; the code of an error or an escalation; the id of the activity to undo, and without one everything is undone"
           },
           "key": {
             "type": "string",
@@ -4037,6 +4042,10 @@
           "every": {
             "type": "string",
             "description": "R3/PT10M, or a cron line"
+          },
+          "when": {
+            "type": "string",
+            "description": "The expression that has to become true"
           }
         }
       },
@@ -4082,7 +4091,20 @@
             "type": "string"
           },
           "keepsRunning": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "A boundary event that does not end its activity, or the start of an event sub-process that does not end what is around that"
+          },
+          "byEvent": {
+            "type": "boolean",
+            "description": "A sub-process that its start event starts, and no arrow"
+          },
+          "transaction": {
+            "type": "boolean",
+            "description": "A sub-process that undoes what it did when it is cancelled"
+          },
+          "undoes": {
+            "type": "boolean",
+            "description": "An activity that undoes another. An association connects it with that one's compensation event"
           },
           "default": {
             "type": "string",
@@ -4188,11 +4210,28 @@
               "$ref": "#/components/schemas/Value"
             }
           },
+          "rules": {
+            "type": "array",
+            "description": "Of a business rule task: the first one that holds gives its values",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "type": "string",
+                  "description": "An expression. Without one the rule always holds"
+                },
+                "set": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Value"
+                  }
+                }
+              }
+            }
+          },
           "loop": {
             "type": "object",
-            "required": [
-              "over"
-            ],
             "properties": {
               "over": {
                 "type": "string",
@@ -4212,8 +4251,22 @@
               },
               "until": {
                 "type": "string"
+              },
+              "while": {
+                "type": "string",
+                "description": "Instead of a list: an expression, looked at after each round"
+              },
+              "first": {
+                "type": "boolean",
+                "description": "The condition is looked at before the first round too"
+              },
+              "most": {
+                "type": "integer",
+                "description": "How many rounds there are at most",
+                "maximum": 1000
               }
-            }
+            },
+            "description": "Over a list, or on as long as a condition holds"
           }
         }
       },
@@ -4724,6 +4777,7 @@
                     "call",
                     "child",
                     "scope",
+                    "undo",
                     "repair"
                   ]
                 },
