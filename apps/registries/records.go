@@ -195,8 +195,11 @@ type use struct {
 	root    *Field
 	filters []*Filter
 	own     []byte
-	open    bool // show secrets
+	by      map[string]any // by which right, for the log
+	staff   bool           // a system uses it for whoever it says is there
+	open    bool           // show secrets
 	vault   *vault
+	scripts *scripting
 	input   input
 }
 
@@ -206,6 +209,8 @@ type input struct {
 	Write *content `json:"write"`
 	// ID is for copies of services that have it in their path.
 	ID string `json:"id"`
+	// Records are the ones to delete, by their numbers.
+	Records []string `json:"records"`
 }
 
 type content struct {
@@ -228,6 +233,32 @@ func (g *registries) custom(r request) (any, error) {
 }
 
 func (g *registries) serve(r request, name string) (any, error) {
+	out, id, err := g.serveOnce(r, name)
+	var needed needsConsent
+	if errors.As(err, &needed) {
+		if err = g.askConsent(&r, needed.agreement); err == nil {
+			out, id, err = g.serveOnce(r, name)
+		}
+		if errors.As(err, &needed) { // of another agreement: one request has one consent
+			err = errNoConsent
+		}
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "57014" {
+		err = problem{status: http.StatusUnprocessableEntity, code: "TOO_SLOW", message: "the search takes too long: ask for less"}
+	}
+	if id != 0 {
+		if _, err := g.DB().Exec(context.WithoutCancel(r.Context()), `INSERT INTO usage (database_id, service, day, calls, refused) VALUES ($1, $2, current_date, 1, $3)
+			ON CONFLICT (database_id, service, day) DO UPDATE SET calls = usage.calls + 1, refused = usage.refused + $3`, id, name, map[bool]int{true: 1}[err != nil]); err != nil {
+			return nil, err
+		}
+	}
+	return out, err
+}
+
+// serveOnce uses a service in one transaction, and also says which database it
+// was of.
+func (g *registries) serveOnce(r request, name string) (any, int64, error) {
 	var out any
 	var id int64
 	err := pgx.BeginFunc(r.Context(), g.DB(), func(tx pgx.Tx) error {
@@ -244,17 +275,7 @@ func (g *registries) serve(r request, name string) (any, error) {
 		out, err = g.run(u)
 		return err
 	})
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "57014" {
-		err = problem{status: http.StatusUnprocessableEntity, code: "TOO_SLOW", message: "the search takes too long: ask for less"}
-	}
-	if id != 0 {
-		if _, err := g.DB().Exec(context.WithoutCancel(r.Context()), `INSERT INTO usage (database_id, service, day, calls, refused) VALUES ($1, $2, current_date, 1, $3)
-			ON CONFLICT (database_id, service, day) DO UPDATE SET calls = usage.calls + 1, refused = usage.refused + $3`, id, name, map[bool]int{true: 1}[err != nil]); err != nil {
-			return nil, err
-		}
-	}
-	return out, err
+	return out, id, err
 }
 
 // using finds out what a caller has of a database. The database is returned
@@ -273,13 +294,26 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 	if d == nil {
 		return nil, missing("database")
 	}
+	wanted := r.param("versionNumber")
+	if wanted == "" || r.admin && wanted == "draft" {
+		wanted = "latest"
+	}
+	return g.usingOf(r, tx, d, name, wanted)
+}
+
+// usingOf is using for a database that is at hand.
+func (g *registries) usingOf(r request, tx pgx.Tx, d *database, name, wanted string) (*use, error) {
 	a, err := g.allowed(r, tx, d, name)
 	if err != nil {
 		return nil, err
 	}
 	if a == nil {
+		subjects := append(r.known.subjects(), r.subject)
+		if id, is := strings.CutPrefix(r.subject, prefixClient); is {
+			subjects = append(subjects, prefixStaff+id)
+		}
 		var known bool
-		if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM grants WHERE database_id = $1 AND subject = $2)`, d.ID, r.subject).Scan(&known); err != nil {
+		if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM grants WHERE database_id = $1 AND subject = ANY ($2))`, d.ID, subjects).Scan(&known); err != nil {
 			return nil, err
 		}
 		switch {
@@ -290,7 +324,10 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 		}
 		return &use{d: d}, forbidden("the use of " + name + " is not granted")
 	}
-	u := &use{request: r, tx: tx, d: d}
+	u := &use{request: r, tx: tx, d: d, by: map[string]any{}, scripts: g.scripting(), staff: a.within != nil}
+	if a.Subject != r.subject {
+		u.by["grant"] = a.Subject
+	}
 	all, err := g.services(r, tx, d.ID)
 	if err != nil {
 		return u, err
@@ -303,12 +340,21 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 		return u, forbidden("anyone can only read")
 	}
 	u.service = s
-	wanted := r.param("versionNumber")
-	if wanted == "" || r.admin && wanted == "draft" {
-		wanted = "latest"
-	}
 	if u.v = d.version(wanted); u.v == nil {
 		return u, missing("version")
+	}
+	if r.about != "" {
+		// Whoever it is that asks, only what is about this person.
+		u.own = g.ownerPrint(r.about)
+	}
+	if a.Own {
+		if self := g.ownerPrint(r.person); u.own == nil {
+			u.own = self
+		} else if !bytes.Equal(u.own, self) {
+			if err := g.actsFor(u, name); err != nil {
+				return u, err
+			}
+		}
 	}
 	switch {
 	case u.v.Disabled && !r.admin:
@@ -317,21 +363,21 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 		return u, conflict("ARCHIVED", "the database is archived, and is only read")
 	case d.RequireReader && r.reader == "":
 		return u, invalid(headerReader + " says which person asks: this database requires it")
-	case d.RequireBasis && r.basis == "":
+	case d.RequireBasis && u.basis == "":
 		return u, invalid(headerBasis + " says by what right: this database requires it")
 	}
-	u.root = d.marked(u.v.Schema.root())
-	u.view = a.of(s.of(u.root, false), false)
-	if a.Subject == subjectAnyone {
-		u.view = public(u.view)
-	}
-	for _, f := range []*Filter{s.Filter, a.Filter} {
-		if f != nil {
-			u.filters = append(u.filters, f)
+	if !slices.Contains([]string{"schema", "validate", "upload"}, s.Kind) { // these show and change no record
+		for _, agreement := range a.consents() {
+			if r.consented != (consented{agreement, r.consent, r.about}) {
+				return u, needsConsent{agreement}
+			}
 		}
 	}
-	if a.Own {
-		u.own = g.ownerPrint(r.person)
+	u.root = d.marked(u.v.Schema.root())
+	u.view = a.view(s.of(u.root, false))
+	u.filters = a.filters()
+	if s.Filter != nil {
+		u.filters = append(u.filters, s.Filter)
 	}
 	if u.vault, err = g.vault(d.ID, d.sealed); err != nil {
 		return u, err
@@ -380,8 +426,12 @@ func (g *registries) run(u *use) (any, error) {
 		return g.validateOnly(u)
 	case "delete":
 		return g.deleteOne(u)
+	case "delete-entries":
+		return g.deleteEntries(u)
 	case "archive":
 		return g.archiveOne(u)
+	case "related":
+		return g.related(u)
 	case "schema":
 		return u.view.schema(), nil
 	case "export":
@@ -880,7 +930,7 @@ func (g *registries) store(u *use, was *stored, change doc) (*stored, error) {
 	if err := readOnly(u.root, before, after, ""); err != nil {
 		return nil, err
 	}
-	if err := u.v.Schema.trigger(after, &numbering{code: u.d.Code, next: func() (n int64, err error) {
+	if err := u.v.Schema.trigger(after, &numbering{code: u.d.Code, root: u.root, scripts: u.scripts, next: func() (n int64, err error) {
 		sql := `UPDATE counters SET value = value + 1 WHERE database_id = $1 RETURNING value`
 		if u.service.Kind == "validate" {
 			sql = `SELECT value + 1 FROM counters WHERE database_id = $1`
@@ -1100,6 +1150,86 @@ func (g *registries) deleteOne(u *use) (any, error) {
 		return nil, err
 	}
 	return status{code: http.StatusNoContent}, g.remove(u, *s, 0)
+}
+
+// deleteEntries deletes the records of a query, or those whose numbers are
+// given: all of them, or none when one cannot be.
+func (g *registries) deleteEntries(u *use) (any, error) {
+	var found []stored
+	var err error
+	if u.input.Records != nil {
+		if u.input.Query != nil {
+			return nil, invalid("the records are said by query or by records, not by both")
+		}
+		found, err = g.numbered(u, u.input.Records)
+	} else {
+		found, err = g.matching(u, u.input.Query, maxEntries+1, lockWrite+" OF r")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(found) > maxEntries {
+		return nil, conflict("MANY", fmt.Sprintf("more than %d records are meant: ask for them in parts", maxEntries))
+	}
+	count := len(found)
+	// Those that link to others among them go first, and they are mostly the
+	// newer. What is still linked to waits for the next round.
+	slices.Reverse(found)
+	for len(found) > 0 {
+		var waiting []stored
+		var why error
+		for i, s := range found {
+			err := pgx.BeginFunc(u.Context(), u.tx, func(tx pgx.Tx) error {
+				one := *u
+				one.tx = tx
+				var there bool // it may have gone with another
+				if err := tx.QueryRow(u.Context(), `SELECT EXISTS (SELECT FROM records WHERE id = $1)`, s.ID).Scan(&there); err != nil || !there {
+					return err
+				}
+				return g.remove(&one, s, 0)
+			})
+			var p problem
+			switch {
+			case errors.As(err, &p) && p.code == "LINKED":
+				waiting = append(waiting, s)
+				if why == nil {
+					why = problem{status: p.status, code: p.code, message: "record " + s.ID + ": " + p.message}
+				}
+			case err != nil:
+				return nil, inEntry(i, err)
+			}
+		}
+		if len(waiting) == len(found) {
+			return nil, why
+		}
+		found = waiting
+	}
+	return map[string]any{"count": count}, nil
+}
+
+// numbered finds records by their numbers. One that is not there is an error:
+// whoever chose it should know.
+func (g *registries) numbered(u *use, numbers []string) ([]stored, error) {
+	if len(numbers) == 0 || len(numbers) > maxEntries {
+		return nil, invalid(fmt.Sprintf("records has 1 to %d numbers", maxEntries))
+	}
+	ids := make([]string, len(numbers))
+	for i, n := range numbers {
+		id, err := uuid.Parse(n)
+		if err != nil {
+			return nil, wrong(fmt.Sprintf("records/%d", i), "is a record's number, a UUID")
+		}
+		ids[i] = id.String()
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	var a args
+	conditions := append(u.where(&a), live, `r.id = ANY (`+a.add(ids)+`::uuid[])`)
+	found, err := g.find(u, a, conditions, "", len(ids), lockWrite+" OF r")
+	if err == nil && len(found) != len(ids) {
+		err = problem{status: http.StatusNotFound, code: "NOT_FOUND", message: fmt.Sprintf("%d of the %d records are not there; none was deleted", len(ids)-len(found), len(ids))}
+	}
+	return found, err
 }
 
 const maxCascade = 5

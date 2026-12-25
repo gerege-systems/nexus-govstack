@@ -5,12 +5,14 @@ go 1.26.0
 toolchain go1.26.12
 
 require (
+	github.com/dop251/goja v0.0.0-20261220122146-9812e7653544
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/xuri/excelize/v2 v2.11.1
 	go.yaml.in/yaml/v3 v3.0.6
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -18,12 +20,15 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/exaring/otelpgx v0.14.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/gerege-systems/eid-mongolia-sdk-go v0.36.1 // indirect
 	github.com/getsentry/sentry-go v0.50.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/go-sourcemap/sourcemap v2.1.3+incompatible // indirect
+	github.com/google/pprof v0.0.0-20230207041349-798e818bf904 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

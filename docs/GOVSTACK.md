@@ -89,7 +89,7 @@ GovStack зарим блокийн API тестийг нийтэлсэн. CI т�
 | Messaging | 33 тестээс 33 | Заавал байх зургаан үүрэг ажиллаж байна: [apps/messaging](../apps/messaging/README.md), [шаардлага тус бүрээр](#messaging) |
 | Consent | 4 тестээс 4 | Заавал байх үүргүүд ажиллаж байна, нэг зүйл нээлттэй: [apps/consent](../apps/consent/README.md), [шаардлага тус бүрээр](#consent) |
 | E-Signature | Нийтлээгүй | PDF, hash дээр e-ID аппаар гарын үсэг зуруулж, шалгаж байна. Тусгай төхөөрөмж дэх нэг удаагийн түлхүүр энд байхгүй: [apps/esignature](../apps/esignature/README.md), [шаардлага тус бүрээр](#e-signature) |
-| Registries | 57 тестээс 48 | Бүртгэл, хувилбар, эрх, түүх, солилцоо ажиллаж байна. Хүмүүсийн үүрэг, бүлэг байхгүй: [apps/registries](../apps/registries/README.md), [шаардлага тус бүрээр, мөн ес яагаад давахгүй нь](#registries) |
+| Registries | 57 тестээс 48 | Бүртгэл, хувилбар, эрх, харилцаа, түүх, солилцоо ажиллаж байна. Хадгалалт үргэлж PostgreSQL: [apps/registries](../apps/registries/README.md), [шаардлага тус бүрээр, мөн ес яагаад давахгүй нь](#registries) |
 | Workflow | 18 тестээс 6 | Процессыг BPMN-ээр зурж, хүн, өөр систем, мессеж, цагтай нь ажиллуулна. BPMN-ийн ховор зарим элемент байхгүй: [apps/workflow](../apps/workflow/README.md), [шаардлага тус бүрээр, мөн 12 яагаад давах боломжгүй нь](#workflow) |
 | Registration | 49 тестээс 43 | Үйлчилгээг кодгүй зохион бүтээж, порталаар өргөдөл авч, шийдвэрлэж, шалгаж болох гэрчилгээ олгоно: [apps/registration](../apps/registration/README.md), [шаардлага тус бүрээр, мөн зургаа нь яагаад давдаггүй нь](#registration) |
 
@@ -220,17 +220,17 @@ eidmongolia.mn болон түүний цагийн тэмдгийн серве�
 ### Registries
 
 [Digital Registries тодорхойлолтын](https://github.com/GovStackWorkingGroup/bb-digital-registries/blob/main/spec/6-functional-requirements.md) шаардлагууд ба
-нотолгоо. Тестүүд `apps/registries/registries_test.go`-д бий. "Блокийн хуудас" нь аналистын хуудас
-бөгөөд түүнийг хөтөч дээр скриптээр туршсан, CI-д ажилладаггүй.
+нотолгоо. Тестүүд `apps/registries`-д бий. "Блокийн хуудас" нь аналистын хуудас бөгөөд түүнийг
+скриптээр туршсан, CI-д ажилладаггүй.
 
 | Шаардлага | Байдал | Нотолгоо |
 | --- | --- | --- |
 | DRS-1 Бүртгэл үүсгэх: нэр, код, схем, тайлбар мэдээлэл, төлөв | Хэсэгчлэн | `TestGovStacksDatabaseAPI`, `TestStatisticsDocumentAndRetention`. Хадгалалт үргэлж PostgreSQL: мөр, багана, баримтын сангаас сонгохгүй |
-| DRS-2 Олон бүртгэл, талбараар холбох, бичлэгээс холбоотой руу нь үсрэх | Хэсэгчлэн | `TestLinksHold`. Блокийн хуудас. Олноос олонд холбогдох граф байхгүй |
+| DRS-2 Олон бүртгэл, талбараар холбох, бичлэгээс холбоотой руу нь үсрэх | Хангасан | `TestLinksHold`, `TestRelationsAreFollowed`, `TestRelationsShowWhatIsGranted`. Блокийн хуудас. Олноос олонд холбох харилцаа нь өөрийн талбартай тусдаа бүртгэлийн бичлэг болно |
 | DRS-3 Талбарын төрлүүд, жагсаалт, бүлэг, файл, каталогтой нь | Хангасан | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`, `TestFiles` |
 | DRS-4 Нийтлэх, хувилбар, хуучин хувилбар нэг өгөгдөл дээр, юу эвдрэх | Хангасан | `TestASchemaGrows` |
-| DRS-5, 31 Бүртгэл бүрд API: үйлчилгээг нуух, устгах, хуулах, хязгаарлах | Хэсэгчлэн | `TestACallerSeesOnlyWhatWasGranted`. Олон бичлэгийг нэг дор үүсгэж, өөрчилж болно. Устгах нь нэг нэгээр |
-| DRS-6 Үйлчилгээ, бичлэг, талбараар, нөхцөлтэй эрх | Хэсэгчлэн | `TestACallerSeesOnlyWhatWasGranted`, `TestAPersonSeesTheirOwn`. Доор үзнэ үү |
+| DRS-5, 31 Бүртгэл бүрд API: үйлчилгээг нуух, устгах, хуулах, хязгаарлах | Хангасан | `TestACallerSeesOnlyWhatWasGranted`, `TestManyAreDeletedOrNone` |
+| DRS-6 Үйлчилгээ, бичлэг, талбараар, нөхцөлтэй эрх | Хэсэгчлэн | `TestACallerSeesOnlyWhatWasGranted`, `TestAPersonSeesTheirOwn`, `TestARoleIsGivenForManyDatabases`, `TestStaffHaveTheirOwnRights`, `TestMembersOfTheWorkspace`, `TestSomebodyActsForAnother`, `TestAConsentIsCheckedEachTime`. Доор үзнэ үү |
 | DRS-7 Бүх үйлдэл логт, хайж болно, гинжтэй | Хангасан | `TestTheLogIsAChain` |
 | DRS-8, 35, 37 Иргэний мэдээллийг хэн уншсан, иргэнд өөрт нь ч | Хангасан | `TestAPersonSeesTheirOwn` |
 | DRS-9 Бүртгэлийн харагдац, нээлттэй өгөгдөл болгож (заавал биш) | Хангасан | `TestACallerSeesOnlyWhatWasGranted` |
@@ -239,23 +239,23 @@ eidmongolia.mn болон түүний цагийн тэмдгийн серве�
 | DRS-13, 14 Хувийн мэдээлэл, эзнийг нь тэмдэглэх (заавал биш) | Хангасан | `TestAPersonSeesTheirOwn` |
 | DRS-15, 18 Нууц талбар, бүртгэлийн өөрийн түлхүүрээр шифрлэсэн | Хангасан | `TestSecretsAreForTheKey` |
 | DRS-16, 21 Схем, бичлэг, баримт, өөрчлөлт, уншсан хүнийг харах | Хангасан | `TestTheLogIsAChain`, `TestFiles`. Блокийн хуудас |
-| DRS-17 Талбарын шинж, триггер | Хэсэгчлэн | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`. Триггерт JavaScript ажиллуулахгүй |
+| DRS-17 Талбарын шинж, триггер | Хангасан | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`, `TestATriggerRunsAScript`. JavaScript-ийг блокт тусгайлан асаасан үед л ажиллуулна |
 | DRS-19 Бүртгэл хооронд, бусад системтэй автомат солилцоо | Хангасан | `TestAutomations` |
 | DRS-20 Схемийн загвар (заавал биш) | Хэсэгчлэн | `TestASchemaGrows`. Схемийг хуулж, оруулж болно. Загварын дэлгүүр байхгүй |
 | DRS-22, 23 Хүснэгтэд, бичлэг дээр засах, хайх, шүүх, эрэмбэлэх | Хангасан | `TestAListIsSearched`. Блокийн хуудас |
 | DRS-24, 25 Импорт, экспорт | Хангасан | `TestImportAndExport`. Хүснэгт нь XLSX, хуучин XLS биш |
-| DRS-27 Бичлэгийг холбоосоор хуваалцах | Хэсэгчлэн | `TestSharedLinks`. Сонгосон талбар, хугацаатай. Доор үзнэ үү |
+| DRS-27 Бичлэгийг холбоосоор хуваалцах | Хангасан | `TestSharedLinks`, `TestSharedLinksForSome`. И-мэйлээр биш, аюулгүй хаягаар: тодорхойлолт хоёрын аль нэгийг шаарддаг. Хуудсыг зөвхөн үзэх тул усан тэмдэг нь хуудсан дээрээ байна |
 | DRS-28, 29, 30, 32 Бүртгэлийг API-аар үүсгэх, нийтлэх, унших | Хангасан | `TestGovStacksDatabaseAPI`, `TestASchemaGrows` |
 | DRS-33 Нээлттэй API-аар үүсгэх, унших, өөрчлөх, устгах, хайх | Хангасан | `TestARecordIsWrittenAndFound`, `TestAListIsSearched` |
 | DRS-34 API бүрийн тайлбар, талбар, жишээтэй нь | Хангасан | `TestStatisticsDocumentAndRetention`, `TestTheOpenAPIDocumentIsTheRoutes` |
 
 Хангаагүй:
 
-- 6: эрхийг түлхүүрт, нэвтэрсэн бүх хүнд, эсвэл хэн бүхэнд олгоно. Үүрэг, хүмүүсийн бүлэг, блок дээр
-  тусдаа эрхтэй хүн, өөр хүний өмнөөс үйлдэх (асран хамгаалагч), эрхийн загвар байхгүй. Зөвшөөрлийн
-  дугаарыг хадгалах ба Consent блокоос шалгахгүй.
-- 27: зөвшөөрөл эсвэл үүрэг шаарддаг холбоос, имэйлээр илгээх, QR код, усан тэмдэг.
-- 5: олон бичлэгийг нэг хүсэлтээр устгах.
+- 1: мөр, багана, баримтын сангаас сонгох. Бүртгэл бүр PostgreSQL-д, бүхэлдээ индекстэй баримт
+  хэлбэрээр хадгалагдана.
+- 6: бүртгэлийг удирдах эрх нь түлхүүрт эсвэл блокийн админд байна. Хүн, бүлэгт бичлэгийн эрх олгож
+  болох ба бүртгэлийг өөрийг нь удирдуулахгүй.
+- 20: схемийн загварын дэлгүүр. Заавал биш.
 
 GovStack-ийн ес тест давахгүй:
 

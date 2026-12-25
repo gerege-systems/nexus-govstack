@@ -2,7 +2,7 @@
 import { api, area, button, check, dialog, h, inOrder, input, labelled, many, parsed, save, say, select, sure, table, cells, when } from './ui.js';
 import { actionNames, logHeads, logRow } from './records.js';
 
-const services = {
+export const services = {
   'data-list': 'Хайх, жагсаах',
   'data-read': 'Нэгийг унших',
   'data-exists': 'Байгаа эсэхийг асуух',
@@ -14,15 +14,20 @@ const services = {
   'data-update-or-create': 'Өөрчлөх, эсвэл нэмэх',
   'data-validate': 'Бичихгүйгээр шалгах',
   'data-delete': 'Устгах',
+  'data-delete-entries': 'Олныг устгах',
   'data-archive': 'Архивлах',
+  'data-related': 'Харилцааг харах',
   'data-schema': 'Талбаруудыг харах',
   'data-export': 'Файлаар татах',
   'data-upload': 'Файл илгээх',
   'data-download': 'Файл татах',
 };
-const serviceText = (name) => ({ '*': 'бүх үйлчилгээ', manage: 'бүртгэлийг удирдах' })[name] || services[name] || name;
+export const serviceText = (name) => ({ '*': 'бүх үйлчилгээ', manage: 'бүртгэлийг удирдах' })[name] || services[name] || name;
 
-const subjectText = (g) => ({ people: 'Иргэн өөрөө', anyone: 'Хүн бүр' })[g.subject] || g.name || g.subject;
+const holders = { client: 'систем', staff: 'системийн ажилтнууд', person: 'хүн', group: 'бүлэг' };
+const subjectText = (g) => ({ people: 'Иргэн өөрөө', anyone: 'Хүн бүр' })[g.subject] || `${g.name || g.subject} (${holders[g.subject.split(':')[0]]})`;
+
+const mandateKinds = { guardian: 'асран хамгаалагч', parent: 'эцэг эх', representative: 'төлөөлөгч' };
 
 const at = (d) => `/v1/databases/${encodeURIComponent(d.code)}`;
 
@@ -57,12 +62,25 @@ function limits(d, now = {}) {
 }
 
 export async function accessView(view, d, go) {
-  const [{ grants }, { services: list }, { keys }] = await Promise.all([api(`${at(d)}/grants`), api(`${at(d)}/services`), api('/admin/keys')]);
+  const [{ grants }, { services: list }, { keys }, { Resources: people }, { Resources: groups }, { roles }, { mandates }] = await Promise.all([
+    api(`${at(d)}/grants`),
+    api(`${at(d)}/services`),
+    api('/admin/keys'),
+    api('/scim/v2/Users?count=200'),
+    api('/scim/v2/Groups?count=200'),
+    api('/v1/roles'),
+    api(`${at(d)}/mandates`),
+  ]);
 
   const editGrant = (g) => {
+    const working = keys.filter((k) => !k.revoked_at);
     const who = select(
       [
-        ...keys.filter((k) => !k.revoked_at).map((k) => [`client:${k.id}`, k.name]),
+        ...working.map((k) => [`client:${k.id}`, k.name]),
+        ...groups.map((x) => [`group:${x.id}`, `${x.displayName} (бүлэг)`]),
+        ...people.map((x) => [`person:${x.id}`, `${x.displayName || x.userName} (хүн)`]),
+        ...working.map((k) => [`staff:${k.id}`, `${k.name}: ажилтнууд нь өөрсдийн эрхээр`]),
+        ...(g && !g.name ? [[g.subject, g.subject]] : []),
         ['people', 'Иргэн өөрөө (иргэний үнэмлэхээр нэвтэрсэн)'],
         ...(d.classification === 'open' ? [['anyone', 'Хүн бүр, түлхүүргүй']] : []),
       ],
@@ -74,11 +92,31 @@ export async function accessView(view, d, go) {
       [['*', 'Бүх үйлчилгээ'], ...list.map((s) => [s.name, serviceText(s.name)]), ['manage', 'Бүртгэлийг удирдах']],
       g?.services || [],
     );
+    const role = select([['', 'Үйлчилгээг доороос сонгоно'], ...roles.map((r) => [r.code, r.name])], g?.role || '');
+    const pick = () => (which.el.hidden = !!role.value);
+    role.addEventListener('change', pick);
+    pick();
     const own = check(g ? g.own : true);
+    const consent = input(g?.consent);
     const part = limits(d, g);
-    dialog('Хандах эрх', [labelled('Хэнд', who), which.el, labelled('Иргэнд зөвхөн өөрийнх нь бичлэг', own), part.el], async () => {
+    const parts = [
+      labelled('Хэнд', who),
+      labelled('Загвар', role),
+      which.el,
+      labelled('Иргэнд зөвхөн өөрийнх нь бичлэг', own),
+      part.el,
+      h(
+        'details',
+        {},
+        h('summary', {}, 'Зөвшөөрөл шаардах'),
+        labelled('Consent блокийн гэрээний дугаар', consent, 'Хүсэлт бүр зөвшөөрлийн дугаар, хэний тухайг хэлнэ. Зөвшөөрлөө цуцалмагц харагдахгүй.'),
+      ),
+    ];
+    dialog('Хандах эрх', parts, async () => {
       await api(`${at(d)}/grants/${encodeURIComponent(who.value)}`, 'PUT', {
-        services: which.value(),
+        services: role.value ? undefined : which.value(),
+        role: role.value || undefined,
+        consent: consent.value.trim() || undefined,
         own: who.value === 'people' && own.checked,
         ...part.value(),
       });
@@ -86,13 +124,47 @@ export async function accessView(view, d, go) {
     });
   };
 
+  const addMandate = () => {
+    const holder = input('', { required: true });
+    const person = input('', { required: true });
+    const kind = select(Object.entries(mandateKinds), 'guardian');
+    const basis = input('', { required: true });
+    const until = input('', { type: 'date' });
+    dialog(
+      'Өмнөөс нь үйлдэх эрх',
+      [
+        labelled('Үйлдэх хүний дугаар', holder),
+        labelled('Хэний өмнөөс (дугаар)', person),
+        labelled('Хэн нь', kind),
+        labelled('Үндэслэл', basis, 'Шүүхийн шийдвэр, итгэмжлэлийн дугаар. Тухайн хүн үүнийг харна.'),
+        labelled('Хүртэл', until, 'Хоосон бол хугацаагүй.'),
+      ],
+      async () => {
+        const end = until.value ? new Date(`${until.value}T23:59:59`).toISOString() : undefined;
+        const body = { holder: holder.value, person: person.value, kind: kind.value, basis: basis.value, until: end };
+        await api(`${at(d)}/mandates`, 'POST', body);
+        await go.open();
+      },
+    );
+  };
+
   const editService = (s) => {
     const name = input(s?.name, { required: true, disabled: !!s, pattern: '[a-z][a-z0-9\\-]{1,59}' });
     const kind = select(
-      ['list', 'read', 'exists', 'create', 'create-entries', 'update', 'update-entries', 'update-or-create', 'validate', 'delete', 'archive'].map((k) => [
-        k,
-        serviceText(`data-${k}`),
-      ]),
+      [
+        'list',
+        'read',
+        'exists',
+        'create',
+        'create-entries',
+        'update',
+        'update-entries',
+        'update-or-create',
+        'validate',
+        'delete',
+        'delete-entries',
+        'archive',
+      ].map((k) => [k, serviceText(`data-${k}`)]),
       s?.kind || 'list',
     );
     const visible = check(s ? s.visible : true);
@@ -125,9 +197,9 @@ export async function accessView(view, d, go) {
       grants.map((g) =>
         cells(
           button(subjectText(g), () => editGrant(g), 'link'),
-          g.services.map(serviceText).join(', '),
+          (g.role ? `${roles.find((r) => r.code === g.role)?.name || g.role}: ` : '') + g.services.map(serviceText).join(', '),
           (g.fields ? g.fields.join(', ') : 'бүгд') + (g.masked.length ? `. Далдалсан: ${g.masked.join(', ')}` : ''),
-          g.own ? 'өөрийнх нь' : g.filter ? JSON.stringify(g.filter) : 'бүгд',
+          (g.own ? 'өөрийнх нь' : g.filter ? JSON.stringify(g.filter) : 'бүгд') + (g.consent ? `. Зөвшөөрөлтэй нь (гэрээ ${g.consent})` : ''),
           sure('Хасах', async () => {
             await api(`${at(d)}/grants/${encodeURIComponent(g.subject)}`, 'DELETE');
             await go.open();
@@ -135,6 +207,24 @@ export async function accessView(view, d, go) {
         ),
       ),
       'Хандах эрх',
+    ),
+    h('div', { className: 'row' }, h('h3', {}, 'Өмнөөс нь үйлдэх'), button('Нэмэх', addMandate, 'main')),
+    h('p', { className: 'hint' }, 'Асран хамгаалагч, төлөөлөгч нь өөр хүний бичлэгийг тэр хүний эрхийн хүрээнд ашиглана.'),
+    table(
+      ['Хэн', 'Хэний өмнөөс', 'Үндэслэл', 'Хүртэл', ''],
+      mandates.map((m) =>
+        cells(
+          m.holder,
+          m.person,
+          `${mandateKinds[m.kind]}: ${m.basis}`,
+          when(m.until) || 'хугацаагүй',
+          sure('Хасах', async () => {
+            await api(`${at(d)}/mandates/${m.id}`, 'DELETE');
+            await go.open();
+          }),
+        ),
+      ),
+      'Өмнөөс нь үйлдэх эрх',
     ),
     h(
       'div',
@@ -247,7 +337,7 @@ export async function exchangeView(view, d, go) {
       shares.map((s) =>
         cells(
           s.fields.join(', '),
-          s.note,
+          [s.note, s.openers && 'зөвхөн сонгосон хүмүүст', s.consent && 'зөвшөөрөлтэй үед'].filter(Boolean).join('. '),
           s.createdBy,
           when(s.expiresAt),
           String(s.opened),
@@ -294,7 +384,7 @@ export async function logView(view, d) {
       button('Логийг шалгах', async () => {
         let valid = true;
         let checked = 0;
-        for (let next = ''; ; ) {
+        for (let next = ''; ;) {
           const o = await api(`/v1/log/verify${next}`);
           valid &&= o.valid;
           checked += o.checked;

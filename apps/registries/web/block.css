@@ -23,3 +23,9 @@ dialog {
 dialog h2 {
   margin-top: 0;
 }
+.qr {
+  display: block;
+  width: 12rem;
+  height: 12rem;
+  margin: 1rem 0;
+}

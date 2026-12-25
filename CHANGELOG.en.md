@@ -18,6 +18,11 @@ What changes for people who run the platform or call its API. Versions follow
   addresses through has to let this one through.
 - Workflow runs more of BPMN: business rule tasks, event sub-processes, transactions, compensation,
   loops by a condition, and the events conditional, link and escalation.
+- Digital Registries gives rights to people, groups, the staff of a system and roles, and can ask
+  the Consent block each time (`CONSENT_URL`, `CONSENT_KEY`). It relates records many to many, deletes many at
+  once, shares links for some people only and with a QR code, and runs JavaScript in triggers where
+  `REGISTRIES_SCRIPTS=1`. One migration, which the previous release works with: it lets nobody in by
+  the new kinds of rights and links.
 
 Faults that a review of the platform and every block found, put right. Please
 read this before upgrading; the lines marked **check** need something from the

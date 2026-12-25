@@ -43,6 +43,19 @@ func (r request) entry(database int64, action string, detail map[string]any) ent
 	return entry{caller: r.caller, database: database, action: action, detail: detail}
 }
 
+// entry says also by which right a database was used, when it was not a right of
+// the system's own.
+func (u *use) entry(database int64, action string, detail map[string]any) entry {
+	if len(u.by) > 0 {
+		detail = maps.Clone(detail)
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		maps.Copy(detail, u.by)
+	}
+	return u.request.entry(database, action, detail)
+}
+
 // changed notes the fields that a write changed: compared in plain, and kept as
 // the record keeps them.
 func (e *entry) changed(group *Field, before, after, was, is doc) {
@@ -129,9 +142,9 @@ func (g *registries) wasRead(u *use, action string, records []string, fields []i
 		fields = []int{}
 	}
 	readerPrint, reader := g.whoReads(u.caller)
-	_, err := u.tx.Exec(u.Context(), `INSERT INTO log (database_id, record_id, owners, action, service, actor, actor_name, reader_print, reader_sealed, institution, basis, consent, fields)
-		SELECT $1, r.id, r.owners, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 FROM records r WHERE r.id = ANY ($2::uuid[]) ORDER BY r.seq`,
-		u.d.ID, records, action, u.service.Name, u.actor, u.name, readerPrint, reader, u.institution, u.basis, u.consent, fields)
+	_, err := u.tx.Exec(u.Context(), `INSERT INTO log (database_id, record_id, owners, action, service, actor, actor_name, reader_print, reader_sealed, institution, basis, consent, fields, detail)
+		SELECT $1, r.id, r.owners, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 FROM records r WHERE r.id = ANY ($2::uuid[]) ORDER BY r.seq`,
+		u.d.ID, records, action, u.service.Name, u.actor, u.name, readerPrint, reader, u.institution, u.basis, u.consent, fields, encode(u.entry(0, "", map[string]any{}).detail))
 	return err
 }
 
@@ -139,10 +152,10 @@ func (g *registries) wasRead(u *use, action string, records []string, fields []i
 // says which record, and nothing of what is in it. So one of a record is not
 // for who reads only by a service that is for some of them.
 func (g *registries) tell(ctx context.Context, tx pgx.Tx, database int64, event string, data any) error {
-	rows, err := tx.Query(ctx, `SELECT substr(subject, 8) FROM grants WHERE database_id = $1 AND subject LIKE 'client:%' AND filter IS NULL
+	rows, err := tx.Query(ctx, `SELECT substr(subject, 8) FROM `+rights+` WHERE database_id = $1 AND subject LIKE 'client:%' AND filter IS NULL AND consent = ''
 		AND services && '{*,manage,data-read,data-list}' AND ($2 OR 'manage' = ANY (services) OR EXISTS (
 			SELECT FROM unnest('{data-read,data-list}'::text[]) k (reads) LEFT JOIN services s ON s.database_id = $1 AND s.name = reads
-			WHERE grants.services && ARRAY[reads, '*'] AND (s.name IS NULL OR s.visible AND NOT s.deleted AND s.filter IS NULL)))`, database, event != eventRecord)
+			WHERE g.services && ARRAY[reads, '*'] AND (s.name IS NULL OR s.visible AND NOT s.deleted AND s.filter IS NULL)))`, database, event != eventRecord)
 	if err != nil {
 		return err
 	}

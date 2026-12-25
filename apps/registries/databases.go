@@ -529,6 +529,9 @@ func (g *registries) publish(r request) (any, error) {
 		if err := g.linksExist(r, tx, d); err != nil {
 			return err
 		}
+		if !g.scripts && d.draft.scripted() {
+			return errNoScripts
+		}
 		if d.sealed == nil && slices.ContainsFunc(slices.Collect(valuesOf(d.draft.byID())), func(p placed) bool { return p.Secret }) {
 			return conflict("NO_KEY", "the schema has secret fields: give the database an encryption key first")
 		}
@@ -605,7 +608,8 @@ func (g *registries) linksExist(r request, tx pgx.Tx, d *database) error {
 
 // mayLink reports whether a caller may link to a field of another database. A
 // link tells of every record there whether it has a value, so it is for who
-// may ask that: with data-exists, of the field in full, and without a filter.
+// may ask that: with data-exists, of the field in full, without a filter, and
+// not only for a person who is there or with a consent.
 func (g *registries) mayLink(r request, tx pgx.Tx, to *database, field string) (bool, error) {
 	if a, err := g.allowed(r, tx, to, serviceManage); err != nil || a != nil {
 		return a != nil, err
@@ -615,17 +619,17 @@ func (g *registries) mayLink(r request, tx pgx.Tx, to *database, field string) (
 	if err != nil || a == nil {
 		return false, err
 	}
+	// The link stays when nobody is there any more, or a consent was taken back.
+	if a.Own || a.within != nil || len(a.consents()) > 0 {
+		return false, nil
+	}
 	all, err := g.services(r, tx, to.ID)
 	if err != nil {
 		return false, err
 	}
 	s := all[name]
-	view := a.of(s.of(to.marked(to.latest().Schema.root()), false), false)
-	if a.Subject == subjectAnyone {
-		view = public(view)
-	}
-	_, f := (&Schema{Properties: view.Properties}).find(field)
-	return !s.Deleted && s.Visible && s.Filter == nil && a.Filter == nil && f != nil && !f.masked && !f.Secret, nil
+	_, f := (&Schema{Properties: a.view(s.of(to.marked(to.latest().Schema.root()), false)).Properties}).find(field)
+	return !s.Deleted && s.Visible && s.Filter == nil && len(a.filters()) == 0 && f != nil && !f.masked && !f.Secret, nil
 }
 
 func (g *registries) archiveDatabase(r request) (any, error) {
