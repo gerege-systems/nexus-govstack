@@ -1513,3 +1513,30 @@ func TestThePortalOfAnotherDoesNotSeeWhatTheOfficeKeeps(t *testing.T) {
 	}
 	w.as(portal, nil, 200, "GET", links[0].(string), "")
 }
+
+func TestARoleThatCorrectsStaysWithItsRegistrations(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) { s.role("registrar").Edits = true })
+	id := w.draft("a")
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	front := "/v1/work/tasks/" + w.task("front")
+	w.person("front@example.mn", 200, "POST", front+"/cash", `{"receipt":"R1"}`)
+	w.person("front@example.mn", 200, "POST", front+"/decision", `{"decision":"approved"}`)
+	registrar := "/v1/work/tasks/" + w.task("registrar")
+	document := func(kind string) (out string) {
+		t.Helper()
+		if err := w.DB().QueryRow(context.Background(), `SELECT id FROM documents WHERE application_id = $1 AND document = $2`, id, kind).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	// The lease and the health book are for the food permit, which is the inspector's.
+	w.person("registrar@example.mn", 403, "POST", registrar+"/documents", upload("lease", "x.pdf", pdf))
+	w.person("registrar@example.mn", 403, "DELETE", registrar+"/documents/"+document("lease"), "")
+	w.person("registrar@example.mn", 404, "POST", registrar+"/originals/health", `{"seen":true}`)
+	w.person("registrar@example.mn", 200, "POST", registrar+"/originals/charter", `{"seen":true}`)
+	w.person("registrar@example.mn", 200, "POST", registrar+"/documents", upload("charter", "x.pdf", pdf))
+	w.person("registrar@example.mn", 200, "DELETE", registrar+"/documents/"+document("charter"), "")
+	w.person("inspector@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("inspector")+"/originals/health", `{"seen":true}`)
+}

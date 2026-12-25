@@ -343,6 +343,22 @@ type paperNeed struct {
 	Signed   bool     `json:"signed"` // it has to be put there signed
 }
 
+// about are the registrations that ask for a document, or give it.
+func (s *Service) about(document string) []string {
+	var out []string
+	for _, x := range s.Registrations {
+		if slices.ContainsFunc(x.Documents, func(n *Need) bool { return n.Document == document }) || slices.ContainsFunc(x.Results, func(r *Result) bool { return r.Document == document }) {
+			out = append(out, x.ID)
+		}
+	}
+	return out
+}
+
+// adds is whether it is for a role to put a document there.
+func (o *Role) adds(document string) bool {
+	return slices.ContainsFunc(o.Documents, func(n *Need) bool { return n.Document == document })
+}
+
 // papers are the documents that a role sees, and those that it needs.
 func (g *registration) papers(r request, db querier, d *desk, st *State) ([]*document, []paperNeed, error) {
 	s := d.a.service
@@ -350,19 +366,9 @@ func (g *registration) papers(r request, db querier, d *desk, st *State) ([]*doc
 	if err != nil {
 		return nil, nil, err
 	}
-	// Who asks for each document, or gives it.
-	of := map[string][]string{}
-	for _, x := range s.Registrations {
-		for _, n := range x.Documents {
-			of[n.Document] = append(of[n.Document], x.ID)
-		}
-		for _, n := range x.Results {
-			of[n.Document] = append(of[n.Document], x.ID)
-		}
-	}
 	there := map[string]*document{}
 	all = slices.DeleteFunc(all, func(x *document) bool {
-		if !d.role.concerns(of[x.Document]) {
+		if !d.role.concerns(s.about(x.Document)) {
 			return true
 		}
 		there[x.Document] = x
@@ -565,7 +571,7 @@ func (g *registration) addToTask(r request) (any, error) {
 			}
 			return conflict("NO_RESULT", "this applicant does not get that")
 		}
-		if !d.role.Edits && !slices.ContainsFunc(d.role.Documents, func(n *Need) bool { return n.Document == f.Document }) {
+		if !d.role.adds(f.Document) && (!d.role.Edits || !d.role.concerns(d.a.service.about(f.Document))) {
 			return forbidden("this role does not add that document")
 		}
 		if _, err := g.add(r.Context(), tx, d.a, f, true, r.By); err != nil {
@@ -584,7 +590,7 @@ func (g *registration) removeFromTask(r request) (any, error) {
 		if len(all) == 0 {
 			return missing("document")
 		}
-		if !d.role.Edits && !slices.ContainsFunc(d.role.Documents, func(n *Need) bool { return n.Document == all[0].Document }) {
+		if !d.role.adds(all[0].Document) && (!d.role.Edits || !d.role.concerns(d.a.service.about(all[0].Document))) {
 			return forbidden("this role does not take documents away")
 		}
 		if _, err := tx.Exec(r.Context(), `DELETE FROM documents WHERE id = $1`, all[0].ID); err != nil {
@@ -646,7 +652,7 @@ func (g *registration) seen(r request) (any, error) {
 	}
 	return g.atDesk(r, func(tx pgx.Tx, d *desk) error {
 		id := r.Param("document")
-		if d.a.service.document(id) == nil {
+		if d.a.service.document(id) == nil || !d.role.adds(id) && !d.role.concerns(d.a.service.about(id)) {
 			return missing("document")
 		}
 		if d.a.Seen == nil {
