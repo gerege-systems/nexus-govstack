@@ -578,16 +578,14 @@ func (g *registries) linksExist(r request, tx pgx.Tx, d *database) error {
 			if err != nil {
 				return err
 			}
-			// A link tells whether a value is there, so it is for who may ask that.
-			if to != nil {
-				if a, err := g.allowed(r, tx, to, "data-exists"); err != nil {
+			may := false
+			if to != nil && to.latest() != nil {
+				if may, err = g.mayLink(r, tx, to, p.Link.Field); err != nil {
 					return err
-				} else if a == nil {
-					to = nil
 				}
 			}
-			if to == nil || to.latest() == nil {
-				return conflict("NO_LINK", p.name()+" links to "+p.Link.Database+", which is not published")
+			if !may {
+				return conflict("NO_LINK", p.name()+" links to "+p.Link.Database+", which is not published, or not yours to ask for "+p.Link.Field+" in all of its records")
 			}
 			s = to.latest().Schema
 		}
@@ -600,6 +598,31 @@ func (g *registries) linksExist(r request, tx pgx.Tx, d *database) error {
 		}
 	}
 	return nil
+}
+
+// mayLink reports whether a caller may link to a field of another database. A
+// link tells of every record there whether it has a value, so it is for who
+// may ask that: with data-exists, of the field in full, and without a filter.
+func (g *registries) mayLink(r request, tx pgx.Tx, to *database, field string) (bool, error) {
+	if a, err := g.allowed(r, tx, to, serviceManage); err != nil || a != nil {
+		return a != nil, err
+	}
+	const name = "data-exists"
+	a, err := g.allowed(r, tx, to, name)
+	if err != nil || a == nil {
+		return false, err
+	}
+	all, err := g.services(r, tx, to.ID)
+	if err != nil {
+		return false, err
+	}
+	s := all[name]
+	view := a.of(s.of(to.marked(to.latest().Schema.root()), false), false)
+	if a.Subject == subjectAnyone {
+		view = public(view)
+	}
+	_, f := (&Schema{Properties: view.Properties}).find(field)
+	return !s.Deleted && s.Visible && s.Filter == nil && a.Filter == nil && f != nil && !f.masked && !f.Secret, nil
 }
 
 func (g *registries) archiveDatabase(r request) (any, error) {

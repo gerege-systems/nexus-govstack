@@ -58,7 +58,9 @@ curl -X POST https://registries.example.mn/v1/databases/births/publish -H "Autho
 - A trigger works when a record is written: it sets a value, adds a prefix or suffix, or
   changes the case, if its conditions hold. JavaScript is not run.
 - `link` ties a field to a unique field of another database, and says what happens when that
-  record is deleted: `restrict`, `cascade` or `orphan`.
+  record is deleted: `restrict`, `cascade` or `orphan`. A link tells whether a value is there. So
+  into a database that you do not manage it needs `data-exists`, with that field in full and no
+  filter. It is asked when the version is published, and holds after the grant is withdrawn.
 - The schema is read and written as JSON or YAML (`?format=yaml`), so one register's can be the
   start of another.
 

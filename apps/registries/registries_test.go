@@ -609,6 +609,39 @@ func TestLinksHold(t *testing.T) {
 	w.do(409, "POST", "/v1/databases/bad/publish", `{}`)
 }
 
+func TestALinkIsForWhoMaySearchTheField(t *testing.T) {
+	w := newWorld(t)
+	w.do(201, "POST", "/v1/databases", `{"code":"cars","name":"Cars","schema":{"type":"object","properties":{"Plate":{"type":"string","primaryKey":true},"District":{"type":"string"},"Vin":{"type":"string","unique":true},"Pin":{"type":"string","unique":true,"secret":true}}}}`)
+	w.do(200, "PUT", "/v1/databases/cars/key", `{}`)
+	w.do(200, "POST", "/v1/databases/cars/publish", `{}`)
+	c, key := w.Key(permData, permManage)
+	n := 0
+	link := func(status int, field, grant string) {
+		t.Helper()
+		w.do(200, "PUT", "/v1/databases/cars/grants/client:"+c.ID, grant)
+		n++
+		w.as(key, nil, 201, "POST", "/v1/databases", fmt.Sprintf(`{"code":"mine%d","name":"Mine","schema":{"type":"object","properties":{"Car":{"type":"string","link":{"database":"cars","field":%q}}}}}`, n, field))
+		w.as(key, nil, status, "POST", fmt.Sprintf("/v1/databases/mine%d/publish", n), `{}`)
+	}
+	link(200, "Plate", `{"services":["data-exists"]}`)
+	link(200, "Vin", `{"services":["*"],"fields":["Vin"]}`)
+	link(409, "Vin", `{"services":["data-exists"],"fields":["Plate"]}`)
+	link(409, "Vin", `{"services":["data-exists"],"masked":["Vin"]}`)
+	link(409, "Pin", `{"services":["data-exists"]}`)
+	link(409, "Plate", `{"services":["data-exists"],"filter":{"field":"District","logic":"==","value":"North"}}`)
+	link(409, "Plate", `{"services":["data-list"]}`)
+	// What the service itself does not tell.
+	w.do(200, "PUT", "/v1/databases/cars/services/data-exists", `{"fields":["Plate"]}`)
+	link(200, "Plate", `{"services":["data-exists"]}`)
+	link(409, "Vin", `{"services":["data-exists"]}`)
+	w.do(204, "DELETE", "/v1/databases/cars/services/data-exists", "")
+	link(409, "Plate", `{"services":["*"]}`)
+	// Who manages the other database links to what they want.
+	link(200, "Vin", `{"services":["*","manage"]}`)
+	w.do(201, "POST", "/v1/databases", `{"code":"own","name":"Own","schema":{"type":"object","properties":{"Car":{"type":"string","link":{"database":"cars","field":"Vin"}}}}}`)
+	w.do(200, "POST", "/v1/databases/own/publish", `{}`)
+}
+
 func TestTheLogIsAChain(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
