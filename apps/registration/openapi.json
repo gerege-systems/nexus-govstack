@@ -4747,8 +4747,26 @@
         ],
         "parameters": [],
         "responses": {
+          "200": {
+            "description": "Signed out here. The browser goes to goto to be signed out at the sign-in provider too, which sends it back to the portal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "goto"
+                  ],
+                  "properties": {
+                    "goto": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "204": {
-            "description": "Done"
+            "description": "Signed out; the provider has no address for signing out"
           },
           "default": {
             "$ref": "#/components/responses/Error"

@@ -79,7 +79,9 @@ function top() {
       me.signedIn && [
         h('span', { className: 'who' }, me.name || ''),
         button(w.signOut, async () => {
-          await api('POST', '/signout');
+          const out = await api('POST', '/signout');
+          // Where people sign in remembers them too; it sends them back here.
+          if (out?.goto) return location.assign(out.goto);
           me.signedIn = false;
           location.hash = '#/';
           await route();

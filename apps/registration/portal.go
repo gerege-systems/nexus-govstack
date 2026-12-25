@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"mime"
 	"net/http"
@@ -101,6 +102,7 @@ type provider struct {
 	Token         string `json:"token_endpoint"`
 	UserInfo      string `json:"userinfo_endpoint"`
 	Keys          string `json:"jwks_uri"`
+	End           string `json:"end_session_endpoint"`
 
 	set SignIn
 }
@@ -360,11 +362,22 @@ func (g *registration) redeem(ctx context.Context, p *provider, code string, in 
 	for _, name := range []string{"iss", "aud", "iat", "exp", "nbf", "jti"} {
 		delete(claims, name)
 	}
+	claims[ownToken] = tokens.ID
 	return claims, nil
 }
 
+// ownToken is where a session keeps the ID token, which signing out shows to the
+// provider. It is no claim: session takes it out.
+const ownToken = " id_token"
+
 // session is who is signed in, nil when nobody is.
 func (g *registration) session(r *http.Request) (map[string]any, error) {
+	claims, err := g.wholeSession(r)
+	delete(claims, ownToken)
+	return claims, err
+}
+
+func (g *registration) wholeSession(r *http.Request) (map[string]any, error) {
 	c, err := r.Cookie(g.cookieName("session"))
 	if err != nil {
 		return nil, nil //nolint:nilerr // it only says that there is no cookie
@@ -464,14 +477,37 @@ func (g *registration) portalMe(r request) (any, error) {
 	return out, nil
 }
 
+// signOut ends the session here. The provider remembers the person too, so the
+// answer is where the browser goes to end that: it comes back to the portal.
 func (g *registration) signOut(r request) (any, error) {
+	was, err := g.wholeSession(r.Request)
+	if err != nil {
+		return nil, err
+	}
 	if c, err := r.Cookie(g.cookieName("session")); err == nil {
 		if _, err := g.DB().Exec(r.Context(), `DELETE FROM sessions WHERE id = $1`, hashed(c.Value)); err != nil {
 			return nil, err
 		}
 	}
 	http.SetCookie(r.W, g.cookie("session", "", 0))
-	return gone(), nil
+	p, err := g.provider(r.Context())
+	if err != nil {
+		slog.WarnContext(r.Context(), "signed out here only: the sign-in provider does not answer", "error", err)
+		return gone(), nil
+	}
+	at, err := url.Parse(p.End)
+	if err != nil || at.Host == "" || at.Scheme != "https" && !blocksdk.ForTests() {
+		return gone(), nil //nolint:nilerr // the provider has no address for it
+	}
+	q := at.Query()
+	q.Set("client_id", p.set.ClientID)
+	q.Set("post_logout_redirect_uri", g.address()+"/portal")
+	q.Set("ui_locales", lang(r.Request))
+	if token, _ := was[ownToken].(string); token != "" {
+		q.Set("id_token_hint", token)
+	}
+	at.RawQuery = q.Encode()
+	return map[string]any{"goto": at.String()}, nil
 }
 
 // portalPage serves one file of the portal.

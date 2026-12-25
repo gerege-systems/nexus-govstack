@@ -239,9 +239,12 @@ func TestSigningOutEndsWhatTheBrowserRemembers(t *testing.T) {
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), texts["mn"]["leave"]) || !in() {
 			t.Errorf("%v ended the sign-in: %d", q, rec.Code)
 		}
+		if policy := rec.Header().Get("Content-Security-Policy"); q.Has("post_logout_redirect_uri") && !strings.HasSuffix(policy, "form-action 'self' https://git.example.mn") {
+			t.Errorf("the browser may not go back after the button: %s", policy)
+		}
 	}
 	rec := j.send("POST", "/oidc/logout", url.Values{"client_id": {"git"}, "post_logout_redirect_uri": {home}, "leave": {"1"}}, nil)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `href="`+home+`"`) || in() {
+	if rec.Code != 303 || rec.Header().Get("Location") != home || in() {
 		t.Errorf("the button answered %d %s", rec.Code, rec.Body)
 	}
 
@@ -345,5 +348,55 @@ func TestWhatIsRememberedIsNotReadable(t *testing.T) {
 	c := j.cookies["__Host-identity-session"]
 	if c == nil || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || strings.Contains(row, c.Value) || strings.Contains(row, person) {
 		t.Errorf("the cookie is %v, the row %s", c, row)
+	}
+}
+
+// samePhone approves on the phone the page is open on, and then comes back.
+type samePhone struct{ *scripted }
+
+func (samePhone) app([]byte) string { return "https://app.example.mn/" }
+func (samePhone) returned(state []byte, _, _ string) []byte {
+	return append([]byte("back:"), state...)
+}
+func (samePhone) back(state []byte) bool { return strings.HasPrefix(string(state), "back:") }
+func (p samePhone) result(ctx context.Context, state []byte) (outcome, *evidence, error) {
+	if !p.back(state) {
+		return waiting, nil, nil
+	}
+	return p.scripted.result(ctx, state[len("back:"):])
+}
+
+// The tab that the application opened finishes the sign-in: were it the one the
+// person left, they would look at a page that says it is over.
+func TestTheTabThatThePhoneOpensGoesOn(t *testing.T) {
+	w := newWorld(t)
+	w.i.provider = samePhone{w.provider}
+	w.software("git", nil)
+	j := w.newJar()
+	for range 2 { // with the consent, and then without
+		left := j.open("git", url.Values{"prompt": {"login"}})
+		session := j.page(left, "/authorize/start", fields{"callbackUrl": "x"}).text("session_id")
+		if s := j.page(left, "/authorize/status", fields{"session_id": session}).text("status"); session == "" || s != "waiting" {
+			t.Fatalf("before the return: %q %q", session, s)
+		}
+		_, rest, _ := strings.Cut(left.Body.String(), `data-transaction="`)
+		id, _, _ := strings.Cut(rest, `"`)
+		if rec := j.send("POST", "/authorize/return", nil, fields{"transactionId": id, "session": "s", "proof": "p"}); rec.Code != 204 {
+			t.Fatalf("the return answered %d %s", rec.Code, rec.Body)
+		}
+		if s := j.page(left, "/authorize/status", fields{"session_id": session}); s.text("state") != "RUNNING" {
+			t.Errorf("the tab that was left goes on: %v", s)
+		}
+		opened := j.send("GET", "/authorize/continue?transaction="+id, nil, nil)
+		if opened.Code != 200 || !strings.Contains(opened.Body.String(), `href="https://git.example.mn/"`) {
+			t.Fatalf("the new tab: %d %s", opened.Code, opened.Body)
+		}
+		s := j.page(opened, "/authorize/status", fields{})
+		if s.text("status") == "consent" {
+			s = j.page(opened, "/authorize/consent", fields{"accept": true, "claims": []string{"name"}})
+		}
+		if !strings.HasPrefix(s.text("goto"), "https://git.example.mn/callback?") {
+			t.Errorf("the new tab does not get back to the service: %v", s)
+		}
 	}
 }

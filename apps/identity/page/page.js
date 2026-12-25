@@ -4,6 +4,32 @@ const el = (id) => document.getElementById(id);
 const main = el('sign-in');
 const NOTE = 'identity.sign-in';
 let timer;
+
+// What this browser remembers of the sign-in it began last. Storage may be off:
+// a code or a number still works then.
+function kept() {
+  try {
+    return JSON.parse(localStorage.getItem(NOTE));
+  } catch {
+    return null;
+  }
+}
+function keep(note) {
+  try {
+    localStorage.setItem(NOTE, JSON.stringify(note));
+  } catch {
+    // As above.
+  }
+}
+
+// wayBack shows the link to the site where the sign-in began.
+function wayBack() {
+  const site = kept()?.site;
+  if (!/^https?:/.test(site ?? '')) return;
+  el('back').firstElementChild.href = site;
+  el('back').hidden = false;
+}
+
 let dialog;
 
 async function call(path, body, transactionId = main.dataset.transaction) {
@@ -22,6 +48,7 @@ function turn(parts, heading, status = '') {
   clearTimeout(timer);
   for (const id of ['ways', 'qr', 'again', 'consent']) el(id).hidden = !parts.includes(id);
   el('language').hidden = !parts.includes('ways');
+  el('back').hidden = true;
   el('status').textContent = status;
   if (el('heading').textContent === heading) return;
   el('heading').textContent = heading;
@@ -30,8 +57,10 @@ function turn(parts, heading, status = '') {
 
 function wrong(error) {
   dialog?.close();
-  if (error === 404) turn([], main.dataset.hOver, main.dataset.over);
-  else turn(['ways'], main.dataset.hStart, error === 429 ? main.dataset.many : main.dataset.broken);
+  if (error === 404) {
+    turn([], main.dataset.hOver, main.dataset.over);
+    el('back').hidden = false;
+  } else turn(['ways'], main.dataset.hStart, error === 429 ? main.dataset.many : main.dataset.broken);
 }
 
 function show(s) {
@@ -86,11 +115,7 @@ function signIn() {
     body: { transactionId: main.dataset.transaction },
     // On a phone the application comes back in a new tab, which has to find this sign-in.
     onStart: () => {
-      try {
-        localStorage.setItem(NOTE, JSON.stringify({ transaction: main.dataset.transaction, lang: document.documentElement.lang }));
-      } catch {
-        // Storage is off: a code or a number still works.
-      }
+      keep({ transaction: main.dataset.transaction, lang: document.documentElement.lang, site: el('back').firstElementChild.href });
     },
     onSuccess: show,
   });
@@ -111,6 +136,19 @@ function signIn() {
     answer({ accept: true, claims });
   });
   el('refuse').addEventListener('click', () => answer({ accept: false, claims: [] }));
+  // The application came back to another tab, which goes on from there.
+  const left = () => {
+    const note = kept();
+    if (!note?.moved || note.transaction !== main.dataset.transaction || dialog?.left) return;
+    dialog.left = true;
+    dialog.close();
+    turn([], main.dataset.hMoved, main.dataset.moved);
+    el('back').hidden = false;
+  };
+  if (!location.pathname.endsWith('/continue')) {
+    addEventListener('storage', left);
+    document.addEventListener('visibilitychange', left);
+  }
   look(); // somebody may be signed in already
 }
 
@@ -122,15 +160,17 @@ async function comeBack() {
   const proof = query.get('userChallengeVerifier') ?? '';
   history.replaceState(null, '', location.pathname);
   try {
-    const note = JSON.parse(localStorage.getItem(NOTE));
-    localStorage.removeItem(NOTE);
+    const note = kept();
     await call('return', { session, proof }, note.transaction);
+    keep({ ...note, moved: true });
     location.replace(`/authorize/continue?${new URLSearchParams({ transaction: note.transaction, ui_locales: note.lang })}`);
   } catch {
     el('wait').hidden = true;
     el('elsewhere').hidden = false;
+    wayBack();
   }
 }
 
 if (main) signIn();
+else if (el('over')) wayBack();
 else comeBack();

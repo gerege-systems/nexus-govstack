@@ -35,9 +35,13 @@
       data-many="{{.T.jsMany}}"
       data-broken="{{.T.jsBroken}}"
       data-done="{{.T.jsDone}}"
+      data-h-moved="{{.T.hMoved}}"
+      data-moved="{{.T.jsMoved}}"
       data-button="{{.T.button}}"
       {{- else if .Returning}}
       id="returning"
+      {{- else if .Over}}
+      id="over"
       {{- end}}
     >
       <div class="who">
@@ -64,21 +68,20 @@
         {{- else if .Left}}
         <h1>{{.T.left}}</h1>
         <p class="lead">{{.T.leftWhy}}</p>
-        {{- if .Back}}
-        <p class="known"><a href="{{.Back}}">{{.T.leftBack}}</a></p>
-        {{- end}}
         {{- else if .Wrong}}
         <h1>{{.T.wrong}}</h1>
         <p class="lead">{{.T.wrongWhy}}</p>
         {{- else if .Over}}
         <h1>{{.T.hOver}}</h1>
         <p class="lead">{{.T.jsOver}}</p>
+        <p id="back" class="known" hidden><a{{with .Site}} href="{{.}}"{{end}}>{{$.T.leftBack}}</a></p>
         {{- else if .Returning}}
         <p id="wait" role="status">{{.T.wait}}</p>
         <div id="elsewhere" role="alert" hidden>
           <h1>{{.T.elsewhere}}</h1>
           <p class="lead">{{.T.elsewhereWhy}}</p>
         </div>
+        <p id="back" class="known" hidden><a{{with .Site}} href="{{.}}"{{end}}>{{$.T.leftBack}}</a></p>
         <noscript><p class="notice" role="alert">{{.T.script}}</p></noscript>
         {{- else if .Front}}
         <h1>{{.T.front}}</h1>
@@ -105,6 +108,7 @@
         </div>
         <img id="qr" alt="{{.T.qr}}" width="264" height="264" hidden />
         <p id="status" role="status"></p>
+        <p id="back" class="known" hidden><a{{with .Site}} href="{{.}}"{{end}}>{{$.T.leftBack}}</a></p>
         <button id="again" type="button" class="quiet" hidden>{{.T.otherWay}}</button>
         <form id="consent" hidden>
           {{- if or .Essential .Voluntary}}
@@ -141,7 +145,7 @@
     {{- if .Transaction}}
     <script src="/authorize/eid-login.js"></script>
     {{- end}}
-    {{- if or .Transaction .Returning}}
+    {{- if or .Transaction .Returning .Over}}
     <script src="/authorize/page.js" type="module"></script>
     {{- end}}
   </body>

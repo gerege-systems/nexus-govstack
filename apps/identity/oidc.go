@@ -242,6 +242,7 @@ type view struct {
 	Leaving, Left, Known      bool       // the pages for signing out, and somebody who is signed in
 	Query                     url.Values // of the request to sign out, to be sent again
 	Back, Other               string
+	Site                      string // of the service, to go back to
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
@@ -276,6 +277,10 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 	action := "'none'"
 	if v.Leaving || v.Front && v.Known {
 		action = "'self'"
+		// Browsers hold the redirect after a form to this too.
+		if to, err := url.Parse(v.Back); err == nil && to.Host != "" {
+			action += " " + to.Scheme + "://" + to.Host
+		}
 	}
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action "+action)
 	w.WriteHeader(status)
@@ -513,8 +518,18 @@ func (i *identity) continuePage(w http.ResponseWriter, r *http.Request) {
 
 func (i *identity) signInPage(w http.ResponseWriter, r *http.Request, t *transaction, id string, known bool) {
 	host, _ := url.Parse(t.redirect) // checked when the client was registered
-	i.render(w, r, http.StatusOK, view{Known: known, Transaction: id, Client: t.client.name, Host: host.Host, Essential: t.essential, Voluntary: t.voluntary,
+	i.render(w, r, http.StatusOK, view{Known: known, Transaction: id, Client: t.client.name, Host: host.Host, Site: host.Scheme + "://" + host.Host + "/", Essential: t.essential, Voluntary: t.voluntary,
 		Wallet: i.walletLink != "", Signs: slices.Contains(t.scopes, scopeSign), Registers: slices.Contains(t.scopes, scopeRegisters)})
+}
+
+// continuedElsewhere reports whether the application has come back to a tab of its own.
+func (i *identity) continuedElsewhere(ctx context.Context, t *transaction) (bool, error) {
+	a, err := i.attemptBy(ctx, `transaction_hash = $1 AND provider_state IS NOT NULL`, t.hash)
+	if err != nil || a == nil || a.state == nil {
+		return false, err
+	}
+	state, err := i.Open(a.state, "state:"+a.id)
+	return err == nil && i.provider.back(state), err
 }
 
 func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
@@ -528,6 +543,19 @@ func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 	t := i.onPage(w, r, body.TransactionID)
 	if t == nil {
 		return
+	}
+	// The e-ID application comes back in a new tab. That is the one the person
+	// looks at, so the dialog in the tab they left does not finish the sign-in.
+	if body.Session != "" {
+		left, err := i.continuedElsewhere(r.Context(), t)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		if left {
+			i.answerStatus(w, pageStatus{Status: "waiting"})
+			return
+		}
 	}
 	// A wallet that has got as far as consent has finished the whole of it.
 	done, err := i.attemptBy(r.Context(), `transaction_hash = $1 AND accepted_claims IS NOT NULL`, t.hash)

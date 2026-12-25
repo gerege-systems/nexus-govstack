@@ -697,7 +697,7 @@ func newSigner(t *testing.T) *signer {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": s.URL, "authorization_endpoint": s.URL + "/authorize", "token_endpoint": s.URL + "/token", "userinfo_endpoint": s.URL + "/me", "jwks_uri": s.URL + "/keys"})
+		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": s.URL, "authorization_endpoint": s.URL + "/authorize", "token_endpoint": s.URL + "/token", "userinfo_endpoint": s.URL + "/me", "jwks_uri": s.URL + "/keys", "end_session_endpoint": s.URL + "/end"})
 	})
 	mux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{s.key.Public()}})
@@ -819,7 +819,11 @@ func TestSigningInAtThePortal(t *testing.T) {
 		t.Fatalf("the form has what the sign-in says: %v", o.get("state"))
 	}
 	w.person("person-1", 404, "GET", "/v1/my/applications/"+o.str("application", "id"), "")
-	w.as("", in, 204, "POST", "/portal/api/signout", "")
+	// The provider remembers the person too, and is shown who leaves.
+	out, err := url.Parse(w.read(w.as("", in, 200, "POST", "/portal/api/signout", "")).str("goto"))
+	if err != nil || out.Path != "/end" || out.Query().Get("post_logout_redirect_uri") != "https://register.example.mn/portal" || strings.Count(out.Query().Get("id_token_hint"), ".") != 2 {
+		t.Errorf("signing out goes to %v %v", out, err)
+	}
 	w.as("", in, 401, "GET", "/portal/api/applications", "")
 }
 
