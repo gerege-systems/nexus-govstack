@@ -4,7 +4,7 @@ package main
 // start with "js" from the page itself.
 var texts = map[string]map[string]string{
 	"mn": {
-		"title": "Нэвтрэх",
+		"title": "Нэвтрэх", "local": "Локал туршилт. Туршилтын дугаар: 100000000001",
 		"wrong": "Энэ холбоос буруу байна", "wrongWhy": "Нэвтрэх гэж байсан үйлчилгээ энд бүртгэлгүй, эсвэл буцах хаяг нь зөрж байна. Үйлчилгээнийхээ хуудаснаас дахин эхлүүлнэ үү.",
 		"scan": "QR код уншуулах", "scanHow": "Утасны eID Mongolia апп-аараа кодыг уншуулна уу.",
 		"number": "Иргэний бүртгэлийн дугаар эсвэл виртуал дугаар", "send": "Утас руу илгээх",
@@ -30,7 +30,7 @@ var texts = map[string]map[string]string{
 		"phone_number": "Утасны дугаар", "phone_number_verified": "Утас баталгаажсан эсэх", "picture": "Зураг", "address": "Хаяг", "locale": "Хэл", "zoneinfo": "Цагийн бүс",
 	},
 	"en": {
-		"title": "Sign in",
+		"title": "Sign in", "local": "A local trial. The number to try with: 100000000001",
 		"wrong": "This link is not right", "wrongWhy": "The service you came from is not registered here, or its return address is a different one. Start again from the service's page.",
 		"scan": "Scan a QR code", "scanHow": "Scan the code with the eID Mongolia application on your phone.",
 		"number": "Civil registration number or virtual id", "send": "Send to my phone",
