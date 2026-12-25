@@ -367,7 +367,7 @@ func (i *identity) introspect(w http.ResponseWriter, r *http.Request, c blocksdk
 	var sealed []byte
 	err := i.DB().QueryRow(r.Context(), `SELECT g.client_id, g.person_id::text, g.scopes, g.expires_at, p.national_sealed, k.owner_id::text, k.relying_party
 		FROM grants g JOIN people p ON p.id = g.person_id JOIN clients k ON k.id = g.client_id
-		WHERE g.token_hash = $1 AND g.expires_at > now() AND p.disabled_at IS NULL`, hashed(r.PostForm.Get("token"))).
+		WHERE g.token_hash = $1 AND g.expires_at > now() AND p.disabled_at IS NULL AND k.active`, hashed(r.PostForm.Get("token"))).
 		Scan(&client, &person, &scopes, &expires, &sealed, &owner, &party)
 	if errors.Is(err, pgx.ErrNoRows) {
 		blocksdk.Answer(w, http.StatusOK, map[string]any{"active": false})

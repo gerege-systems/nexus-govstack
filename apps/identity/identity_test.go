@@ -478,6 +478,21 @@ func TestTheNumberIsGivenOnlyWithItsScopes(t *testing.T) {
 	w.Do(403, "POST", "/oauth/introspect", other, "")
 }
 
+func TestAnInactiveClientsTokenIsNotActive(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	access := w.exchange(200, w.signIn(person, nil, url.Values{"scope": {"openid esignature"}}).Get("code"), nil).text("access_token")
+	w.govstack("", "PUT", "/client-mgmt/oidc-client/service", w.profile(fields{"status": "inactive"}))
+	w.Do(401, "GET", "/oidc/userinfo", access, "")
+	if a := w.introspect(access); a.get("active") != false || a.get("individual_id") != nil {
+		t.Errorf("introspection says %v", a.v)
+	}
+	w.govstack("", "PUT", "/client-mgmt/oidc-client/service", w.profile(fields{"status": "active"}))
+	if a := w.introspect(access); a.get("active") != true {
+		t.Errorf("of a client put back: %v", a.v)
+	}
+}
+
 func TestAuthorizeSendsNobodyToAnAddressThatIsNotTheClients(t *testing.T) {
 	w := newWorld(t)
 	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
