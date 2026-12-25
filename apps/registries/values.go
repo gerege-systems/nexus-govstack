@@ -144,7 +144,7 @@ func (f *Field) parse(v any, where string) (any, error) {
 	if !ok {
 		return nil, wrong(where, "is a string")
 	}
-	if strings.ContainsRune(s, 0) || len(s) > 100_000 {
+	if strings.ContainsRune(s, 0) || len(s) > maxText {
 		return nil, wrong(where, "is too long, or has a character that cannot be kept")
 	}
 	return f.normal(s, where)
@@ -554,6 +554,23 @@ func (t *Trigger) check(s *Schema, own at, f *Field) error {
 	return nil
 }
 
+// maxText is how many bytes a text has at most.
+const maxText = 100_000
+
+// filled is a text with its {names} replaced by what put says. It stops, and
+// reports false, when more than most bytes were put in.
+func filled(text string, most int, put func(name string) string) (string, bool) {
+	made := token.ReplaceAllStringFunc(text, func(t string) string {
+		if most < 0 {
+			return ""
+		}
+		v := put(t[1 : len(t)-1])
+		most -= len(v)
+		return v
+	})
+	return made, most >= 0
+}
+
 // numbering gives a record the next number of its database, once.
 type numbering struct {
 	code string
@@ -645,8 +662,8 @@ func (a TriggerAction) do(s *Schema, target *Field, now any, record doc, n *numb
 		return strings.TrimSpace(was), nil
 	}
 	var failed error
-	made := token.ReplaceAllStringFunc(a.Value, func(t string) string {
-		switch name := t[1 : len(t)-1]; name {
+	made, fits := filled(a.Value, maxText, func(name string) string {
+		switch name {
 		case tokenIndex:
 			i, err := n.index()
 			failed = errors.Join(failed, err)
@@ -666,6 +683,9 @@ func (a TriggerAction) do(s *Schema, target *Field, now any, record doc, n *numb
 	})
 	if failed != nil {
 		return nil, failed
+	}
+	if !fits {
+		return nil, invalid("a trigger makes a text that is too long")
 	}
 	switch target.Type {
 	case "number", "integer":

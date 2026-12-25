@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -890,6 +891,61 @@ func TestAutomations(t *testing.T) {
 	}
 	if o := w.do(200, "GET", births+"?query.District=South", ""); o.get("count") != 2.0 {
 		t.Errorf("what was answered is not kept: %v", o)
+	}
+}
+
+func TestATextThatIsPutTogetherHasALimit(t *testing.T) {
+	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
+	w := newWorld(t)
+	sent := 0
+	outside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent++ }))
+	defer outside.Close()
+	many := strings.Repeat("{A}", 3000)
+	w.do(201, "POST", "/v1/databases", `{"code":"long","name":"Long","schema":{"type":"object","properties":{"A":{"type":"string"},"B":{"type":"string","triggers":[
+		{"conditions":[{"logic":"==","value":"many"}],"actions":[{"type":"set-value","value":"`+many+`"}]},
+		{"conditions":[{"logic":"==","value":"two"}],"actions":[{"type":"set-value","value":"{A}-{A}"}]}]}}}}`)
+	w.do(200, "POST", "/v1/databases/long/publish", `{}`)
+	a := strings.Repeat("a", 100_000)
+	// allocated is how many megabytes fn takes in all.
+	allocated := func(fn func()) uint64 {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		fn()
+		runtime.ReadMemStats(&after)
+		return (after.TotalAlloc - before.TotalAlloc) >> 20
+	}
+	if n := allocated(func() { w.do(400, "POST", "/data/long/1.0/create", `{"write":{"content":{"A":"`+a+`","B":"many"}}}`) }); n > 100 {
+		t.Errorf("a trigger took %d MB", n)
+	}
+	if o := w.do(200, "POST", "/data/long/1.0/create", `{"write":{"content":{"A":"`+a[:49_000]+`","B":"two"}}}`); len(o.str("content", "B")) != 98_001 {
+		t.Errorf("the trigger made %d characters", len(o.str("content", "B")))
+	}
+	w.do(400, "POST", "/data/long/1.0/create", `{"write":{"content":{"A":"`+a[:51_000]+`","B":"two"}}}`)
+
+	w.do(200, "POST", "/data/long/1.0/create", `{"write":{"content":{"A":"`+a+`"}}}`)
+	send := func(name, all string) object {
+		t.Helper()
+		w.do(200, "PUT", "/v1/databases/long/automations/"+name, `{"enabled":true,"everySeconds":10,"url":"`+outside.URL+`","when":{"field":"B","logic":"==","value":""},"map":{`+all+`}}`)
+		if n := allocated(func() {
+			if err := w.g.automate(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}); n > 200 {
+			t.Errorf("the automation %s took %d MB", name, n)
+		}
+		o := w.do(200, "GET", "/v1/databases/long/automations", "")
+		w.do(204, "DELETE", "/v1/databases/long/automations/"+name, "")
+		return object(o.get("automations", 0).(map[string]any))
+	}
+	names := make([]string, 3000)
+	for i := range names {
+		names[i] = fmt.Sprintf(`"n%d":"{A}"`, i)
+	}
+	if one, all := send("one", `"x":"`+many+`"`), send("all", strings.Join(names, ",")); one.get("failed") != 1.0 || all.get("failed") != 1.0 || sent != 0 {
+		t.Errorf("sent %d: %v, %v", sent, one, all)
+	}
+	if o := send("few", strings.Join(names[:20], ",")+`,"y":"{A} and {A}"`); o.get("done") != 1.0 || sent != 1 {
+		t.Errorf("sent %d: %v", sent, o)
 	}
 }
 

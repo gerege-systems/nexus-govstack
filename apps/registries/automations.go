@@ -287,8 +287,8 @@ func background(ctx context.Context, actor, name string) request {
 	return request{Request: (&http.Request{Method: http.MethodPost, URL: &url.URL{}, Header: http.Header{}}).WithContext(ctx), caller: caller{admin: true, actor: actor, name: name}}
 }
 
-// mapped is what is sent of a record.
-func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
+// mapped is what is sent of a record: of its values, as much as a file may be.
+func (a *automationSpec) mapped(s *Schema, record stored) (map[string]any, error) {
 	field := func(name string) any {
 		if name == keyRecord {
 			return record.ID
@@ -308,22 +308,31 @@ func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
 		return shown
 	}
 	out := map[string]any{}
+	left := maxFile
 	for to, from := range a.Map {
 		if m := token.FindStringSubmatch(from); m != nil && m[0] == from {
 			out[to] = field(m[1])
-			continue
+			left -= len(encode(out[to]))
+		} else {
+			made, _ := filled(from, left, func(name string) string { return text(field(name)) })
+			out[to] = made
+			left -= len(made)
 		}
-		out[to] = token.ReplaceAllStringFunc(from, func(t string) string { return text(field(t[1 : len(t)-1])) })
+		if left < 0 {
+			return nil, invalid("map: it is more than 10 MB that would be sent of the record")
+		}
 	}
-	return out
+	return out, nil
 }
 
 func (g *registries) sendOne(r request, a due, d *database, s stored) error {
-	out := a.spec.mapped(d.latest().Schema, s)
+	out, err := a.spec.mapped(d.latest().Schema, s)
+	if err != nil {
+		return err
+	}
 	var answer map[string]any
 	if a.spec.URL != "" {
 		// Outside of any transaction: it can take long.
-		var err error
 		if answer, err = g.post(r.Context(), a, s, out); err != nil {
 			return err
 		}
