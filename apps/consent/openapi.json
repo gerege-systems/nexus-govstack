@@ -1405,7 +1405,7 @@
         "tags": [
           "service"
         ],
-        "description": "Permission: consent.verify.",
+        "description": "Whether there is consent is in inForce, not in consentRecord.optIn. Permission: consent.verify.",
         "security": [
           {
             "key": []
@@ -1424,6 +1424,10 @@
                     },
                     "revision": {
                       "$ref": "#/components/schemas/Revision"
+                    },
+                    "inForce": {
+                      "type": "boolean",
+                      "description": "Not in GovStack's document. The record is a yes, the individual's newest answer, to an agreement that is still active"
                     }
                   }
                 }

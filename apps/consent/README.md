@@ -86,7 +86,9 @@ curl -X POST "https://consent.example.mn/service/individual/record/data-agreemen
 
 `GET /service/verification/consent-records/?dataAgreementId=1&individualId=…` зөвхөн хүчинтэй
 зөвшөөрлийг жагсаана: идэвхтэй гэрээнд өгсөн, иргэний хамгийн сүүлийн, «тийм» гэсэн хариулт.
-Хоосон жагсаалт бол зөвшөөрөл байхгүй. Өөрчлөлт бүрийг `consent-record.changed` мэдэгддэг тул
+Хоосон жагсаалт бол зөвшөөрөл байхгүй. `GET /service/verification/consent-record/{id}/` нэг
+бичлэгийг байгаагаар нь өгөх бөгөөд хүчинтэй эсэхийг `inForce` хэлнэ. Шинэ хариулт өгсөн эсвэл
+гэрээ дуусгавар болсны дараа ч `optIn` «тийм» хэвээр үлддэг тул `inForce`-оор шийднэ. Өөрчлөлт бүрийг `consent-record.changed` мэдэгддэг тул
 систем мэдээллийг ашиглахаа тэр даруй зогсоож чадна.
 
 ## Иргэнд мэдэгдэх

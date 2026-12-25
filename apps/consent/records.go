@@ -728,10 +728,13 @@ func (r request) filter(where string) (string, []any, error) {
 	return where, args, nil
 }
 
-// verifyRecords are the consents in force, and nothing else: a record in this
-// list is a yes to an agreement that is still active.
+// isInForce is a yes, the person's newest answer, to an agreement that is still
+// active.
+const isInForce = `r.opt_in AND EXISTS (SELECT 1 FROM agreements a WHERE a.id = r.agreement_id AND a.active) AND ` + isCurrent
+
+// verifyRecords are the consents in force, and nothing else.
 func (c *consent) verifyRecords(r request) (any, error) {
-	where, args, err := r.filter(`r.opt_in AND EXISTS (SELECT 1 FROM agreements a WHERE a.id = r.agreement_id AND a.active) AND ` + isCurrent)
+	where, args, err := r.filter(isInForce)
 	if err != nil {
 		return nil, err
 	}
@@ -743,7 +746,15 @@ func (c *consent) verifyRecord(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.recordByID(r.Context(), c.DB(), false, id)
+	var answer struct {
+		recordAnswer
+		InForce bool `json:"inForce"` // ours: a yes that no longer counts is still a yes
+	}
+	if answer.recordAnswer, err = c.recordByID(r.Context(), c.DB(), false, id); err != nil {
+		return nil, err
+	}
+	err = c.DB().QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM records r WHERE r.id = $1 AND `+isInForce+`)`, id).Scan(&answer.InForce)
+	return answer, err
 }
 
 func (c *consent) auditRecords(r request) (any, error) {

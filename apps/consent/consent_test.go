@@ -305,6 +305,35 @@ func TestAPersonAgreesAndTakesItBack(t *testing.T) {
 	w.valid(true)
 }
 
+func TestAConsentByItsIDSaysWhetherItIsInForce(t *testing.T) {
+	w := newWorld(t, nil)
+	agree := func(optIn string) string {
+		t.Helper()
+		return w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/?optIn="+optIn, "").get("consentRecord", "id").(string)
+	}
+	inForce := func(what, id string, want bool) {
+		t.Helper()
+		o := w.do(200, "GET", "/service/verification/consent-record/"+id+"/", "")
+		if o.get("inForce") != want {
+			t.Errorf("%s: optIn %v, inForce %v", what, o.get("consentRecord", "optIn"), o.get("inForce"))
+		}
+	}
+	first := agree("true")
+	inForce("a yes", first, true)
+	agree("false")
+	inForce("a no", first, false)
+	agree("true")
+	w.do(200, "PUT", "/config/data-agreement/1/", strings.Replace(agreementJSON, "Registration", "Research", 1))
+	inForce("a yes to the revision before", first, true) // as the list has it
+	second := agree("false")
+	inForce("a yes before a newer no", first, false)
+	inForce("the newer no", second, false)
+	agree("true")
+	inForce("the newer yes", second, true)
+	w.do(200, "DELETE", "/config/data-agreement/1/", "")
+	inForce("a yes to an agreement that was terminated", second, false)
+}
+
 func TestADraftIsNotShownToPeople(t *testing.T) {
 	w := newWorld(t, nil)
 	w.do(200, "POST", "/config/data-agreement/", strings.Replace(agreementJSON, `"active":true`, `"active":false`, 1))

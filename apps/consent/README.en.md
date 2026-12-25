@@ -84,7 +84,9 @@ system answers.
 
 `GET /service/verification/consent-records/?dataAgreementId=1&individualId=…` lists only
 consents in force: a yes, the person's newest answer, to an agreement that is still active. An
-empty list is a no. `consent-record.changed` announces each change, so that a system can stop
+empty list is a no. `GET /service/verification/consent-record/{id}/` gives one record as it is,
+and `inForce` in it says whether it counts. Go by that: `optIn` stays a yes after a newer answer
+and after the agreement was terminated. `consent-record.changed` announces each change, so that a system can stop
 using the data at once.
 
 ## Telling people
