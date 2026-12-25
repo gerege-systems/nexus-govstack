@@ -1118,3 +1118,44 @@ func TestARoleThatACorrectionNeedsComesBeforeThoseAfterIt(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestWhatTheOfficeAddsIsNotTheApplicantsToGive(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		inspection, director := human("inspection", "director"), human("director", theEnd)
+		inspection.Documents = []*Need{{Document: "report", How: "upload"}}
+		simple(inspection, director)(s)
+		certified(s)
+		s.Documents = append(s.Documents, &Document{ID: "report", Name: Text{"": "Report"}}, &Document{ID: "lease", Name: Text{"": "Lease"}})
+		s.Registrations[0].Documents = []*Need{{Document: "lease", How: "upload", Optional: true}}
+	})
+	id := w.person("a", 201, "POST", "/v1/my/applications", `{"service":"simple"}`).str("application", "id")
+	mine := "/v1/my/applications/" + id
+	for _, document := range []string{"report", "paper", "nothing"} {
+		w.person("a", 400, "POST", mine+"/documents", upload(document, "x.pdf", pdf))
+	}
+	w.person("a", 201, "POST", mine+"/documents", upload("lease", "lease.pdf", pdf))
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	task := "/v1/work/tasks/" + w.task("inspection")
+	w.person("front@example.mn", 422, "POST", task+"/decision", `{"decision":"approved"}`)
+	w.person("front@example.mn", 200, "POST", task+"/documents", upload("report", "report.pdf", pdf))
+	w.approve("inspection")
+	w.sendBack("director")
+	w.person("a", 400, "POST", mine+"/documents", upload("report", "x.pdf", pdf))
+	w.person("a", 201, "POST", mine+"/documents", upload("lease", "lease2.pdf", pdf))
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+
+	// The same by GovStack's API: it is there, and is no report.
+	t.Setenv(envAddress, "https://register.example.mn")
+	link := w.do(200, "POST", "/documents?additionalMetadata=report", `{"file":"aGVsbG8="}`).str("url")
+	id = w.do(200, "POST", "/services/simple/applications", `{"applicantId":"b","documentUrls":["`+link+`"]}`).str("fileId")
+	if w.count(`SELECT count(*) FROM documents WHERE application_id = $1 AND document = ''`, id) != 1 {
+		t.Fatal("an applicant gave the report")
+	}
+	link = w.do(200, "POST", "/documents?additionalMetadata=report", `{"file":"aGVsbG8="}`).str("url")
+	w.do(200, "PUT", "/applications/"+id, `{"applicantId":"b","documentUrls":["`+link+`"]}`)
+	if w.count(`SELECT count(*) FROM documents WHERE application_id = $1 AND document = 'report'`, id) != 1 {
+		t.Fatal("an office may give it")
+	}
+}

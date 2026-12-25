@@ -454,6 +454,14 @@ func (s *Service) fields() map[string]*Element {
 	return out
 }
 
+// asksFor is whether a registration asks applicants for a document. The others
+// are what roles add, and what is given.
+func (s *Service) asksFor(document string) bool {
+	return slices.ContainsFunc(s.Registrations, func(r *Registration) bool {
+		return slices.ContainsFunc(r.Documents, func(n *Need) bool { return n.Document == document })
+	})
+}
+
 // takesCash is whether fees can be paid at a desk. Then those that are due
 // before sending can wait until that desk.
 func (s *Service) takesCash() bool {

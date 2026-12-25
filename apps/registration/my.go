@@ -583,6 +583,9 @@ func (g *registration) addMine(r request) (any, error) {
 	}
 	var id string
 	a, err := g.changing(r, func(tx pgx.Tx, a *application) (err error) {
+		if a.service.document(f.Document) != nil && !a.service.asksFor(f.Document) {
+			return invalid(f.Document + " is not for the applicant to give")
+		}
 		id, err = g.add(r.Context(), tx, a, f, false, applying(r))
 		return err
 	})

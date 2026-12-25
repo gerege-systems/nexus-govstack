@@ -360,8 +360,9 @@ func (g *registration) uploadLoose(r request) (any, error) {
 func cut(s string, n int) string { return strings.ToValidUTF8(s[:min(len(s), n)], "") }
 
 // attach gives an application the documents that GovStack's API names by their
-// address. One that is not kept here stays an address.
-func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, urls []string, by who) error {
+// address. One that is not kept here stays an address. An applicant's are only
+// those that applicants are asked for, office is that the caller processes.
+func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, urls []string, office bool, by who) error {
 	if len(urls) > 100 {
 		return invalid("an application has at most 100 documents")
 	}
@@ -391,7 +392,7 @@ func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, ur
 			return err
 		}
 		kind := ""
-		if a.service.document(m.About) != nil {
+		if a.service.document(m.About) != nil && (office || a.service.asksFor(m.About)) {
 			kind = m.About
 		}
 		if _, err := tx.Exec(ctx, `UPDATE documents SET application_id = $2, document = $3 WHERE id = $1`, id, a.ID, kind); err != nil {

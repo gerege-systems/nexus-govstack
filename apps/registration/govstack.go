@@ -321,7 +321,7 @@ func (g *registration) govSubmit(r request) (any, error) {
 			}
 			a.Chosen = chosenIn(s, in.Form.Data)
 		}
-		if err := g.attach(r.Context(), tx, a, in.Documents, r.By); err != nil {
+		if err := g.attach(r.Context(), tx, a, in.Documents, false, r.By); err != nil {
 			return err
 		}
 		return g.sendChecked(r.Context(), tx, a, "en", r.By)
@@ -463,7 +463,7 @@ func (g *registration) govUpdate(r request) (any, error) {
 			}
 		}
 		if in.Documents != nil {
-			if err := g.attach(r.Context(), tx, a, in.Documents, r.By); err != nil {
+			if err := g.attach(r.Context(), tx, a, in.Documents, true, r.By); err != nil {
 				return err
 			}
 		}
