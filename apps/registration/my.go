@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -472,6 +473,7 @@ type answers struct {
 }
 
 func (in answers) put(a *application) error {
+	values, chosen := maps.Clone(a.Values), a.Chosen
 	if err := a.fillIn(in.Values, true); err != nil {
 		return err
 	}
@@ -481,7 +483,13 @@ func (in answers) put(a *application) error {
 		a.Name = cut(strings.TrimSpace(*in.Name), 200)
 	}
 	if in.Chosen != nil {
-		return a.choose(*in.Chosen)
+		if err := a.choose(*in.Chosen); err != nil {
+			return err
+		}
+	}
+	// What another system answered was not about these values.
+	for _, name := range a.stale(values, chosen) {
+		delete(a.Values, name)
 	}
 	return nil
 }
@@ -547,7 +555,14 @@ func (g *registration) actMine(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a, err = g.changing(r, func(tx pgx.Tx, a *application) error { return g.keepDone(r.Context(), tx, a, d, false, applying(r)) }); err != nil {
+	values, chosen := a.Values, a.Chosen
+	if a, err = g.changing(r, func(tx pgx.Tx, a *application) error {
+		// It may have been changed while the other system was asked.
+		for _, name := range a.stale(values, chosen) {
+			delete(d.saves, name)
+		}
+		return g.keepDone(r.Context(), tx, a, d, false, applying(r))
+	}); err != nil {
 		return nil, err
 	}
 	out, err := g.judged(r.Context(), g.DB(), a, lang(r.Request))

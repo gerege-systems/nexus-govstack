@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -357,17 +358,69 @@ func (a *application) signedIn(claims map[string]any) {
 	})
 }
 
+// fillable are the fields that are the applicant's to fill in.
+func (a *application) fillable() map[string]bool {
+	may := map[string]bool{}
+	each(a.service.screenElements(), func(e *Element) {
+		_, claimed := a.Claims[e.Claim]
+		may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed && a.Client != ownPortal)
+	})
+	return may
+}
+
+// stale are the fields that an action filled in, and the applicant could not,
+// when what the action goes by is not what it was. Only actions that the
+// applicant can set off again are looked at.
+func (a *application) stale(values map[string]any, chosen []string) []string {
+	s, changed := a.service, map[string]bool{"registrations": !slices.Equal(chosen, a.Chosen)}
+	for _, all := range []map[string]any{values, a.Values} {
+		for name := range all {
+			changed[name] = !reflect.DeepEqual(values[name], a.Values[name])
+		}
+	}
+	acts := map[string]*Action{}
+	each(s.screenElements(), func(e *Element) {
+		if act := s.action(e.Action); act != nil {
+			acts[act.ID] = act
+		}
+	})
+	may, fields, out := a.fillable(), s.fields(), []string{}
+	for more := true; more; {
+		more = false
+		for name, f := range fields {
+			from := []string{f.Formula}
+			if _, there := a.Values[name]; !there {
+				from = append(from, f.Default)
+			}
+			for _, col := range f.Elements {
+				from = append(from, col.Formula, col.Default)
+			}
+			if !changed[name] && readAny(changed, from...) {
+				changed[name], more = true, true
+			}
+		}
+		for _, act := range acts {
+			if !act.reads(s, changed) {
+				continue
+			}
+			for _, t := range act.Steps {
+				for _, p := range t.Save {
+					if !may[p.Name] && !slices.Contains(out, p.Name) {
+						out = append(out, p.Name)
+						changed[p.Name], more = true, true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // fillIn takes the answers that were sent. Those that are not sent stay, and
 // null takes one away. Only names that are the applicant's to fill in are
 // looked at when strict; GovStack's API keeps others as they came.
 func (a *application) fillIn(values map[string]any, strict bool) error {
-	may := map[string]bool{}
-	for _, c := range a.service.Screens {
-		each(c.Elements, func(e *Element) {
-			_, claimed := a.Claims[e.Claim]
-			may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed && a.Client != ownPortal)
-		})
-	}
+	may := a.fillable()
 	known := a.service.fields()
 	for name, v := range values {
 		if !may[name] {

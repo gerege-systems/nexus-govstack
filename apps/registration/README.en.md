@@ -115,7 +115,8 @@ curl -X POST https://registration.example.mn/v1/services/dog-licence/publish -H 
 - `roles` process. A `human` one is for groups of people, a `bot` one does an action, such as asking another
   register. Roles can work at the same time, or wait for the others.
 - `actions` run when a button is pressed or a field changes: call another system and fill in fields from its
-  answer, go to a screen, make a PDF, send a message.
+  answer, go to a screen, make a PDF, send a message. A `readOnly` field that one filled in is emptied when
+  the applicant changes what it was asked with.
 - Formulas know the fields by their ids, `+ - * / %`, comparisons, `AND OR NOT`, and `IF SUM MIN MAX AVG
   MEDIAN COUNT CEILING FLOOR ROUND CONCAT CONCAT_WS LEN REPLACE UPPER_CASE LOWER_CASE CONTAINS EMPTY TODAY
   YEAR AGE DAYS ADD_DAYS ADD_MONTHS ADD_YEARS`.

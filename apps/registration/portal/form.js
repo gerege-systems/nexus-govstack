@@ -369,10 +369,10 @@ export function wizard(app, { lang, call, scan, download, pays, done, say, signI
   // Changes go out one after the other, and those made meanwhile go together.
   let waiting = {};
   let sending = null;
-  function change(id, value) {
+  function change(id, value, acts) {
     waiting[id] = value;
     judged.answers = { ...judged.answers, [id]: value };
-    return flush();
+    return acts && value !== null ? act(id, false) : flush();
   }
   async function flush() {
     if (sending) return sending;
@@ -480,8 +480,9 @@ export function wizard(app, { lang, call, scan, download, pays, done, say, signI
     await go(at + 1);
   }
 
-  async function act(id) {
-    document.activeElement?.blur();
+  // act does what a button is for, or what follows when a field has changed.
+  async function act(id, pressed = true) {
+    if (pressed) document.activeElement?.blur();
     await flush();
     const out = await call('POST', `/actions/${id}`, { values: {} });
     take(out);

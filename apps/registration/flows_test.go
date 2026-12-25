@@ -1292,3 +1292,54 @@ func TestTheExampleCanBeAppliedForWithoutAnEmailInTheSignIn(t *testing.T) {
 		t.Fatalf("%v", o.get("state"))
 	}
 }
+
+func TestAnAnswerIsOnlyOfWhatWasAsked(t *testing.T) {
+	w := newWorld(t)
+	slow, asked := make(chan bool), make(chan bool, 1)
+	w.neighbour("registry", func(_ int, r *http.Request, _ string) (int, string) {
+		if r.URL.Path == "/N-9" {
+			asked <- true
+			<-slow
+		}
+		return 200, `{"name":"owner of ` + r.URL.Path + `"}`
+	})
+	w.publish(func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		// The number goes into a formula, and that into the question.
+		s.Actions = []*Action{{ID: "ask", Name: Text{"": "Ask"}, Steps: []*Step{{Do: doCall, Connection: "registry", Method: "GET", Path: "/{code}", Save: []Pair{{"found", "answer.name"}, {"nick", "answer.name"}}}}}}
+		s.Screens[0].Elements[0].Action = "ask"
+		s.Screens[0].Elements[1].Required = true
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "code", Type: "text", Label: Text{"": "Code"}, Formula: `CONCAT("N-", number_of)`},
+			&Element{ID: "nick", Type: "text", Label: Text{"": "Nick"}}, &Element{ID: "other", Type: "text", Label: Text{"": "Other"}})
+	})
+	id := w.person("a", 201, "POST", "/v1/my/applications", `{"service":"simple"}`).str("application", "id")
+	mine := "/v1/my/applications/" + id
+	found := func(o object) string { return o.str("state", "values", "found") }
+	if o := w.person("a", 200, "POST", mine+"/actions/number_of", `{"values":{"number_of":7}}`); found(o) != "owner of /N-7" {
+		t.Fatalf("%v", o)
+	}
+	if o := w.person("a", 200, "PATCH", mine, `{"values":{"number_of":7,"other":"x"}}`); found(o) != "owner of /N-7" {
+		t.Fatalf("nothing changed that it was asked with: %v", o)
+	}
+	if o := w.person("a", 200, "PATCH", mine, `{"values":{"number_of":8}}`); found(o) != "" || o.str("state", "values", "nick") != "owner of /N-7" {
+		t.Fatalf("only what the applicant can correct stays: %v", o)
+	}
+	w.person("a", 422, "POST", mine+"/send", `{"confirmed":true}`)
+
+	// It changes while the other system is thinking.
+	done := make(chan *httptest.ResponseRecorder)
+	go func() {
+		req := httptest.NewRequest("POST", mine+"/actions/number_of", strings.NewReader(`{"values":{"number_of":9}}`))
+		req.Header.Set("Authorization", "Bearer "+w.key)
+		req.Header.Set(headerPerson, "a")
+		rec := httptest.NewRecorder()
+		w.Router.ServeHTTP(rec, req)
+		done <- rec
+	}()
+	<-asked
+	w.person("a", 200, "PATCH", mine, `{"values":{"number_of":10}}`)
+	close(slow)
+	if o := w.read(<-done); o.get("did") == nil || found(o) != "" {
+		t.Fatalf("the answer comes too late: %v", o)
+	}
+}

@@ -294,6 +294,34 @@ type Step struct {
 	Template string `json:"template,omitempty"`
 }
 
+// reads is whether what an action does goes by one of these values.
+func (a *Action) reads(s *Service, names map[string]bool) bool {
+	from := a.When.formulas(s, map[string]bool{})
+	for _, t := range a.Steps {
+		from = append(append(from, t.OK), holes(t.Path)...)
+		for _, p := range slices.Concat(t.Query, t.Send, t.Save) {
+			from = append(from, p.Value)
+		}
+	}
+	return readAny(names, from...)
+}
+
+// formulas are all that a condition has, also in its determinants.
+func (w *Condition) formulas(s *Service, seen map[string]bool) []string {
+	if w == nil {
+		return nil
+	}
+	out := append(w.Not.formulas(s, seen), w.Formula, w.Field)
+	for _, one := range slices.Concat(w.All, w.Any) {
+		out = append(out, one.formulas(s, seen)...)
+	}
+	if d := s.determinant(w.Determinant); d != nil && !seen[d.ID] {
+		seen[d.ID] = true
+		out = append(out, d.When.formulas(s, seen)...)
+	}
+	return out
+}
+
 // Pair is a name and a formula.
 type Pair struct {
 	Name  string `json:"name"`

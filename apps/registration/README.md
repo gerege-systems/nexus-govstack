@@ -115,7 +115,8 @@ curl -X POST https://registration.example.mn/v1/services/dog-licence/publish -H 
 - `roles` нь боловсруулах алхмууд. `human` алхмыг бүлгийн хүмүүс, `bot` алхмыг блок өөрөө хийнэ, жишээ нь өөр
   бүртгэлээс лавлана. Алхмууд зэрэг явж, эсвэл бусдыгаа хүлээж болно.
 - `actions` нь товч дарах, талбар өөрчлөгдөхөд ажиллана: өөр систем дуудаж хариугаар нь талбар бөглөх, дэлгэц
-  рүү шилжих, PDF гаргах, мессеж илгээх.
+  рүү шилжих, PDF гаргах, мессеж илгээх. Үйлдлийн бөглөсөн `readOnly` талбар нь асуусан утгыг өргөдөл гаргагч
+  өөрчлөхөд хоосорно.
 - Томьёонд талбарыг дугаараар нь бичнэ. `+ - * / %`, харьцуулалт, `AND OR NOT`, мөн `IF SUM MIN MAX AVG MEDIAN
   COUNT CEILING FLOOR ROUND CONCAT CONCAT_WS LEN REPLACE UPPER_CASE LOWER_CASE CONTAINS EMPTY TODAY YEAR AGE
   DAYS ADD_DAYS ADD_MONTHS ADD_YEARS` функц бий.
