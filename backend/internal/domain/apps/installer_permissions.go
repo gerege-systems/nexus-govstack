@@ -46,6 +46,39 @@ func appPermissions(app catalog.CatalogApp) ([]nexus.PermissionDefinition, error
 	return permissions, nil
 }
 
+// platformPermissions are the codes the platform's own routes ask for or its
+// baseline registers.
+var platformPermissions = []string{
+	"ai.read", "workspace.read", "workspace.manage", "sso_clients.read", "sso_clients.manage",
+}
+
+// refuseBorrowedPermissions refuses an app that runs elsewhere — external or a
+// package — declaring a permission that guards code in this binary: the
+// platform's, or a compiled module's. Its manifest would decide who holds it.
+// The catalogue holds a code to one app (catalog.ValidateCatalog), but knows
+// neither of these.
+func refuseBorrowedPermissions(app catalog.CatalogApp, permissions []nexus.PermissionDefinition) error {
+	if app.Manifest.IsCompiled() || len(permissions) == 0 {
+		return nil
+	}
+	owner := map[string]string{}
+	for _, module := range nexus.List() {
+		for _, perm := range module.Permissions() {
+			owner[perm.Code] = "the module " + module.ID()
+		}
+	}
+	for _, code := range platformPermissions {
+		owner[code] = "the platform"
+	}
+	for _, perm := range permissions {
+		if whose := owner[perm.Code]; whose != "" {
+			return fmt.Errorf("app %s declares the permission %s, which belongs to %s; its publisher has to give it a code of its own",
+				app.ID, perm.Code, whose)
+		}
+	}
+	return nil
+}
+
 // permissionWriter is the pool on the platform path, or a test's transaction.
 type permissionWriter interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
@@ -65,6 +98,9 @@ type permissionWriter interface {
 func registerAppPermissions(ctx context.Context, db permissionWriter, app catalog.CatalogApp) error {
 	permissions, err := appPermissions(app)
 	if err != nil {
+		return err
+	}
+	if err := refuseBorrowedPermissions(app, permissions); err != nil {
 		return err
 	}
 	for _, perm := range permissions {

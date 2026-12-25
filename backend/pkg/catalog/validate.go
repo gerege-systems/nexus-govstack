@@ -50,7 +50,26 @@ func ValidateCatalog(catalog []CatalogApp, platformVersion string) error {
 	if err := validatePackageNames(catalog); err != nil {
 		return err
 	}
+	if err := validatePermissionCodes(catalog); err != nil {
+		return err
+	}
 	return validateClientIDs(catalog)
+}
+
+// validatePermissionCodes holds each permission code to one app. Installing an
+// app hands its codes to the workspace's roles as that app says, so one that
+// declared another's code would decide who holds it.
+func validatePermissionCodes(catalog []CatalogApp) error {
+	owner := map[string]string{}
+	for _, app := range catalog {
+		for _, perm := range app.Manifest.Permissions {
+			if other, taken := owner[perm.Code]; taken && other != app.ID {
+				return fmt.Errorf("catalog apps %s and %s both declare the permission %q", other, app.ID, perm.Code)
+			}
+			owner[perm.Code] = app.ID
+		}
+	}
+	return nil
 }
 
 // validatePackageNames holds what the platform names after a package's slug to

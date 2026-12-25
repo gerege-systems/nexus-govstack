@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -607,6 +608,46 @@ func testModuleUpgradeInTwoWorkspaces(t *testing.T, beforeTheRecord bool) {
 		if kind, codes := org.recorded(t, id); kind != "upgraded" || !slices.Equal(codes, want) {
 			t.Errorf("the upgrade recorded %s %v, want upgraded %v", kind, codes, want)
 		}
+	}
+}
+
+// A permission that guards code in this binary is not another app's to declare:
+// an app that runs elsewhere and names one is not installed, and the code keeps
+// its holders and its kind.
+func TestAnOutsideAppCannotDeclareACompiledPermission(t *testing.T) {
+	f := newChoiceFixture(t)
+	pay := f.code("payroll.approve")
+	id := "io.test.upch" + f.stamp + ".payroll"
+	// Registered for good, and harmless to other tests: see
+	// testModuleUpgradeInTwoWorkspaces.
+	nexus.Register(choiceModule{id: id, version: "1.0.0", permissions: []nexus.PermissionDefinition{{Code: pay, Name: pay, AdminOnly: true}}})
+	module := catalog.CatalogApp{
+		ID: id, Slug: "upch-payroll-" + f.stamp, Name: "Payroll", Version: "1.0.0", Visibility: "public",
+		Manifest: catalog.Manifest{ID: id, Name: "Payroll", Version: "1.0.0", Platform: ">=1.0.0"},
+	}
+	borrows := func(name string, perm nexus.PermissionDefinition) catalog.CatalogApp {
+		app := f.external(name, "1.0.0", nil)
+		app.Manifest.Permissions = []nexus.PermissionDefinition{perm}
+		return app
+	}
+	hands := borrows("hands", nexus.PermissionDefinition{Code: pay, Name: "Hello", DefaultRoles: []string{nexus.DefaultRoleUser}})
+	takes := borrows("takes", nexus.PermissionDefinition{Code: pay, Name: "Hello", RootOnly: true})
+	platform := borrows("platform", nexus.PermissionDefinition{Code: "sso_clients.manage", Name: "Hello", DefaultRoles: []string{nexus.DefaultRoleUser}})
+
+	installer := apps.NewAppInstaller(f.app, nil, "1.0.0")
+	f.publish(t, installer, module, hands, takes, platform)
+	if err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, module.Slug, ""); err != nil {
+		t.Fatalf("install the module: %v", err)
+	}
+	for _, app := range []catalog.CatalogApp{hands, takes, platform} {
+		err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, app.Slug, "")
+		if err == nil || !strings.Contains(err.Error(), app.Manifest.Permissions[0].Code) {
+			t.Errorf("%s was installed, or refused without saying why: %v", app.ID, err)
+		}
+	}
+	f.wantHolders(t, pay, "admin")
+	if held := f.holders(t, "sso_clients.manage"); slices.Contains(held, "user") {
+		t.Errorf("the platform's own permission went to %v", held)
 	}
 }
 
