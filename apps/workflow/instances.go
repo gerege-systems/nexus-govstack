@@ -316,6 +316,9 @@ func (g *workflow) stopInstance(r request) (any, error) {
 		return nil, err
 	}
 	a, err = g.oneInstance(r, a.ID)
+	if a.by != r.By.Actor && !r.Admin { // as in readInstance
+		a.Error = ""
+	}
 	return created(a), err
 }
 

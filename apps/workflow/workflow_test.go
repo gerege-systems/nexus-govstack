@@ -852,6 +852,10 @@ func TestSystemsSeeOnlyWhatIsTheirs(t *testing.T) {
 		w.as(two, nil, 403, "GET", path, "")
 		w.as("", nil, 401, "GET", path, "")
 	}
+	stopped := w.start("p", `{"who":"Saraa"}`)
+	if o := w.read(w.as(two, nil, 201, "POST", "/instances/"+stopped+"/stop", "")); o.str("state") != "stopped" || o.get("error") != nil {
+		t.Errorf("who stops another's instance sees %v", o)
+	}
 	w.as(one, headers{headerMediator: "MN/GOV"}, 400, "GET", "/processes", "")
 	line := w.do(200, "GET", "/v1/log?instance="+id+"&action=started", "")
 	if line.str("log", 0, "affiliation") != "MN/GOV/1001" || line.str("log", 0, "person") != "saraa" || !strings.HasPrefix(line.str("log", 0, "actor"), "client:") {
@@ -861,7 +865,7 @@ func TestSystemsSeeOnlyWhatIsTheirs(t *testing.T) {
 		t.Errorf("the designer lists %v", o)
 	}
 	o := w.do(200, "GET", "/v1/overview", "")
-	if o.get("failed") != 1.0 || o.get("healthy") != true || o.len("days") != 14 || o.str("processes", 0, "key") != "p" {
+	if o.get("failed") != 1.0 || o.get("stopped") != 1.0 || o.get("healthy") != true || o.len("days") != 14 || o.str("processes", 0, "key") != "p" {
 		t.Errorf("the overview is %v", o)
 	}
 }
