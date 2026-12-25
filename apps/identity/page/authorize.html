@@ -1,21 +1,58 @@
+{{define "mark"}}<svg class="mark" viewBox="0 0 30 28" width="30" height="28" aria-hidden="true" focusable="false">
+        <rect class="mark-back" x="1" y="9" width="18" height="18" rx="5" />
+        <rect class="mark-both" x="11" y="9" width="8" height="10" />
+        <rect class="mark-front" x="11" y="1" width="18" height="18" rx="5" />
+      </svg>{{end -}}
 <!doctype html>
 <html lang="{{.Lang}}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{.T.title}}{{with .Client}} · {{.}}{{end}}</title>
+    <meta name="robots" content="noindex" />
+    <title>{{if .Front}}{{.T.front}}{{else if .Wrong}}{{.T.wrong}}{{else}}{{.T.title}}{{with .Client}} · {{.}}{{end}}{{end}}</title>
     <link rel="stylesheet" href="/authorize/page.css" />
   </head>
   <body>
-    {{- if .Wrong}}
-    <main>
-      <h1>{{.T.wrong}}</h1>
-      <p>{{.T.wrongWhy}}</p>
+    <header>
+      <span class="here">{{template "mark"}} {{.Here}}</span>
+      <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}">{{.T.other}}</a>
+    </header>
+    {{- if or .Wrong .Front}}
+    <main class="pair">
+      <div class="who">
+        {{- if .Wrong}}
+        <h1>{{.T.wrong}}</h1>
+        <p class="lead">{{.T.wrongWhy}}</p>
+        {{- else}}
+        <h1>{{.T.front}}</h1>
+        <p class="lead">{{.T.frontWhy}}</p>
+        {{- end}}
+      </div>
+      <div class="do">
+        <h2>{{.T.how}}</h2>
+        <ol class="how">
+          <li>{{.T.how1}}</li>
+          <li>{{.T.how2}}</li>
+          <li>{{.T.how3}}</li>
+        </ol>
+        <p class="safe">{{.T.safe}}</p>
+      </div>
     </main>
     {{- else}}
     <main
       id="sign-in"
+      class="pair"
       data-transaction="{{.Transaction}}"
+      data-step="1"
+      data-h-start="{{.T.start}}"
+      data-h-scan="{{.T.hScan}}"
+      data-h-wallet="{{.T.hWallet}}"
+      data-h-push="{{.T.hPush}}"
+      data-h-consent="{{.T.consent}}"
+      data-h-refused="{{.T.hRefused}}"
+      data-h-expired="{{.T.hExpired}}"
+      data-h-over="{{.T.hOver}}"
+      data-h-done="{{.T.hDone}}"
       data-waiting="{{.T.jsWaiting}}"
       data-refused="{{.T.jsRefused}}"
       data-expired="{{.T.jsExpired}}"
@@ -23,53 +60,95 @@
       data-many="{{.T.jsMany}}"
       data-broken="{{.T.jsBroken}}"
       data-done="{{.T.jsDone}}"
+      data-again="{{.T.again}}"
+      data-other-way="{{.T.otherWay}}"
+      data-scan-other="{{.T.scanOther}}"
     >
-      <h1>{{.Client}}</h1>
-      <p class="host">{{.Host}} · {{.T.to}}</p>
-      <noscript><p role="alert">{{.T.script}}</p></noscript>
-      <div id="ways">
-        <button id="scan" type="button">{{.T.scan}}</button>
-        {{- if .Wallet}}
-        <button id="wallet" type="button" class="quiet">{{.T.wallet}}</button>
-        {{- end}}
-        <form id="push">
-          <label for="number">{{.T.number}}</label>
-          <input id="number" autocomplete="off" spellcheck="false" maxlength="200" required />
-          <button type="submit" class="quiet">{{.T.send}}</button>
-        </form>
-      </div>
-      <div id="proof" hidden>
-        <img id="qr" alt="{{.T.scanHow}}" width="264" height="264" hidden />
-        <p id="how" hidden>{{.T.scanHow}}</p>
-        <p id="code-line" hidden>{{.T.code}} <strong id="code"></strong><br /><small>{{.T.compare}}</small></p>
-      </div>
-      <p id="status" role="status"></p>
-      <button id="again" type="button" class="quiet" hidden>{{.T.again}}</button>
-      <form id="consent" hidden>
-        <h2>{{.T.consent}}</h2>
-        {{- if or .Essential .Voluntary}}
-        <p>{{.Client}} {{.T.gets}}</p>
-        <ul>
-          {{- range .Essential}}
-          <li>
-            <label><input type="checkbox" name="claim" value="{{.}}" checked disabled /> {{index $.T .}} <small>({{$.T.must}})</small></label>
-          </li>
-          {{- end}} {{- range .Voluntary}}
-          <li>
-            <label><input type="checkbox" name="claim" value="{{.}}" checked /> {{index $.T .}}</label>
-          </li>
+      <div class="who">
+        <p class="eyebrow">{{.T.asks}}</p>
+        <p class="client">{{.Client}}</p>
+        <p class="host">{{.Host}}</p>
+        <div class="wants">
+          {{- if or .Essential .Voluntary}}
+          <h2>{{.T.wants}}</h2>
+          <ul>
+            {{- range .Essential}}
+            <li>{{index $.T .}} <small>{{$.T.must}}</small></li>
+            {{- end}} {{- range .Voluntary}}
+            <li>{{index $.T .}} <small>{{$.T.may}}</small></li>
+            {{- end}}
+          </ul>
+          {{- else}}
+          <p>{{.T.nothing}}</p>
           {{- end}}
-        </ul>
-        {{- else}}
-        <p>{{.T.nothing}}</p>
-        {{- end}} {{- if .Signs}}
-        <p>{{.T.signs}}</p>
-        {{- end}} {{- if .Registers}}
-        <p>{{.T.registers}}</p>
-        {{- end}}
-        <button type="submit">{{.T.yes}}</button>
-        <button id="refuse" type="button" class="quiet">{{.T.no}}</button>
-      </form>
+        </div>
+        <ol class="steps">
+          <li aria-current="step">{{.T.step1}}</li>
+          <li>{{.T.step2}}</li>
+          <li>{{.T.step3}}</li>
+        </ol>
+      </div>
+      <div class="do">
+        <h1 id="heading" tabindex="-1">{{.T.start}}</h1>
+        <noscript><p class="notice" role="alert">{{.T.script}}</p></noscript>
+        <div id="ways">
+          <p class="lead">{{.T.lead}}</p>
+          <div id="by-scan">
+            <button id="scan" type="button">
+              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15M8.5 8.5h2.5V11H8.5zM13 13h2.5v2.5H13zM15.5 8.5v2.5H13M8.5 13v2.5H11" />
+              </svg>
+              <span id="scan-text">{{.T.scan}}</span>
+            </button>
+          </div>
+          <p class="or"><span>{{.T.or}}</span></p>
+          <form id="push">
+            <label for="number">{{.T.number}}</label>
+            <input id="number" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" required />
+            <button type="submit" class="quiet">{{.T.send}}</button>
+          </form>
+          {{- if .Wallet}}
+          <button id="wallet" type="button" class="plain">{{.T.wallet}}</button>
+          {{- end}}
+        </div>
+        <div id="proof" hidden>
+          <p id="how" class="lead" hidden>{{.T.scanHow}}</p>
+          <p id="how-push" class="lead" hidden>{{.T.pushHow}}</p>
+          <img id="qr" alt="{{.T.qr}}" width="264" height="264" hidden />
+          <p id="code-line" hidden>
+            <span>{{.T.code}}</span> <strong id="code"></strong> <small>{{.T.compare}}</small>
+          </p>
+        </div>
+        <p id="status" role="status"></p>
+        <button id="again" type="button" class="quiet" hidden>{{.T.again}}</button>
+        <form id="consent" hidden>
+          {{- if or .Essential .Voluntary}}
+          <p class="lead"><strong>{{.Client}}</strong> {{.T.gets}}</p>
+          <ul class="claims">
+            {{- range .Essential}}
+            <li>
+              <label><input type="checkbox" name="claim" value="{{.}}" checked disabled /> <span>{{index $.T .}}</span> <small>{{$.T.must}}</small></label>
+            </li>
+            {{- end}} {{- range .Voluntary}}
+            <li>
+              <label><input type="checkbox" name="claim" value="{{.}}" checked /> <span>{{index $.T .}}</span> <small>{{$.T.may}}</small></label>
+            </li>
+            {{- end}}
+          </ul>
+          {{- else}}
+          <p class="lead">{{.T.nothing}}</p>
+          {{- end}} {{- if .Signs}}
+          <p class="also">{{.T.signs}}</p>
+          {{- end}} {{- if .Registers}}
+          <p class="also">{{.T.registers}}</p>
+          {{- end}}
+          <div class="answer">
+            <button type="submit">{{.T.yes}}</button>
+            <button id="refuse" type="button" class="quiet">{{.T.no}}</button>
+          </div>
+        </form>
+        <p class="safe">{{.T.safe}}</p>
+      </div>
     </main>
     <script src="/authorize/page.js" type="module"></script>
     {{- end}}

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -490,6 +491,42 @@ func TestAuthorizeSendsNobodyToAnAddressThatIsNotTheClients(t *testing.T) {
 	}
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
 		t.Errorf("the page can be framed: %s", csp)
+	}
+}
+
+// Every page has its words in both languages, a way to the other one and the
+// same policy.
+func TestThePagesSpeakBothLanguages(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	for _, words := range texts {
+		if len(words) != len(texts["en"]) {
+			t.Errorf("one language has %d texts, English %d", len(words), len(texts["en"]))
+		}
+	}
+	for language, other := range map[string]string{"mn": "en", "en": "mn"} {
+		front := w.Do(200, "GET", "/?ui_locales="+language, "", "")
+		wrong, _ := w.visit(400, url.Values{"client_id": {"another"}, "ui_locales": {language}})
+		page, _ := w.visit(200, url.Values{"ui_locales": {language}})
+		for title, rec := range map[string]*httptest.ResponseRecorder{"front": front, "wrong": wrong, "start": page} {
+			body := rec.Body.String()
+			for _, want := range []string{`<html lang="` + language + `">`, ">" + texts[language][title] + "</h1>", "ui_locales=" + other, "identity.example.mn", `content="noindex"`} {
+				if !strings.Contains(body, want) {
+					t.Errorf("the page %s in %s has no %s", title, language, want)
+				}
+			}
+			if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:;") {
+				t.Errorf("the page %s has the policy %s", title, csp)
+			}
+		}
+	}
+	script := w.Do(200, "GET", "/authorize/page.js", "", "").Body.String()
+	page, _ := w.visit(200, nil)
+	for _, name := range regexp.MustCompile(`main\.dataset\.([a-zA-Z]+)`).FindAllStringSubmatch(script, -1) {
+		attribute := "data-" + strings.ToLower(regexp.MustCompile(`([A-Z])`).ReplaceAllString(name[1], "-$1"))
+		if name[1] != "state" && !strings.Contains(page.Body.String(), attribute+"=") {
+			t.Errorf("the script reads %s, which the page has not got", attribute)
+		}
 	}
 }
 

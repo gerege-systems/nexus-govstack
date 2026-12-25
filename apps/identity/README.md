@@ -73,6 +73,7 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 - `esignature` scope-оор иргэн [E-Signature блокт](../esignature/README.md) үндэсний дугаараа token-оор
   нь мэдэхийг зөвшөөрнө. `registries` scope-оор [Registries блокт](../registries/README.md) мөн адил
   зөвшөөрч, өөрийнхөө бичлэгийг ашиглана. Хуудас үүнийг хэлдэг, хэн мэдсэн нь түүхэд үлдэнэ.
+- Блокийн хаягийг дангаар нь нээсэн хүнд хэрхэн нэвтэрдгийг хэлсэн хуудас гарна.
 - Нэвтрэлтийг санахгүй тул `prompt=none` үргэлж `login_required` гэж хариулна.
 
 Хэтэвч апп ч GovStack-ийн `/linked-authorization/…`-оор оролцож болно. eidmongolia.mn-тэй үед

@@ -180,11 +180,11 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 func cookieOf(hash []byte) string { return "identity-" + hex.EncodeToString(hash[:8]) }
 
 type view struct {
-	Wrong                     bool
+	Wrong, Front              bool
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
-	Lang                      string
+	Lang, Switch, Here        string
 	T                         map[string]string
 }
 
@@ -199,11 +199,23 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 		}
 	}
 	v.T = texts[v.Lang]
+	// The same address in the other language, which begins a new sign-in.
+	q := r.URL.Query()
+	q.Set("ui_locales", v.T["otherLang"])
+	v.Switch = "?" + q.Encode()
+	here, _ := url.Parse(i.issuer) // checked when the block started
+	v.Here = here.Host
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	w.WriteHeader(status)
 	_ = pageTemplate.Execute(w, v) // the browser went away
+}
+
+// front is for somebody who typed the block's address: there is no service to
+// sign in to, and the page says how to get to one.
+func (i *identity) front(w http.ResponseWriter, r *http.Request) {
+	i.render(w, r, http.StatusOK, view{Front: true})
 }
 
 // onPage is the transaction a page asks about. The header keeps other sites

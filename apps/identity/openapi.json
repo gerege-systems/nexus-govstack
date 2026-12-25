@@ -735,6 +735,33 @@
         }
       }
     },
+    "/": {
+      "get": {
+        "summary": "Where to sign in, for somebody who typed this address",
+        "tags": ["authorize"],
+        "description": "A page. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
     "/authorize": {
       "get": {
         "summary": "The page a person signs in on",
