@@ -128,7 +128,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -158,7 +158,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -257,7 +277,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -287,7 +307,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -381,7 +421,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -411,7 +451,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -522,7 +582,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -552,7 +612,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -671,7 +751,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -701,7 +781,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -816,7 +916,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -846,7 +946,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -957,7 +1077,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -987,7 +1107,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1090,7 +1230,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1120,7 +1260,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1223,7 +1383,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1253,7 +1413,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1350,7 +1530,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1380,7 +1560,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1485,7 +1685,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1515,7 +1715,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1586,7 +1806,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1616,7 +1836,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1726,7 +1966,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1756,7 +1996,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1900,7 +2160,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -1930,7 +2190,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2040,7 +2320,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2070,7 +2350,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2264,7 +2564,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2294,7 +2594,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2417,7 +2737,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2447,7 +2767,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2518,7 +2858,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2548,7 +2888,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2690,7 +3050,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2720,7 +3080,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2794,7 +3174,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2824,7 +3204,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2936,7 +3336,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -2966,7 +3366,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -3058,7 +3478,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -3088,7 +3508,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -3183,7 +3623,7 @@
             "name": "X-RegistriesBB-User",
             "in": "header",
             "required": false,
-            "description": "The number of the person at the calling system who asks",
+            "description": "The person at the calling system who asks: their number, or the user name that they were provisioned with when the system has a grant for its staff",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -3213,7 +3653,27 @@
             "name": "X-RegistriesBB-Consent",
             "in": "header",
             "required": false,
-            "description": "The consent, by its number in the Consent block",
+            "description": "The consent, by its number in the Consent block. It is checked there when the grant wants one",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Person",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person whose records are meant: whom the one who asks acts for, or who gave the consent. Only records about them are used",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Group",
+            "in": "header",
+            "required": false,
+            "description": "As a member of which group the person asks, when more than one of theirs may",
             "schema": {
               "type": "string",
               "maxLength": 500
@@ -3291,6 +3751,116 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/roles": {
+      "get": {
+        "summary": "The roles that there are",
+        "tags": ["manage"],
+        "description": "They are for all databases. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["roles"],
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Role"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/roles/{role}": {
+      "parameters": [
+        {
+          "name": "role",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Say what a role may do",
+        "tags": ["manage"],
+        "description": "It holds at once in every database where the role is granted. A system may only change a role that is used nowhere else than where it manages. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["roles"],
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Role"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a role that nobody has",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -4241,7 +4811,7 @@
       "put": {
         "summary": "Let somebody use it",
         "tags": ["manage"],
-        "description": "subject is client:<id of a key>, people or anyone. Permission: registries.manage.",
+        "description": "subject is client:<id of a key>, person:<id>, group:<id>, staff:<id of a key>, people or anyone. Either services or role says what they may. Permission: registries.manage.",
         "security": [
           {
             "key": []
@@ -4253,13 +4823,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["services"],
                 "properties": {
                   "services": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "The code of a role, in place of services"
+                  },
+                  "consent": {
+                    "type": "string",
+                    "description": "The number of an agreement at the Consent block: each request then names a consent to it that is in force, and the person who gave it"
                   },
                   "own": {
                     "type": "boolean"
@@ -4310,6 +4887,132 @@
           }
         }
       },
+      "delete": {
+        "summary": "Do not let them any more",
+        "tags": ["manage"],
+        "description": "Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/mandates": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Who may act for whom",
+        "tags": ["manage"],
+        "description": "The newest 1000. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["mandates"],
+                  "properties": {
+                    "mandates": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Mandate"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Let somebody act for another",
+        "tags": ["manage"],
+        "description": "The holder signs in with Identity and names the person in X-RegistriesBB-Person: then what people are granted on their own records holds for the person's. Permission: registries.manage.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MandateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/databases/{code}/mandates/{id}": {
+      "parameters": [
+        {
+          "name": "code",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
       "delete": {
         "summary": "Do not let them any more",
         "tags": ["manage"],
@@ -4526,6 +5229,23 @@
                   "note": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "openers": {
+                    "type": "array",
+                    "description": "Who may open it: person:<id>, group:<id>, client:<id of a key>. Whoever has the link, when it is left out",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "agreement": {
+                    "type": "string",
+                    "description": "An agreement at the Consent block"
+                  },
+                  "consent": {
+                    "type": "string",
+                    "description": "The consent to it, of the person whom the record is about. It is checked each time the link is opened"
                   }
                 }
               }
@@ -4580,6 +5300,65 @@
         "responses": {
           "204": {
             "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/shares/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Open a link as whoever signed in",
+        "tags": ["data"],
+        "description": "For links that only some may open. A system names the person who is there in X-RegistriesBB-User if it has a grant for its staff, or sends their token. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The person at the calling system who opens it, by the user name that they were provisioned with",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Opened"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -5004,6 +5783,655 @@
         }
       }
     },
+    "/scim/v2/ServiceProviderConfig": {
+      "get": {
+        "summary": "What of SCIM there is",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/ResourceTypes": {
+      "get": {
+        "summary": "What SCIM keeps here",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Users": {
+      "get": {
+        "summary": "List users",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "One comparison, like userName eq \"bat\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a user",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Users/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a user",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace a user",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a user",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a user",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Groups": {
+      "get": {
+        "summary": "List groups",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "One comparison, like displayName eq \"clerks\"",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          },
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a group",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/scim/v2/Groups/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read a group",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace a group",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a group",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a group",
+        "tags": ["people"],
+        "description": "Permission: registries.people.",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/share/{token}": {
       "parameters": [
         {
@@ -5028,7 +6456,13 @@
             }
           },
           "404": {
-            "description": "A page that says that the link does not work",
+            "description": "A page that says that the link does not work, or not for everybody",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "503": {
+            "description": "A page that says to try later: the Consent block does not answer",
             "content": {
               "text/html": {}
             }
@@ -5633,18 +7067,25 @@
         "properties": {
           "subject": {
             "type": "string",
-            "description": "client:<id of a key>, people or anyone"
+            "description": "client:<id of a key>, person:<id>, group:<id>, staff:<id of a key>, people or anyone"
           },
           "name": {
             "type": "string",
-            "description": "The key's name"
+            "description": "The name of the key, person or group"
           },
           "services": {
             "type": "array",
-            "description": "Names of services. * is all of them. manage is the database itself, and is not in *",
+            "description": "Names of services. * is all of them. manage is the database itself, and is not in *. Those of the role, when it has one",
             "items": {
               "type": "string"
             }
+          },
+          "role": {
+            "type": "string"
+          },
+          "consent": {
+            "type": "string",
+            "description": "The number of an agreement at the Consent block: each request then names a consent to it that is in force, and the person who gave it"
           },
           "own": {
             "type": "boolean",
@@ -5667,6 +7108,127 @@
             "$ref": "#/components/schemas/Filter"
           }
         }
+      },
+      "RoleIn": {
+        "type": "object",
+        "required": ["name", "services"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": {
+            "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "description": "Services that every database has, by name",
+            "items": {
+              "type": "string"
+            }
+          },
+          "personal": {
+            "type": "string",
+            "enum": ["show", "mask", "hide"],
+            "description": "What is seen of the fields that say something of a person"
+          }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "required": ["code", "name", "services", "personal", "grants"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "description": "Services that every database has, by name",
+            "items": {
+              "type": "string"
+            }
+          },
+          "personal": {
+            "type": "string",
+            "enum": ["show", "mask", "hide"],
+            "description": "What is seen of the fields that say something of a person"
+          },
+          "grants": {
+            "type": "integer",
+            "description": "How many there are with it"
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MandateIn": {
+        "type": "object",
+        "required": ["holder", "person", "kind", "basis"],
+        "properties": {
+          "holder": {
+            "type": "string",
+            "description": "The number of who acts"
+          },
+          "person": {
+            "type": "string",
+            "description": "The number of whom they act for"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["guardian", "parent", "representative"]
+          },
+          "basis": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "By what right: a court's decision, a power of attorney"
+          },
+          "services": {
+            "type": "array",
+            "description": "All that people may use, when it is left out",
+            "items": {
+              "type": "string"
+            }
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Mandate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MandateIn"
+          },
+          {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "createdBy": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
       },
       "Share": {
         "type": "object",
@@ -5707,9 +7269,57 @@
           "opened": {
             "type": "integer"
           },
+          "openers": {
+            "type": "array",
+            "description": "Who may open it: person:<id>, group:<id>, client:<id of a key>. Whoever has the link, when it is left out",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agreement": {
+            "type": "string",
+            "description": "An agreement at the Consent block"
+          },
+          "consent": {
+            "type": "string",
+            "description": "The consent to it, of the person whom the record is about. It is checked each time the link is opened"
+          },
           "url": {
             "type": "string",
             "description": "Told once, when the link is made"
+          },
+          "qr": {
+            "type": "string",
+            "description": "The address as a QR code, an SVG picture. Told once"
+          }
+        }
+      },
+      "Opened": {
+        "type": "object",
+        "required": ["name", "until", "fields"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The database's"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "value"],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -6052,6 +7662,166 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ScimUser": {
+        "type": "object",
+        "required": ["userName"],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "object",
+            "properties": {
+              "formatted": {
+                "type": "string"
+              },
+              "familyName": {
+                "type": "string"
+              },
+              "givenName": {
+                "type": "string"
+              }
+            }
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimRef"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScimGroup": {
+        "type": "object",
+        "required": ["displayName"],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimRef"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScimList": {
+        "type": "object",
+        "required": ["totalResults", "Resources"],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalResults": {
+            "type": "integer"
+          },
+          "startIndex": {
+            "type": "integer"
+          },
+          "itemsPerPage": {
+            "type": "integer"
+          },
+          "Resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "ScimPatch": {
+        "type": "object",
+        "required": ["Operations"],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "Operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["op"],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "description": "add, replace or remove"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Such as active, name.givenName, or members[value eq \"…\"]"
+                },
+                "value": {}
+              }
+            }
           }
         }
       }

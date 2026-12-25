@@ -33,6 +33,12 @@ const (
 	headerName    = "X-RegistriesBB-UserName"
 	headerBasis   = "X-RegistriesBB-Basis"
 	headerConsent = "X-RegistriesBB-Consent"
+	// headerPersonAbout is the number of the person whose records are asked for, when
+	// it is not the one who asks: somebody they act for, or who gave a consent.
+	headerPersonAbout = "X-RegistriesBB-Person"
+	// headerGroup says as a member of which group somebody asks, when several of
+	// theirs may.
+	headerGroup = "X-RegistriesBB-Group"
 	// headerKey is the database's encryption key, to be shown its secrets.
 	headerKey = "X-RegistriesBB-EncryptionKey"
 )
@@ -44,7 +50,8 @@ const (
 
 // caller is who a request is from.
 type caller struct {
-	subject string // client:<id>, people, anyone; "" for an administrator
+	subject string // client:<id>, people, person:<id>, anyone; "" for an administrator
+	known   *known // who they are here, if they were provisioned
 	actor   string // as the log names it
 	name    string
 	admin   bool
@@ -56,6 +63,9 @@ type caller struct {
 	basis       string
 	consent     string
 	key         string
+	about       string
+	group       string
+	consented   consented
 }
 
 // request is what a handler gets.
@@ -191,15 +201,39 @@ func (g *registries) route(permission string, h handler) http.HandlerFunc {
 				return
 			}
 			who.subject, who.reader, who.readerName = subjectPeople, who.person, ""
+			if who.known, err = g.someone(r.Context(), g.DB(), byExternalID, who.person); err != nil {
+				g.answer(request{r, w, who}, func(request) (any, error) { return nil, err })
+				return
+			}
 		}
 		g.answer(request{r, w, who}, h)
 	})
-	var byAdmin http.HandlerFunc
+	var bySignIn http.HandlerFunc
 	if g.HasAdmins() {
-		byAdmin = g.ForAdmin(func(w http.ResponseWriter, r *http.Request, a appsdk.Caller) {
-			g.answer(request{r, w, caller{admin: true, actor: "user:" + a.UserID, name: a.Name, reader: a.UserID, readerName: a.Name,
-				basis: r.Header.Get(headerBasis), consent: r.Header.Get(headerConsent)}}, h)
-		})
+		signedIn := func(w http.ResponseWriter, r *http.Request, a appsdk.Caller) {
+			who := caller{actor: "user:" + a.UserID, name: a.Name}
+			err := who.fill(r)
+			who.admin, who.reader, who.readerName, who.key = a.IsAdmin(), a.UserID, a.Name, ""
+			if err == nil && !who.admin {
+				// Anybody else of the workspace is who was provisioned under their address.
+				who.known, err = g.someone(r.Context(), g.DB(), byUserName, a.Email)
+				if err == nil && who.known == nil {
+					err = forbidden("nobody was provisioned here as " + a.Email)
+				}
+				if err == nil {
+					who.subject = prefixPerson + who.known.id
+				}
+			}
+			if err != nil {
+				g.answer(request{r, w, who}, func(request) (any, error) { return nil, err })
+				return
+			}
+			g.answer(request{r, w, who}, h)
+		}
+		bySignIn = g.ForAdmin(signedIn)
+		if permission == permData {
+			bySignIn = g.ForMember(signedIn)
+		}
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -213,8 +247,8 @@ func (g *registries) route(permission string, h handler) http.HandlerFunc {
 				return
 			}
 			g.answer(anyone, h)
-		case byAdmin != nil && key != "" && !strings.HasPrefix(key, "blk_"):
-			byAdmin(w, r)
+		case bySignIn != nil && key != "" && !strings.HasPrefix(key, "blk_"):
+			bySignIn(w, r)
 		default:
 			byKey(w, r)
 		}
@@ -238,7 +272,8 @@ func (g *registries) within(r request, kind, sql string, arg any) bool {
 }
 
 func (c *caller) fill(r *http.Request) error {
-	for header, to := range map[string]*string{headerReader: &c.reader, headerName: &c.readerName, headerBasis: &c.basis, headerConsent: &c.consent, headerKey: &c.key} {
+	for header, to := range map[string]*string{headerReader: &c.reader, headerName: &c.readerName, headerBasis: &c.basis, headerConsent: &c.consent, headerKey: &c.key,
+		headerPersonAbout: &c.about, headerGroup: &c.group} {
 		if *to = strings.TrimSpace(r.Header.Get(header)); len(*to) > 500 || !utf8.ValidString(*to) {
 			return invalid(header + " is at most 500 characters of UTF-8")
 		}
@@ -481,19 +516,64 @@ func (g *registries) services(r request, db querier, id int64) (map[string]servi
 
 // grant is what somebody may do with a database.
 type grant struct {
-	Subject  string   `json:"subject"`
-	Services []string `json:"services"`
-	Own      bool     `json:"own"`
+	Subject  string
+	Services []string
+	Own      bool
+	Role     string
+	Personal string
+	// Consent is the agreement at the Consent block that a person has to have
+	// agreed to before their records are used by this grant.
+	Consent string
 	scope
+
+	// within is a second grant that has to allow it too: what a system may do for
+	// its staff, beside what the one who is there may.
+	within *grant
 }
 
 func scanGrant(row pgx.CollectableRow) (grant, error) {
 	var a grant
-	return a, row.Scan(&a.Subject, &a.Services, &a.Own, &a.Fields, &a.Masked, &a.Filter)
+	return a, row.Scan(&a.Subject, &a.Services, &a.Own, &a.Fields, &a.Masked, &a.Filter, &a.Role, &a.Personal, &a.Consent)
+}
+
+// view is what of a group of fields a grant shows.
+func (a *grant) view(group *Field) *Field {
+	out := minimized(a.of(group, false), a.Personal)
+	if a.Subject == subjectAnyone {
+		out = public(out)
+	}
+	if a.within != nil {
+		out = a.within.view(out)
+	}
+	return out
+}
+
+func (a *grant) filters() []*Filter {
+	var out []*Filter
+	for one := a; one != nil; one = one.within {
+		if one.Filter != nil {
+			out = append(out, one.Filter)
+		}
+	}
+	return out
+}
+
+// consents are the agreements that are needed, seldom more than one.
+func (a *grant) consents() []string {
+	var out []string
+	for one := a; one != nil; one = one.within {
+		if one.Consent != "" && !slices.Contains(out, one.Consent) {
+			out = append(out, one.Consent)
+		}
+	}
+	return out
 }
 
 const (
-	grantColumns = `subject, services, own, fields, masked, filter`
+	// rights are the grants with what their roles say.
+	rights = `(SELECT g.database_id, g.subject, CASE WHEN g.role IS NULL THEN coalesce(g.asked, g.services) ELSE r.services END AS services, g.own, g.fields, g.masked, g.filter,
+		coalesce(g.role, '') AS role, coalesce(r.personal, 'show') AS personal, g.consent FROM grants g LEFT JOIN roles r ON r.code = g.role) g`
+	grantColumns = `subject, services, own, fields, masked, filter, role, personal, consent`
 	// everyService in a grant is all there are, now and later, and not
 	// serviceManage.
 	everyService = "*"
@@ -501,31 +581,112 @@ const (
 	serviceManage = "manage"
 )
 
+// granted finds the grant by which one of several subjects uses a service, nil
+// when there is none. What is said of somebody themselves comes before what is
+// said of a group of theirs, and that before what is said of everybody.
+func (g *registries) granted(r request, db querier, d *database, name string, subjects []string) (*grant, error) {
+	by := []string{name}
+	if name != serviceManage { // it is no service, and is granted by its name
+		by = append(by, everyService)
+	}
+	rows, err := db.Query(r.Context(), `SELECT `+grantColumns+` FROM `+rights+` WHERE database_id = $1 AND subject = ANY ($2) AND services && $3 ORDER BY subject`,
+		d.ID, subjects, by)
+	if err != nil {
+		return nil, err
+	}
+	all, err := pgx.CollectRows(rows, scanGrant)
+	if err != nil {
+		return nil, err
+	}
+	var groups []*grant
+	var self, everybody *grant
+	for i := range all {
+		switch {
+		case strings.HasPrefix(all[i].Subject, prefixGroup):
+			groups = append(groups, &all[i])
+		case all[i].Subject == subjectPeople || all[i].Subject == subjectAnyone:
+			if everybody == nil || all[i].Subject == subjectPeople {
+				everybody = &all[i]
+			}
+		default:
+			self = &all[i]
+		}
+	}
+	switch {
+	case self != nil:
+		return self, nil
+	case len(groups) == 1:
+		return groups[0], nil
+	case len(groups) > 1:
+		// Each shows other fields of other records, and to join them would show
+		// what none of them does.
+		return nil, conflict("WHICH_GROUP", headerGroup+" says as a member of which group: more than one of them may use "+name)
+	}
+	return everybody, nil
+}
+
 // allowed finds the grant by which a caller uses a service, nil when there is
 // none.
 func (g *registries) allowed(r request, db querier, d *database, name string) (*grant, error) {
 	if r.admin {
 		return &grant{}, nil
 	}
-	by := []string{name}
-	if name != serviceManage { // it is no service, and is granted by its name
-		by = append(by, everyService)
+	if name == serviceManage {
+		// Nobody manages a database because it is open, or as a member of a group.
+		return g.granted(r, db, d, name, []string{r.subject})
 	}
-	rows, err := db.Query(r.Context(), `SELECT `+grantColumns+` FROM grants WHERE database_id = $1 AND subject IN ($2, $3) AND services && $4
-		ORDER BY subject = $3`, d.ID, r.subject, subjectAnyone, by)
+	if r.subject == subjectAnyone && d.Classification != "open" { // one that was and is not any more is read by nobody because of it
+		return nil, nil
+	}
+	subjects, err := r.known.as(r.group)
 	if err != nil {
 		return nil, err
 	}
-	all, err := pgx.CollectRows(rows, scanGrant)
-	if err != nil || len(all) == 0 {
+	if r.known == nil || r.group == "" {
+		subjects = append(subjects, r.subject)
+	}
+	if d.Classification == "open" {
+		subjects = append(subjects, subjectAnyone)
+	}
+	a, err := g.granted(r, db, d, name, subjects)
+	id, isClient := strings.CutPrefix(r.subject, prefixClient)
+	if err != nil || a != nil && a.Subject != subjectAnyone || !isClient || r.reader == "" {
+		return a, err
+	}
+	// A system without a grant of its own for this can have one for its staff:
+	// then whoever it says is there uses it, as far as both may.
+	staff, err := g.granted(r, db, d, name, []string{prefixStaff + id})
+	if err != nil || staff == nil {
+		return a, err
+	}
+	who, err := g.someone(r.Context(), db, byUserName, r.reader)
+	if err != nil {
 		return nil, err
 	}
-	// Nobody manages a database because it is open, and one that was open and is
-	// not any more is read by nobody because of it.
-	if all[0].Subject == subjectAnyone && (name == serviceManage || d.Classification != "open") {
-		return nil, nil
+	if who == nil {
+		return a, nil
 	}
-	return &all[0], nil
+	if subjects, err = who.as(r.group); err != nil {
+		return nil, err
+	}
+	theirs, err := g.granted(r, db, d, name, subjects)
+	if err != nil || theirs == nil {
+		return a, err
+	}
+	theirs.within = staff
+	return theirs, nil
+}
+
+// as are the subjects that somebody is, or only the group that they name.
+func (k *known) as(group string) ([]string, error) {
+	if k == nil || group == "" {
+		return k.subjects(), nil
+	}
+	i := slices.IndexFunc(k.groups, func(m membership) bool { return strings.EqualFold(m.Name, group) || m.ID == group })
+	if i < 0 {
+		return nil, forbidden(headerGroup + " names a group that this person is not in")
+	}
+	return []string{prefixGroup + k.groups[i].ID}, nil
 }
 
 func (g *registries) listServices(r request) (any, error) {
@@ -641,6 +802,8 @@ type grantAnswer struct {
 	Subject  string   `json:"subject"`
 	Name     string   `json:"name,omitempty"`
 	Services []string `json:"services"`
+	Role     string   `json:"role,omitempty"`
+	Consent  string   `json:"consent,omitempty"`
 	Own      bool     `json:"own"`
 	named
 }
@@ -650,48 +813,71 @@ func (g *registries) listGrants(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := g.DB().Query(r.Context(), `SELECT coalesce(c.name, ''), g.subject, g.services, g.own, g.fields, g.masked, g.filter FROM grants g
-		LEFT JOIN block_clients c ON g.subject = 'client:' || c.id::text WHERE g.database_id = $1 ORDER BY g.subject`, d.ID)
+	rows, err := g.DB().Query(r.Context(), `SELECT coalesce(c.name, p.user_name, m.name, ''), g.subject, g.services, g.own, g.fields, g.masked, g.filter, g.role, g.consent FROM `+rights+`
+		LEFT JOIN block_clients c ON g.subject IN ('client:' || c.id::text, 'staff:' || c.id::text)
+		LEFT JOIN people p ON g.subject = 'person:' || p.id::text LEFT JOIN groups m ON g.subject = 'group:' || m.id::text
+		WHERE g.database_id = $1 ORDER BY g.subject`, d.ID)
 	if err != nil {
 		return nil, err
 	}
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (grantAnswer, error) {
 		var a grantAnswer
 		var s scope
-		err := row.Scan(&a.Name, &a.Subject, &a.Services, &a.Own, &s.Fields, &s.Masked, &s.Filter)
+		err := row.Scan(&a.Name, &a.Subject, &a.Services, &a.Own, &s.Fields, &s.Masked, &s.Filter, &a.Role, &a.Consent)
 		a.named = s.named(d.fields)
 		return a, err
 	})
 	return map[string]any{"grants": all}, err
 }
 
+// holders says what a grant can be for, and where it is known.
+var holders = map[string]struct{ what, there string }{
+	prefixClient: {"key", `SELECT EXISTS (SELECT FROM block_clients WHERE id::text = $1 AND revoked_at IS NULL)`},
+	prefixStaff:  {"key", `SELECT EXISTS (SELECT FROM block_clients WHERE id::text = $1 AND revoked_at IS NULL)`},
+	prefixPerson: {"person", `SELECT EXISTS (SELECT FROM people WHERE id::text = $1)`},
+	prefixGroup:  {"group", `SELECT EXISTS (SELECT FROM groups WHERE id::text = $1)`},
+}
+
 func (g *registries) saveGrant(r request) (any, error) {
 	subject := r.param("subject")
 	var body struct {
 		Services []string `json:"services"`
-		Own      bool     `json:"own"`
+		// Role is a set of services that is said elsewhere, in place of services.
+		Role    string `json:"role"`
+		Consent string `json:"consent"`
+		Own     bool   `json:"own"`
 		named
 	}
 	if err := r.read(&body); err != nil {
 		return nil, err
 	}
-	client, isClient := strings.CutPrefix(subject, "client:")
+	kind, id, _ := strings.Cut(subject, ":")
+	holder, isHolder := holders[kind+":"]
+	everybody := subject == subjectPeople || subject == subjectAnyone
 	switch {
-	case !isClient && subject != subjectPeople && subject != subjectAnyone:
-		return nil, invalid("a grant is for client:<the id of a key>, people or anyone")
-	case len(body.Services) == 0:
-		return nil, invalid("services says which may be used, * for all")
+	case !isHolder && !everybody:
+		return nil, invalid("a grant is for client:<the id of a key>, staff:<the id of a key>, person:<id>, group:<id>, people or anyone")
+	case (len(body.Services) == 0) == (body.Role == ""):
+		return nil, invalid("a grant has services, which may be used, * for all, or a role that says them")
+	case body.Role != "" && subject == subjectAnyone:
+		return nil, invalid("a role can change, so anyone is given services one by one")
 	case body.Own && subject != subjectPeople:
 		return nil, invalid("own is for people: only they have records about themselves")
+	case body.Consent != "" && everybody:
+		return nil, invalid("a consent is for a system, a person or a group that uses others' records")
+	case len(body.Consent) > 200:
+		return nil, invalid("consent is the number of an agreement at the Consent block")
+	case body.Consent != "" && !g.consents.set():
+		return nil, conflict("NO_CONSENT_BLOCK", "this block was not given a Consent block to ask, CONSENT_URL")
 	}
-	err := g.change(r, "grant.save", map[string]any{"subject": subject, "services": body.Services}, func(tx pgx.Tx, d *database) error {
-		if isClient {
+	err := g.change(r, "grant.save", map[string]any{"subject": subject, "services": body.Services, "role": body.Role, "consent": body.Consent}, func(tx pgx.Tx, d *database) error {
+		if isHolder {
 			var there bool
-			if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM block_clients WHERE id::text = $1 AND revoked_at IS NULL)`, client).Scan(&there); err != nil {
+			if err := tx.QueryRow(r.Context(), holder.there, id).Scan(&there); err != nil {
 				return err
 			}
 			if !there {
-				return missing("key")
+				return missing(holder.what)
 			}
 		}
 		all, err := g.services(r, tx, d.ID)
@@ -701,8 +887,10 @@ func (g *registries) saveGrant(r request) (any, error) {
 		for _, name := range body.Services {
 			s, ok := all[name]
 			switch {
-			case name == serviceManage && isClient:
-			case (name == everyService || name == serviceManage) && !isClient:
+			case name == serviceManage && kind+":" == prefixClient && body.Consent == "":
+			case name == serviceManage:
+				return invalid("only a key is given manage, and without a consent")
+			case name == everyService && everybody:
 				return invalid("name the services that " + subject + " may use, one by one")
 			case name == everyService:
 			case !ok || s.Deleted:
@@ -711,6 +899,17 @@ func (g *registries) saveGrant(r request) (any, error) {
 				return invalid("anyone can only read")
 			}
 		}
+		var role *string
+		if body.Role != "" {
+			var there bool
+			if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM roles WHERE code = $1)`, body.Role).Scan(&there); err != nil {
+				return err
+			}
+			if !there {
+				return missing("role")
+			}
+			role = &body.Role
+		}
 		if subject == subjectAnyone && d.Classification != "open" {
 			return conflict("NOT_OPEN", "only a database that is classified as open is read by anyone")
 		}
@@ -718,9 +917,17 @@ func (g *registries) saveGrant(r request) (any, error) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(r.Context(), `INSERT INTO grants (database_id, `+grantColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7)
-			ON CONFLICT (database_id, subject) DO UPDATE SET services = $3, own = $4, fields = $5, masked = $6, filter = $7`,
-			d.ID, subject, body.Services, body.Own, s.Fields, s.Masked, s.Filter)
+		// Where the services are said says who reads them: see the migration.
+		plain, asked := body.Services, []string(nil)
+		if body.Consent != "" && role == nil {
+			plain, asked = []string{}, body.Services
+		}
+		if plain == nil {
+			plain = []string{}
+		}
+		_, err = tx.Exec(r.Context(), `INSERT INTO grants (database_id, subject, services, own, fields, masked, filter, role, consent, asked) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			ON CONFLICT (database_id, subject) DO UPDATE SET services = $3, own = $4, fields = $5, masked = $6, filter = $7, role = $8, consent = $9, asked = $10`,
+			d.ID, subject, plain, body.Own, s.Fields, s.Masked, s.Filter, role, body.Consent, asked)
 		return err
 	})
 	if err != nil {

@@ -52,6 +52,7 @@ type world struct {
 
 	mu     sync.Mutex
 	people map[string]string // tokens of the Identity block that stands in
+	agreed map[string]string // consents of the Consent block that does: their agreement, whose they are, and "off" when taken back
 }
 
 const birthsJSON = `{"code":"births","name":"Births","classification":"open","schema":{"type":"object","incrementIndex":30,"required":["Name","Mother"],"properties":{
@@ -69,7 +70,7 @@ const birthsJSON = `{"code":"births","name":"Births","classification":"open","sc
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{t: t, people: map[string]string{}}
+	w := &world{t: t, people: map[string]string{}, agreed: map[string]string{}}
 	identity := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
@@ -77,8 +78,11 @@ func newWorld(t *testing.T) *world {
 		_ = json.NewEncoder(rw).Encode(map[string]any{"active": who != "", "individual_id": who, "scope": "openid " + scope})
 	}))
 	t.Cleanup(identity.Close)
+	consent := httptest.NewServer(http.HandlerFunc(w.consentBlock))
+	t.Cleanup(consent.Close)
 	w.Block = blocktest.New(t, options(), func(b *blocksdk.Block) {
-		w.g = setup(b, settings{neighbour{identity.URL, "blk_x", identity.Client()}, "https://registries.example.mn"})
+		w.g = setup(b, settings{identity: neighbour{identity.URL, "blk_x", identity.Client()}, address: "https://registries.example.mn",
+			consents: consents{neighbour{consent.URL, "blk_y", consent.Client()}, "civil", ""}})
 	})
 	_, w.key = w.Key(permManage, permData, permAudit, blocksdk.PermWebhooks)
 	w.do(201, "POST", "/v1/databases", birthsJSON)

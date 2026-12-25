@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blockapi"
 )
 
 //go:embed migrations/*.sql
@@ -29,6 +30,7 @@ const (
 	permManage = "registries.manage"
 	permData   = "registries.data"
 	permAudit  = "registries.audit"
+	permPeople = "registries.people"
 
 	eventRecord    = "record.changed"
 	eventPublished = "database.published"
@@ -39,8 +41,9 @@ func options() blocksdk.Options {
 	tab, _ := fs.Sub(web, "web")
 	return blocksdk.Options{
 		ID:          "mn.gerege.registries",
-		Permissions: []string{permManage, permData, permAudit},
+		Permissions: []string{permManage, permData, permAudit, permPeople},
 		Events:      []string{eventRecord, eventPublished},
+		Shared:      blockapi.Tables(), // people and their groups
 		Migrations:  sql,
 		OpenAPI:     openAPI,
 		Web:         tab,
@@ -114,6 +117,11 @@ func setup(b *blocksdk.Block, s settings) *registries {
 	data("GET", at+"/openapi.json", g.databaseOpenAPI)
 	data("GET", "/v1/me/usage", g.myUsage)
 
+	manage("GET", "/v1/roles", g.listRoles)
+	manage("PUT", "/v1/roles/{role}", g.saveRole)
+	manage("DELETE", "/v1/roles/{role}", g.deleteRole)
+	blockapi.API{Block: b, PersonHeader: headerReader, PeoplePermission: permPeople}.ProvisioningRoutes()
+
 	const db = "/v1/databases/{code}"
 	manage("GET", "/v1/databases", g.catalogue)
 	manage("POST", "/v1/databases", g.createDatabase)
@@ -133,6 +141,9 @@ func setup(b *blocksdk.Block, s settings) *registries {
 	manage("GET", db+"/grants", g.listGrants)
 	manage("PUT", db+"/grants/{subject}", g.saveGrant)
 	manage("DELETE", db+"/grants/{subject}", g.deleteGrant)
+	manage("GET", db+"/mandates", g.listMandates)
+	manage("POST", db+"/mandates", g.addMandate)
+	manage("DELETE", db+"/mandates/{id}", g.deleteMandate)
 	manage("POST", db+"/import", g.importRecords)
 	manage("POST", db+"/records/{id}/erase", g.eraseRecord)
 	manage("GET", db+"/shares", g.listShares)
@@ -146,6 +157,7 @@ func setup(b *blocksdk.Block, s settings) *registries {
 	audit("GET", "/v1/log/verify", g.verifyLog)
 
 	r.Get("/share/{token}", g.openShare)
+	data("GET", "/v1/shares/{token}", g.readShare)
 
 	b.Every("registries-chain", time.Second, g.chain)
 	b.Every("registries-automations", 5*time.Second, g.automate)

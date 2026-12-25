@@ -32,10 +32,7 @@ func (g *registries) databaseOpenAPI(r request) (any, error) {
 			if a == nil || s.Deleted || !s.Visible && !r.admin || a.Subject == subjectAnyone && writes(s.Kind) {
 				continue
 			}
-			view := a.of(s.of(u.root, false), false)
-			if a.Subject == subjectAnyone {
-				view = public(view)
-			}
+			view := a.view(s.of(u.root, false))
 			path, method, op := operation(s, view)
 			if s.Description != "" {
 				op["description"] = s.Description
