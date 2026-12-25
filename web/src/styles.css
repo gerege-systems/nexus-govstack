@@ -119,6 +119,22 @@ body {
   }
 }
 
+/* e-ID's button brings a look of its own; here it is the page's main button.
+   Its dialog stays e-ID's. */
+button.eidw-btn:not(.eidw-btn2) {
+  font-weight: 600;
+  background: var(--color-primary);
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+button.eidw-btn:not(.eidw-btn2):hover {
+  background: var(--color-primary-strong);
+  filter: none;
+}
+button.eidw-btn:focus-visible {
+  outline-color: var(--color-link);
+}
+
 .prose-chat p {
   margin: 0.5em 0;
 }
