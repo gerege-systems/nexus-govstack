@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Security } from './Security';
 import { json, renderWith } from '../test/render';
@@ -38,5 +38,21 @@ describe('Security', () => {
     renderWith(<Security />);
     await userEvent.click(await screen.findByRole('button', { name: 'Тохируулах' }));
     expect(await screen.findByText('Энэ арга энэ платформ дээр унтраалттай.')).toBeInTheDocument();
+  });
+
+  it('offers to sign in again when the session is too old, and comes back here', async () => {
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, href: 'https://nexus.example/settings/security', assign } as Location);
+    const fetch = route({
+      'GET /api/v1/me/authentication/passkeys': () => json({ passkeys: [] }),
+      'GET /api/v1/me/authentication/totp': () => json({ enabled: false, recovery_codes_remaining: 0 }),
+      'POST /api/v1/me/authentication/totp/setup': () => json({ code: 'fresh_sign_in_required', error: 'x' }, 403),
+      'POST /api/v1/auth/logout': () => new Response(null, { status: 204 }),
+    });
+    renderWith(<Security />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Тохируулах' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Дахин нэвтрэх' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login?next=%2Fsettings%2Fsecurity'));
+    expect(fetch.mock.calls.some(([u]) => u === '/api/v1/auth/logout')).toBe(true);
   });
 });

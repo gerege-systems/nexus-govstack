@@ -53,8 +53,10 @@ type Deps struct {
 
 // Handlers serve the identity rails.
 type Handlers struct {
-	db          *pgxpool.Pool
-	sessions    *auth.SessionStore
+	db       *pgxpool.Pool
+	sessions *auth.SessionStore
+	// signIns is sessions, for who may change an account's ways in (ways_in.go).
+	signIns     signInChecks
 	eidSvc      *eid.EIDService
 	googleLogin func() *federation.Client
 	ssoClient   *federation.Client
@@ -81,8 +83,12 @@ func New(deps Deps) *Handlers {
 		fixed := deps.Google
 		googleLogin = func() *federation.Client { return fixed }
 	}
+	var signIns signInChecks
+	if deps.Sessions != nil {
+		signIns = deps.Sessions
+	}
 	return &Handlers{
-		db: deps.DB, sessions: deps.Sessions,
+		db: deps.DB, sessions: deps.Sessions, signIns: signIns,
 		eidSvc:      deps.EID,
 		googleLogin: googleLogin, ssoClient: deps.SSO,
 		authn:     deps.Authn,
