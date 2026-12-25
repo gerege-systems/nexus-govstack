@@ -455,6 +455,22 @@ func TestAnSMSGoesThroughTheGateway(t *testing.T) {
 	m.Do(400, "POST", "/v1/messages", key, `{"transaction_id":"9","channel":"sms","content":{"body":"x"},"recipients":[{"address":"12345678"}]}`)
 }
 
+func TestTheGatewaysKeyDoesNotFollowARedirect(t *testing.T) {
+	asked := 0
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked++ }))
+	defer other.Close()
+	gateway := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer gateway.Close()
+	m := start(t, map[string]string{"SMS_URL": gateway.URL, "SMS_API_KEY": "k"})
+	_, key := m.Key(permSend, permRead)
+	id := m.create(202, key, `{"transaction_id":"1","channel":"sms","content":{"body":"x"},"recipients":[{"address":"99112233"}]}`)
+	m.work()
+	// SMS_URL is to be put right, and the message waits for that.
+	if s := m.stateOf(key, id); asked != 0 || s.Deferred != 1 {
+		t.Errorf("the other host was asked %d times, %+v", asked, s)
+	}
+}
+
 // status_ keeps the gateway's status variable from hiding the type.
 type status_ status
 
