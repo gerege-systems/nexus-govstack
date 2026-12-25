@@ -481,9 +481,11 @@ type TriggerCondition struct {
 }
 
 // TriggerAction sets a field: to a text with other values in it (set-value), or
-// to what it has with something before or after, or in other letters.
+// to what it has with something before or after, or in other letters, or to what
+// a script returns.
 type TriggerAction struct {
-	Type    string `json:"type"`
+	Type string `json:"type"`
+	// Value is a text, or for javascript the body of a function (value, record).
 	Value   string `json:"value,omitempty"`
 	FieldID int    `json:"field_id,omitempty"`
 }
@@ -547,8 +549,15 @@ func (t *Trigger) check(s *Schema, own at, f *Field) error {
 			if target.Type != "string" {
 				return fmt.Errorf("%s is for strings", a.Type)
 			}
+		case actionScript:
+			if strings.TrimSpace(a.Value) == "" {
+				return errors.New("value is the script")
+			}
+			if _, err := compile(a.Value); err != nil {
+				return err
+			}
 		default:
-			return fmt.Errorf("action %q is not one of set-value, prefix, suffix, upper, lower and trim", a.Type)
+			return fmt.Errorf("action %q is not one of set-value, prefix, suffix, upper, lower, trim and javascript", a.Type)
 		}
 	}
 	return nil
@@ -573,9 +582,11 @@ func filled(text string, most int, put func(name string) string) (string, bool) 
 
 // numbering gives a record the next number of its database, once.
 type numbering struct {
-	code string
-	next func() (int64, error)
-	mine string
+	code    string
+	root    *Field // the record with what is a secret by now: scripts do not see it
+	scripts *scripting
+	next    func() (int64, error)
+	mine    string
 }
 
 func (n *numbering) index() (string, error) {
@@ -605,6 +616,22 @@ func (s *Schema) trigger(record doc, n *numbering) error {
 				now := value(record, where.ids)
 				if isSealed(now) {
 					continue // it was done when the secret was written
+				}
+				if act.Type == actionScript {
+					shown := now
+					if p, ok := (&Schema{Properties: n.root.Properties}).byID()[target.ID]; !ok || p.Secret {
+						shown = nil
+					}
+					v, there, err := n.scripts.run(act.Value, where.name(), shown, plainRecord(n.root, record))
+					if err == nil && there {
+						if v, err = target.parse(v, where.name()); err == nil {
+							put(record, where.ids, v)
+						}
+					}
+					if err != nil {
+						return err
+					}
+					continue
 				}
 				v, err := act.do(s, target, now, record, n)
 				if err != nil {

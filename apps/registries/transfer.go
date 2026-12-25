@@ -59,7 +59,7 @@ func (g *registries) inside(r request, tx pgx.Tx, d *database, kind string) (*us
 	if d.archived && writes(kind) {
 		return nil, conflict("ARCHIVED", "the database is archived, and is only read")
 	}
-	u := &use{request: r, tx: tx, d: d, v: v, service: service{Name: kind, Kind: kind}, root: d.marked(v.Schema.root()), by: map[string]any{}}
+	u := &use{request: r, tx: tx, d: d, v: v, service: service{Name: kind, Kind: kind}, root: d.marked(v.Schema.root()), by: map[string]any{}, scripts: g.scripting()}
 	u.view = u.root
 	var err error
 	u.vault, err = g.vault(d.ID, d.sealed)

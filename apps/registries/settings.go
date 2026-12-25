@@ -20,6 +20,8 @@ type settings struct {
 	consents consents
 	// address is where people find this block, for links that are shared.
 	address string
+	// scripts lets triggers run JavaScript.
+	scripts bool
 }
 
 // neighbour is another block, and this one's key there.
@@ -47,6 +49,7 @@ func settingsFromEnv() (settings, error) {
 		identity: neighbour{strings.TrimRight(os.Getenv("IDENTITY_URL"), "/"), os.Getenv("IDENTITY_KEY"), near},
 		consents: consents{neighbour{strings.TrimRight(os.Getenv("CONSENT_URL"), "/"), os.Getenv("CONSENT_KEY"), near}, os.Getenv("CONSENT_ID_TYPE"), os.Getenv("CONSENT_ID_PROVIDER")},
 		address:  strings.TrimRight(os.Getenv("REGISTRIES_URL"), "/"),
+		scripts:  os.Getenv("REGISTRIES_SCRIPTS") == "1",
 	}
 	if (s.identity.url != "" || s.identity.key != "") && (!isAddress(s.identity.url) || s.identity.key == "") {
 		return s, fmt.Errorf("IDENTITY_URL is the Identity block's https address, and IDENTITY_KEY a key of it")

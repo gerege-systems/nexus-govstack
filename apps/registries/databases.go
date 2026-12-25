@@ -529,6 +529,9 @@ func (g *registries) publish(r request) (any, error) {
 		if err := g.linksExist(r, tx, d); err != nil {
 			return err
 		}
+		if !g.scripts && d.draft.scripted() {
+			return errNoScripts
+		}
 		if d.sealed == nil && slices.ContainsFunc(slices.Collect(valuesOf(d.draft.byID())), func(p placed) bool { return p.Secret }) {
 			return conflict("NO_KEY", "the schema has secret fields: give the database an encryption key first")
 		}

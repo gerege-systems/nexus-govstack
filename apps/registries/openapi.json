@@ -6686,11 +6686,11 @@
               "properties": {
                 "type": {
                   "type": "string",
-                  "enum": ["set-value", "prefix", "suffix", "upper", "lower", "trim"]
+                  "enum": ["set-value", "prefix", "suffix", "upper", "lower", "trim", "javascript"]
                 },
                 "value": {
                   "type": "string",
-                  "description": "For set-value a text with {Field}, {indexNoByCode}, {code}, {uuid}, {year} or {date} in it"
+                  "description": "For set-value a text with {Field}, {indexNoByCode}, {code}, {uuid}, {year} or {date} in it. For javascript the body of a function (value, record) that returns the new value, or throws why the record is refused; a block runs it only with REGISTRIES_SCRIPTS=1"
                 },
                 "field_id": {
                   "type": "integer",

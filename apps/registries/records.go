@@ -199,6 +199,7 @@ type use struct {
 	staff   bool           // a system uses it for whoever it says is there
 	open    bool           // show secrets
 	vault   *vault
+	scripts *scripting
 	input   input
 }
 
@@ -323,7 +324,7 @@ func (g *registries) usingOf(r request, tx pgx.Tx, d *database, name, wanted str
 		}
 		return &use{d: d}, forbidden("the use of " + name + " is not granted")
 	}
-	u := &use{request: r, tx: tx, d: d, by: map[string]any{}, staff: a.within != nil}
+	u := &use{request: r, tx: tx, d: d, by: map[string]any{}, scripts: g.scripting(), staff: a.within != nil}
 	if a.Subject != r.subject {
 		u.by["grant"] = a.Subject
 	}
@@ -929,7 +930,7 @@ func (g *registries) store(u *use, was *stored, change doc) (*stored, error) {
 	if err := readOnly(u.root, before, after, ""); err != nil {
 		return nil, err
 	}
-	if err := u.v.Schema.trigger(after, &numbering{code: u.d.Code, next: func() (n int64, err error) {
+	if err := u.v.Schema.trigger(after, &numbering{code: u.d.Code, root: u.root, scripts: u.scripts, next: func() (n int64, err error) {
 		sql := `UPDATE counters SET value = value + 1 WHERE database_id = $1 RETURNING value`
 		if u.service.Kind == "validate" {
 			sql = `SELECT value + 1 FROM counters WHERE database_id = $1`

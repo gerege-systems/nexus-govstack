@@ -82,7 +82,7 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(consent.Close)
 	w.Block = blocktest.New(t, options(), func(b *blocksdk.Block) {
 		w.g = setup(b, settings{identity: neighbour{identity.URL, "blk_x", identity.Client()}, address: "https://registries.example.mn",
-			consents: consents{neighbour{consent.URL, "blk_y", consent.Client()}, "civil", ""}})
+			consents: consents{neighbour{consent.URL, "blk_y", consent.Client()}, "civil", ""}, scripts: true})
 	})
 	_, w.key = w.Key(permManage, permData, permAudit, blocksdk.PermWebhooks)
 	w.do(201, "POST", "/v1/databases", birthsJSON)
