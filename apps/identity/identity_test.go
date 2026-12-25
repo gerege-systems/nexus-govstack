@@ -523,6 +523,56 @@ func TestAuthorizeSendsNobodyToAnAddressThatIsNotTheClients(t *testing.T) {
 	}
 }
 
+// opened is what a browser gets that says where it will show it.
+func opened(h http.Handler, path, dest string) *httptest.ResponseRecorder {
+	r, rec := httptest.NewRequest("GET", path, nil), httptest.NewRecorder()
+	if dest != "" {
+		r.Header.Set("Sec-Fetch-Dest", dest)
+	}
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+// The manifest launches the administration at the same address where a visitor
+// gets the page that says how signing in works.
+func TestTheAdministrationAndTheFrontPageShareAnAddress(t *testing.T) {
+	w := newWorld(t)
+	raw, err := os.ReadFile("manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m catalog.Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	launch, err := url.Parse(m.External.LaunchURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An old browser does not say; it gets the administration, as it always has.
+	for dest, want := range map[string]string{"iframe": "/web/block.js", "": "/web/block.js", "document": texts["mn"]["front"]} {
+		rec := opened(w.Router, launch.Path, dest)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("shown as %q the address answers %d without %s: %s", dest, rec.Code, want, rec.Body)
+		}
+		if rec.Header().Get("Vary") != "Sec-Fetch-Dest" {
+			t.Errorf("shown as %q the answer may be kept for the other page", dest)
+		}
+		ancestors := "frame-ancestors https://nexus.example.mn"
+		if dest == "document" {
+			ancestors = "frame-ancestors 'none'"
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, ancestors) {
+			t.Errorf("shown as %q the policy is %s", dest, csp)
+		}
+	}
+	// A block that does not know the platform has no administration to show.
+	alone := &identity{Block: &blocksdk.Block{}, settings: settings{issuer: issuer}}
+	if rec := opened(http.HandlerFunc(alone.front), "/", ""); !strings.Contains(rec.Body.String(), texts["mn"]["front"]) {
+		t.Errorf("without a platform the address answers %d %s", rec.Code, rec.Body)
+	}
+}
+
 // Every page has its words in both languages, a way to the other one and the
 // same policy.
 func TestThePagesSpeakBothLanguages(t *testing.T) {
@@ -534,7 +584,7 @@ func TestThePagesSpeakBothLanguages(t *testing.T) {
 		}
 	}
 	for language, other := range map[string]string{"mn": "en", "en": "mn"} {
-		front := w.Do(200, "GET", "/?ui_locales="+language, "", "")
+		front := opened(w.Router, "/?ui_locales="+language, "document")
 		wrong, _ := w.visit(400, url.Values{"client_id": {"another"}, "ui_locales": {language}})
 		page, _ := w.visit(200, url.Values{"ui_locales": {language}})
 		for title, rec := range map[string]*httptest.ResponseRecorder{"front": front, "wrong": wrong, "start": page} {
