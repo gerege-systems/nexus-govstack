@@ -802,6 +802,60 @@ func TestNothingIsKeptOfThePersonAfterARefusal(t *testing.T) {
 	}
 }
 
+func TestTheLimitTellsNobodyWhoIsRegistered(t *testing.T) {
+	w := newWorld(t)
+	v := "/verifications/" + w.verify(person).text("id")
+	for _, name := range []string{"phone:99112233", "email:soril@example.mn"} {
+		w.do(201, "POST", v+"/aliases", fields{"alias": name})
+	}
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	w.provider.says, w.provider.asks = waiting, 0
+	ask := func(status int, name string) {
+		t.Helper()
+		_, b := w.visit(200, nil)
+		if s := b.post(status, "/authorize/start", fields{"individualId": name}); status == 200 && (s.text("status") != "waiting" || len(s.text("code")) != 5) {
+			t.Errorf("for %q the page has %v", name, s.v)
+		}
+	}
+	for _, name := range []string{"phone:99112233", "phone:88112233"} { // theirs, and nobody's
+		for n := range asksInTenMinutes {
+			ask(200, []string{name, " " + name, strings.ToUpper(name)}[n%3])
+		}
+		ask(429, name)
+	}
+	// Nor does it say that two names are one person's. The phone is left alone.
+	for _, name := range []string{"email:soril@example.mn", "email:other@example.mn", person} {
+		for range asksInTenMinutes {
+			ask(200, name)
+		}
+		ask(429, name)
+	}
+	if w.provider.asks != asksInTenMinutes {
+		t.Errorf("the phone rang %d times", w.provider.asks)
+	}
+	// By the wallet's way a try that is not made looks like one that failed.
+	w.exec(`UPDATE attempts SET created_at = now() - interval '11 minutes' WHERE asked_print = $1`, w.i.print("national", "email:soril@example.mn"))
+	for _, name := range []string{"email:soril@example.mn", "email:nobody@example.mn"} {
+		_, b := w.visit(200, nil)
+		_, linkedID := w.wallet(b)
+		for n := range triesInAll + 1 {
+			want := "auth_failed"
+			if n == triesInAll {
+				want = "invalid_transaction_id"
+			}
+			w.govstack(want, "POST", "/linked-authorization/authenticate", fields{"linkedTransactionId": linkedID, "individualId": name,
+				"challengeList": []fields{{"authFactorType": "PIN", "challenge": "password"}}})
+		}
+	}
+}
+
+func (w *world) exec(sql string, args ...any) {
+	w.t.Helper()
+	if _, err := w.DB().Exec(context.Background(), sql, args...); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 func (w *world) wallet(b *browser) (code, linkedID string) {
 	w.t.Helper()
 	code = w.linkUI(200, "", "/linked-authorization/link-code", fields{"transactionId": b.id}).text("response", "linkCode")
