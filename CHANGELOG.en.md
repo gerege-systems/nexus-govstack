@@ -7,6 +7,15 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- The platform, the applicants' portal and the blocks have one look: one blue, the typefaces
+  Montserrat and Fira Sans, light and dark. The colours are in `web/src/styles.css` and
+  `backend/pkg/blocksdk/look`.
+- The platform's menu is at the top of the page, with the apps that open in a tab.
+- The portal opens on a home page, `/portal`, with a search, the applications of the person
+  signed in, and the services. All of the services are at `/portal#/services`.
+- The menus of Registration and Workflow are shorter: what is set up once is under Тохиргоо.
+- Every block serves the files of its look from `/look/`. A proxy that lets only some
+  addresses through has to let this one through.
 - Workflow runs more of BPMN: business rule tasks, event sub-processes, transactions, compensation,
   loops by a condition, and the events conditional, link and escalation.
 
