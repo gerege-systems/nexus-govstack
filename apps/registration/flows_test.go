@@ -1471,3 +1471,45 @@ func TestOnePersonDoesNotKeepThePortalBusy(t *testing.T) {
 		t.Fatal("and after a minute so do they, and nobody else is remembered")
 	}
 }
+
+func TestThePortalOfAnotherDoesNotSeeWhatTheOfficeKeeps(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	t.Setenv(envAddress, "https://register.example.mn")
+	w.publish(func(s *Service) {
+		desk := human("desk", theEnd)
+		simple(desk)(s)
+		certified(s)
+		desk.Gives, desk.Elements = []string{"paper"}, []*Element{{ID: "remark", Type: "text", Label: Text{"": "Remark"}}}
+	})
+	_, portal := w.Key(permApply)
+	_, office := w.Key(permProcess)
+	id := w.read(w.as(portal, nil, 200, "POST", "/services/simple/applications", `{"applicantId":"a","formData":{"data":{"number_of":3,"theirs":"x"}}}`)).str("fileId")
+	task := "/v1/work/tasks/" + w.task("desk")
+	w.person("front@example.mn", 200, "PATCH", task, `{"values":{"remark":"look closely"}}`)
+	w.person("front@example.mn", 200, "POST", task+"/results/paper", "") // to look at it first
+	see := func(key string) (object, []any) {
+		t.Helper()
+		data := object(w.read(w.as(key, nil, 200, "GET", "/applications/"+id, "")).get("applicationData").(map[string]any))
+		return object(data.get("formData", "data").(map[string]any)), data.get("documentUrls").([]any)
+	}
+	values, links := see(office)
+	if values.str("remark") != "look closely" || len(links) != 1 {
+		t.Fatalf("the office sees all: %v %v", values, links)
+	}
+	paper := links[0].(string)
+	w.as(office, nil, 200, "GET", paper, "")
+	if values, links = see(portal); values.get("remark") != nil || values.get("number_of") != 3.0 || values.str("theirs") != "x" || len(links) != 0 {
+		t.Fatalf("and the portal what is the applicant's: %v %v", values, links)
+	}
+	w.as(portal, nil, 404, "GET", paper, "")
+	w.as(office, nil, 200, "PUT", "/applications/"+id, `{"applicantId":"a","formData":{"data":{"remark":"it is fine"}}}`)
+	if mine := w.as(portal, headers{headerPerson: "a"}, 200, "GET", "/v1/my/applications/"+id, "").Body.String(); strings.Contains(mine, "look closely") || strings.Contains(mine, "fine") {
+		t.Fatalf("nor what it was before: %s", mine)
+	}
+	w.approve("desk")
+	if _, links = see(portal); len(links) != 1 {
+		t.Fatal("it is handed over")
+	}
+	w.as(portal, nil, 200, "GET", links[0].(string), "")
+}

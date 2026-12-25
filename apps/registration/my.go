@@ -426,8 +426,13 @@ func (g *registration) whole(r request, a *application) (map[string]any, error) 
 	if marks == nil {
 		marks = []Mark{}
 	}
+	// Of the roles' own fields, which another back office may correct, nothing.
+	changed := maps.Clone(a.changes())
+	for _, o := range a.service.Roles {
+		each(o.Elements, func(e *Element) { delete(changed, e.ID) })
+	}
 	out["application"], out["history"], out["form"], out["documents"], out["payments"], out["messages"], out["mayWrite"], out["marks"], out["open"], out["changed"] =
-		summary, history, form, documents, paid, written, may, marks, a.open(), a.changes()
+		summary, history, form, documents, paid, written, may, marks, a.open(), changed
 	return out, nil
 }
 

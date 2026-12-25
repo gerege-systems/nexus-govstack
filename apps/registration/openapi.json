@@ -466,7 +466,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "A key without registration.process gets what came through it. Permission: registration.apply or registration.process.",
+        "description": "A key without registration.process gets what came through it, without the fields of roles and the results that were not handed over. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []

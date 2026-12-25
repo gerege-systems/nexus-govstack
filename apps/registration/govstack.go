@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
@@ -328,7 +329,7 @@ func (g *registration) govSubmit(r request) (any, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return g.govShow(r, id)
+	return g.govShow(r, id, false)
 }
 
 // chosenIn is what "registrations" of the data says, or every one that the
@@ -344,7 +345,10 @@ func chosenIn(s *Service, data map[string]any) []string {
 	return out
 }
 
-func (g *registration) govShow(r request, id string) (any, error) {
+// govShow is an application as it is answered. What the office keeps to itself is
+// for those that process: the fields of roles, and a result that was not handed
+// over.
+func (g *registration) govShow(r request, id string, office bool) (any, error) {
 	a, err := g.application(r.Context(), g.DB(), id, "")
 	if err == nil && a.Trial {
 		err = missing("application")
@@ -352,20 +356,29 @@ func (g *registration) govShow(r request, id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	values := maps.Clone(a.Values)
+	if !office {
+		for _, o := range a.service.Roles {
+			each(o.Elements, func(e *Element) { delete(values, e.ID) })
+		}
+	}
 	out := govApplication{FileID: a.ID, Registered: a.SentAt, ServiceID: a.ServiceID, ServiceName: a.service.title(a.service.Name), Status: govState(a.State), Ended: a.ended(),
-		Data: govFile{Name: a.Name, Applicant: a.Applicant, Created: a.Created, Form: &govFormData{Data: a.Values}}}
+		Data: govFile{Name: a.Name, Applicant: a.Applicant, Created: a.Created, Form: &govFormData{Data: values}}}
 	if out.Data.Created == nil {
 		out.Data.Created = &a.CreatedAt
 	}
-	out.Data.Documents, err = g.urls(r.Context(), a)
+	out.Data.Documents, err = g.urls(r.Context(), a, office)
 	return out, err
 }
 
 // urls are the addresses of an application's documents.
-func (g *registration) urls(ctx context.Context, a *application) ([]string, error) {
+func (g *registration) urls(ctx context.Context, a *application, office bool) ([]string, error) {
 	all, err := g.documents(ctx, g.DB(), `WHERE application_id = $1 ORDER BY created_at`, a.ID)
 	out := nonNil(slices.Clone(a.Links))
 	for _, d := range all {
+		if !office && d.Result && d.HandedAt == nil {
+			continue
+		}
 		out = append(out, g.address()+"/documents/"+d.ID)
 	}
 	return out, err
@@ -374,24 +387,27 @@ func (g *registration) urls(ctx context.Context, a *application) ([]string, erro
 // govRead lets a system see what came through it, and one that processes see
 // all.
 func (g *registration) govRead(r request) (any, error) {
-	if err := g.maySee(r, r.Param("fileId")); err != nil {
+	office, err := g.maySee(r, r.Param("fileId"))
+	if err != nil {
 		return nil, err
 	}
-	return g.govShow(r, r.Param("fileId"))
+	return g.govShow(r, r.Param("fileId"), office)
 }
 
 type mayProcess struct{}
 
-func (g *registration) maySee(r request, id string) error {
+// maySee is whether the caller may see an application, and whether as the office
+// that processes it or as the system that it came through.
+func (g *registration) maySee(r request, id string) (office bool, err error) {
 	if r.Admin || r.Context().Value(mayProcess{}) != nil {
-		return nil
+		return true, nil
 	}
 	var client string
-	err := g.DB().QueryRow(r.Context(), `SELECT client FROM applications WHERE id::text = $1`, strings.ToLower(id)).Scan(&client)
+	err = g.DB().QueryRow(r.Context(), `SELECT client FROM applications WHERE id::text = $1`, strings.ToLower(id)).Scan(&client)
 	if none(err) || err == nil && client != r.By.Actor {
-		return missing("application")
+		return false, missing("application")
 	}
-	return err
+	return false, err
 }
 
 // govDocument is the file behind an address of documentUrls.
@@ -408,8 +424,10 @@ func (g *registration) govDocument(r request) (any, error) {
 		if d.client != r.By.Actor {
 			return nil, missing("document")
 		}
-	} else if err := g.maySee(r, *d.application); err != nil {
+	} else if office, err := g.maySee(r, *d.application); err != nil {
 		return nil, err
+	} else if !office && d.Result && d.HandedAt == nil {
+		return nil, missing("document")
 	} else if err := g.note(r.Context(), g.DB(), r.By, d.application, "", "document read", map[string]any{"document": d.Document}); err != nil {
 		return nil, err
 	}
@@ -483,7 +501,7 @@ func (g *registration) govUpdate(r request) (any, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return g.govShow(r, id)
+	return g.govShow(r, id, true)
 }
 
 // page is firstResult, maxResult, sortBy and sortOrder.
@@ -578,7 +596,7 @@ func (g *registration) govApplications(r request) (any, error) {
 				return nil, err
 			}
 		}
-		if l.Documents, err = g.urls(r.Context(), a); err != nil {
+		if l.Documents, err = g.urls(r.Context(), a, true); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
