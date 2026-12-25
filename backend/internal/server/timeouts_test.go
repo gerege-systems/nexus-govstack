@@ -13,6 +13,7 @@ import (
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // /auth/eid/poll blocks for eid.PollWindow while the citizen decides. A write
@@ -143,10 +144,11 @@ func TestTheAssistantGivesUpBeforeTheWriteDeadline(t *testing.T) {
 	}
 }
 
-// A form whose body never finishes arriving is held until readTimeout, and the
-// load shedder counts it all that while. The two anonymous routes that take a
-// browser's form from another site are budgeted, so one address cannot fill
-// the shedder with them and shut everybody else out.
+// A request whose body never finishes arriving is held until readTimeout, and
+// the load shedder counts it all that while. One address cannot fill the shedder
+// with them and shut everybody else out: not with the two anonymous forms that
+// a browser posts from another site, nor inside the budget that apps have for
+// asking about tokens.
 func TestUnfinishedFormsFromOneAddressLeaveRoomForEveryoneElse(t *testing.T) {
 	srv := httptest.NewUnstartedServer(routerUnderTest(t).(http.Handler))
 	srv.Config.ReadTimeout, srv.Config.ReadHeaderTimeout, srv.Config.WriteTimeout = readTimeout, readHeaderTimeout, writeTimeout
@@ -155,7 +157,7 @@ func TestUnfinishedFormsFromOneAddressLeaveRoomForEveryoneElse(t *testing.T) {
 
 	const sent = 400
 	before := inFlight(t)
-	for _, path := range []string{"/oauth2/logout", "/api/v1/auth/apple/callback"} {
+	for _, path := range []string{"/oauth2/logout", "/api/v1/auth/apple/callback", "/oauth2/introspect"} {
 		for range sent {
 			conn, err := net.Dial("tcp", srv.Listener.Addr().String())
 			if err != nil {
@@ -166,8 +168,8 @@ func TestUnfinishedFormsFromOneAddressLeaveRoomForEveryoneElse(t *testing.T) {
 		}
 	}
 	time.Sleep(500 * time.Millisecond)
-	if held := inFlight(t) - before; held > sent/2 {
-		t.Errorf("%d of %d unfinished forms from one address are held, out of the thousand requests a replica serves at once", held, 2*sent)
+	if held := inFlight(t) - before; held > security.UnfinishedBodiesPerIP {
+		t.Errorf("%d of %d unfinished forms from one address are held, out of the thousand requests a replica serves at once", held, 3*sent)
 	}
 }
 

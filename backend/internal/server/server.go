@@ -229,6 +229,9 @@ func newRouter(db *pgxpool.Pool, workspacePlane *workspace.Service, userPlane *m
 	// else. This one logs it with the request id and the workspace, and reports it
 	// to GlitchTip when SENTRY_DSN is set.
 	r.Use(telemetry.RecoveryMiddleware)
+	// Before the shedder, which counts a request whose body never comes like any
+	// other: one address must not fill it with those.
+	r.Use(security.LimitUnfinishedBodies(security.UnfinishedBodiesPerIP))
 	// The probes are not counted: see LoadShedder.Exempt. Nor is the page's
 	// event stream, which stays open as long as the page and is capped per
 	// person (live.PerUser) instead: counted, a thousand open tabs would shed
