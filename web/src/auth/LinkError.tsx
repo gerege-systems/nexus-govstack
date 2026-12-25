@@ -21,7 +21,7 @@ export function LinkError() {
       { replace: true },
     );
   return (
-    <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-xl">
+    <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-md flex-wrap items-center gap-3 rounded-card border border-line bg-card p-4 shadow-xl">
       <Failure error={{ code }} />
       <button type="button" className={pill} onClick={close}>
         {t('common.close')}

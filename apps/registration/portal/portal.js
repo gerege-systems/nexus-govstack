@@ -1,5 +1,5 @@
 // The portal where people apply: services, their applications and their papers.
-import { button, day, fill, h, inLang, money, when, whenWrong } from './dom.js';
+import { button, day, fill, h, inLang, money, pill, when, whenWrong } from './dom.js';
 import { answered, wizard } from './form.js';
 import { keepLanguage, readLanguage, words } from './words.js';
 
@@ -59,11 +59,12 @@ const link = (href, text, current) => h('a', { href, 'aria-current': current ? '
 function top() {
   const at = location.hash;
   $('top').replaceChildren(
-    h('strong', {}, w.title),
+    link('#/', w.title),
     h(
       'nav',
-      { 'aria-label': w.title },
-      link('#/', w.services, at === '' || at === '#/' || at.startsWith('#/service/')),
+      { 'aria-label': w.menu },
+      link('#/', w.home, at === '' || at === '#/'),
+      link('#/services', w.services, at.startsWith('#/service')),
       me.signedIn && [link('#/applications', w.mine, at.startsWith('#/application')), link('#/documents', w.papers, at === '#/documents')],
       link('/verify', w.check),
     ),
@@ -76,7 +77,7 @@ function top() {
         location.reload();
       }),
       me.signedIn && [
-        h('span', {}, me.name || ''),
+        h('span', { className: 'who' }, me.name || ''),
         button(w.signOut, async () => {
           await api('POST', '/signout');
           me.signedIn = false;
@@ -90,46 +91,86 @@ function top() {
 }
 const show = (...what) => fill($('view'), ...what);
 
-async function services() {
+// band is the head of a page: what it is, across the whole width.
+const band = (title, ...inside) => h('div', { className: 'band' }, h('div', {}, h('h1', {}, title), inside));
+const sheet = (title, ...inside) => h('section', { className: 'sheet' }, h('h2', {}, title), inside);
+
+const tones = { pending: 'going', open: 'going', payment: 'paused', sentBack: 'paused', approved: 'good', rejected: 'bad' };
+const waits = (a) => ['draft', 'payment', 'sentBack'].includes(a.state) || a.unread > 0;
+const applicationCard = (a) =>
+  h(
+    'li',
+    { className: waits(a) && a.state !== 'draft' ? 'now' : '' },
+    h('h2', {}, link(`#/application/${a.id}`, inLang(a.title, lang)), a.unread > 0 && h('span', { className: 'badge' }, `${w.messages}: ${a.unread}`)),
+    h('p', {}, pill(w.states[a.state], tones[a.state]), a.number && ` ${a.number}`),
+    h('p', { className: 'hint' }, [`${w.changedAt} ${day(a.changedAt)}`, a.dueAt && `${w.dueAt} ${day(a.dueAt)}`, ...a.at.map((p) => p.role)].filter(Boolean).join(' · ')), // prettier-ignore
+  );
+const serviceCard = (s) =>
+  h(
+    'li',
+    {},
+    h('h2', {}, link(`#/service/${s.key}`, inLang(s.name, lang))),
+    h('p', {}, inLang(s.description, lang)),
+    h(
+      'p',
+      { className: 'hint' },
+      [
+        s.registrations?.length > 1 && s.registrations.map((r) => inLang(r, lang)).join(', '),
+        s.documents > 0 && w.documentsOf(s.documents),
+        s.fees ? w.paid : w.free,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ),
+  );
+
+// home is where people begin: a search, what of theirs is under way, and what
+// they can apply for.
+async function home() {
+  const [{ services: all }, { applications: mine }] = await Promise.all([
+    api('GET', '/services'),
+    me.signedIn ? api('GET', '/applications?q=') : { applications: [] },
+  ]);
+  const find = h('input', { type: 'search', 'aria-label': w.findService, placeholder: w.findService });
+  const under = mine.filter((a) => waits(a) || a.state === 'pending').sort((a, b) => waits(b) - waits(a));
+  show(
+    band(
+      w.hello,
+      h('p', {}, w.helloHint),
+      h(
+        'form',
+        { className: 'find', role: 'search', onsubmit: () => (location.hash = `#/services/${encodeURIComponent(find.value.trim())}`) },
+        find,
+        h('button', { type: 'submit' }, w.find),
+      ),
+    ),
+    under.length > 0 && [
+      h('div', { className: 'row' }, h('h2', {}, w.mine), link('#/applications', w.allMine)),
+      h('ul', { className: 'cards' }, under.slice(0, 3).map(applicationCard)),
+    ],
+    h('div', { className: 'row' }, h('h2', {}, w.services), all.length > 6 && link('#/services', w.allServices)),
+    all.length ? h('ul', { className: 'cards' }, all.slice(0, 6).map(serviceCard)) : h('p', { className: 'hint' }, w.nothing),
+  );
+}
+
+async function services(asked = '') {
   const { services: all } = await api('GET', '/services');
   const list = h('ul', { className: 'cards' });
-  const find = h('input', { type: 'search', 'aria-label': w.findService, placeholder: w.findService, oninput: () => draw() });
+  const find = h('input', { type: 'search', value: asked, 'aria-label': w.findService, placeholder: w.findService, oninput: () => draw() });
   const draw = () => {
     const q = find.value.trim().toLowerCase();
     const some = all.filter((s) => [s.name, s.description, ...(s.registrations || [])].some((t) => inLang(t, lang).toLowerCase().includes(q)));
-    list.replaceChildren(
-      ...some.map((s) =>
-        h(
-          'li',
-          {},
-          h('h2', {}, link(`#/service/${s.key}`, inLang(s.name, lang))),
-          h('p', {}, inLang(s.description, lang)),
-          h(
-            'p',
-            { className: 'hint' },
-            [
-              s.registrations?.length > 1 && s.registrations.map((r) => inLang(r, lang)).join(', '),
-              s.documents > 0 && w.documentsOf(s.documents),
-              s.fees ? w.paid : w.free,
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ),
-      ),
-    );
+    list.replaceChildren(...some.map(serviceCard));
     if (!some.length) list.replaceChildren(h('li', {}, w.nothing));
   };
   draw();
-  show(h('h1', {}, w.services), find, list);
+  show(band(w.services), find, list);
 }
 
 async function service(key) {
   const s = await api('GET', `/services/${encodeURIComponent(key)}`);
   show(
-    link('#/', w.services),
-    h('h1', {}, inLang(s.name, lang)),
-    h('p', {}, inLang(s.description, lang)),
+    band(inLang(s.name, lang), h('p', {}, inLang(s.description, lang))),
     h('h2', {}, w.about),
     h(
       'ul',
@@ -167,25 +208,11 @@ async function applications() {
   const find = h('input', { type: 'search', 'aria-label': w.find, placeholder: w.find, onchange: () => draw() });
   const draw = async () => {
     const { applications: all } = await api('GET', `/applications?q=${encodeURIComponent(find.value)}`);
-    list.replaceChildren(
-      ...all.map((a) =>
-        h(
-          'li',
-          {},
-          h('h2', {}, link(`#/application/${a.id}`, inLang(a.title, lang)), a.unread > 0 && h('span', { className: 'badge' }, `${w.messages}: ${a.unread}`)),
-          h('p', {}, h('strong', { className: `state ${a.state}` }, w.states[a.state]), a.number && ` · ${a.number}`),
-          h(
-            'p',
-            { className: 'hint' },
-            [`${w.changedAt} ${day(a.changedAt)}`, a.dueAt && `${w.dueAt} ${day(a.dueAt)}`, ...a.at.map((p) => p.role)].filter(Boolean).join(' · '),
-          ),
-        ),
-      ),
-    );
+    list.replaceChildren(...all.map(applicationCard));
     if (!all.length) list.replaceChildren(h('li', {}, w.nothing));
   };
   await draw();
-  show(h('h1', {}, w.mine), find, list);
+  show(band(w.mine), find, list);
 }
 
 let leaving = null; // what is still to be saved of the form that is open
@@ -198,19 +225,19 @@ async function application(id) {
   const a = fresh.payments.some((p) => p.state === 'waiting' && p.reference) ? await api('POST', `${at}/payments/check`).catch(() => fresh) : fresh;
   const get = (f) => download(`${at}/documents/${f.id}`, f.name);
   const facts = [
-    [w.state, w.states[a.application.state]],
+    [w.state, pill(w.states[a.application.state], tones[a.application.state])],
     [w.number, a.application.number],
     [w.sentAt, day(a.application.sentAt)],
     [w.dueAt, a.application.endedAt ? '' : day(a.application.dueAt)],
   ];
-  const head = [
-    h('h1', {}, inLang(a.application.title, lang)),
+  const head = band(
+    inLang(a.application.title, lang),
     h(
       'dl',
       { className: 'facts' },
       facts.map(([k, v]) => v && h('div', {}, h('dt', {}, k), h('dd', {}, v))),
     ),
-  ];
+  );
   const said = a.history.filter((p) => p.note);
   const notes =
     said.length > 0 &&
@@ -261,9 +288,9 @@ async function application(id) {
     );
   show(
     head,
-    results.length > 0 && [h('h2', {}, w.results), h('ul', { className: 'papers' }, results.map(row))],
-    a.due.amount > 0 && [
-      h('h2', {}, w.fees),
+    results.length > 0 && sheet(w.results, h('ul', { className: 'papers' }, results.map(row))),
+    a.due.amount > 0 && sheet(
+      w.fees,
       h('p', { className: 'sum' }, `${w.total}: ${money(a.due.amount, a.due.currency)}`),
       me.pays
         ? h(
@@ -276,9 +303,8 @@ async function application(id) {
             }),
           )
         : a.form.cash && h('p', {}, w.payLater),
-    ],
-    h('h2', {}, w.where),
-    h(
+    ), // prettier-ignore
+    sheet(w.where, h(
       'ol',
       { className: 'history' },
       a.history.map((p) =>
@@ -292,10 +318,10 @@ async function application(id) {
           p.note && h('p', {}, p.note),
         ),
       ),
-    ),
+    )), // prettier-ignore
     messages(a, at, again),
-    files.length > 0 && [h('h2', {}, w.files), h('ul', { className: 'papers' }, files.map(row))],
-    h('details', {}, h('summary', {}, w.answers), answered(a, lang)),
+    files.length > 0 && sheet(w.files, h('ul', { className: 'papers' }, files.map(row))),
+    h('details', { className: 'sheet' }, h('summary', {}, w.answers), answered(a, lang)),
   );
 }
 
@@ -305,7 +331,7 @@ function messages(a, at, again) {
   if (a.messages.some((m) => !m.fromApplicant && !m.readAt)) api('POST', `${at}/messages/read`).catch(() => {});
   return h(
     'section',
-    {},
+    { className: 'sheet' },
     h('h2', {}, w.messages),
     h(
       'ol',
@@ -353,10 +379,10 @@ async function documents() {
   const results = all.filter((d) => d.result);
   const given = all.filter((d) => !d.result);
   show(
-    h('h1', {}, w.papers),
+    band(w.papers),
     !all.length && h('p', {}, w.nothing),
-    results.length > 0 && [h('h2', {}, w.results), h('ul', { className: 'papers' }, results.map(row))],
-    given.length > 0 && [h('h2', {}, w.files), h('ul', { className: 'papers' }, given.map(row))],
+    results.length > 0 && sheet(w.results, h('ul', { className: 'papers' }, results.map(row))),
+    given.length > 0 && sheet(w.files, h('ul', { className: 'papers' }, given.map(row))),
   );
 }
 
@@ -371,7 +397,7 @@ async function route() {
   say('');
   top();
   if (!me.signedIn && ['applications', 'application', 'documents'].includes(where)) {
-    show(h('h1', {}, w.mine), me.signIn ? button(w.signIn, () => signIn(), 'main') : h('p', {}, w.noSignIn));
+    show(band(w.mine), me.signIn ? button(w.signIn, () => signIn(), 'main') : h('p', {}, w.noSignIn));
     return;
   }
   try {
@@ -379,7 +405,8 @@ async function route() {
     else if (where === 'applications') await applications();
     else if (where === 'application') await application(id);
     else if (where === 'documents') await documents();
-    else await services();
+    else if (where === 'services') await services(decodeURIComponent(id));
+    else await home();
   } catch (e) {
     show();
     say(e.message, true);

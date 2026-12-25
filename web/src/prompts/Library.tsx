@@ -6,7 +6,7 @@ import { errorText, useT } from '../lib/i18n';
 import { promptsKey, usePrompts } from './prompts';
 import { Loading, primary } from '../ui';
 
-const field = 'w-full rounded-2xl border border-line bg-page p-3 text-sm focus:border-line-strong focus:outline-none';
+const field = 'w-full rounded-xl border border-line-strong bg-card p-3 text-sm focus:border-link focus:outline-none';
 const quiet = 'rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-muted hover:text-ink';
 
 /** Library is the person's saved prompts: add, change, delete. */
@@ -15,9 +15,9 @@ export function Library() {
   const { data, isLoading, error } = usePrompts();
   const [editing, setEditing] = useState<string | null>(null);
   return (
-    <section className="space-y-3 rounded-3xl border border-line bg-card p-5" aria-labelledby="prompts-title">
+    <section className="space-y-3 rounded-card border border-line bg-card p-5" aria-labelledby="prompts-title">
       <div>
-        <h2 id="prompts-title" className="font-semibold">
+        <h2 id="prompts-title" className="text-lg font-extrabold tracking-tight">
           {t('prompts.title')}
         </h2>
         <p className="text-sm text-ink-muted">{t('prompts.hint')}</p>

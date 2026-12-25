@@ -1,0 +1,23 @@
+package blocksdk
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// The look is the block's own to serve: a page policy lets nothing in from elsewhere.
+func TestTheLookIsServedAndNothingBesideIt(t *testing.T) {
+	b := testBlock(t)
+	css := want(t, call(b, "GET", "/look/look.css", "", ""), 200)
+	if !strings.HasPrefix(css.Header().Get("Content-Type"), "text/css") || !strings.Contains(css.Header().Get("Cache-Control"), "max-age") {
+		t.Fatalf("served as %v", css.Header())
+	}
+	fonts := want(t, call(b, "GET", "/look/fonts.css", "", ""), 200)
+	for _, m := range regexp.MustCompile(`url\('([^']+)'\)`).FindAllStringSubmatch(fonts.Body.String(), -1) {
+		want(t, call(b, "GET", "/look/"+m[1], "", ""), 200)
+	}
+	want(t, call(b, "GET", "/look/rings.svg", "", ""), 200)
+	want(t, call(b, "GET", "/look/", "", ""), 404)
+	want(t, call(b, "GET", "/look/none.css", "", ""), 404)
+}

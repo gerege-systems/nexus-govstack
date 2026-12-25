@@ -25,6 +25,7 @@ export async function peopleView(show) {
       'Хүн',
       button('Хүн нэмэх', () => person(null, groups, again), 'main'),
     ),
+    count > all.length ? h('p', { className: 'hint' }, `${count}-аас эхний ${all.length} хүн.`) : '',
     table(
       ['Хэрэглэгчийн нэр', 'Нэр', 'Бүлэг', 'Төлөв', ''],
       all.map((p) =>
@@ -32,14 +33,14 @@ export async function peopleView(show) {
           button(p.userName, () => person(p, groups, again), 'link'),
           p.displayName || '',
           p.groups.map((g) => g.display).join(', '),
-          p.active ? 'идэвхтэй' : 'идэвхгүй',
+          h('span', { className: p.active ? 'pill good' : 'pill' }, p.active ? 'идэвхтэй' : 'идэвхгүй'),
           sure('Устгах', async () => {
             await scim(`/Users/${p.id}`, 'DELETE');
             await again();
           }),
         ),
       ),
-      count > all.length ? `Хүн (${count}-аас эхний ${all.length})` : 'Хүн',
+      'Хүн',
     ),
     part(
       'Бүлэг',

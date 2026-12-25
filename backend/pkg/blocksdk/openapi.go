@@ -64,7 +64,7 @@ func mergeInto(dst, src map[string]any, at string) error {
 }
 
 // undocumented are routes for a person's browser and for monitoring.
-var undocumented = []string{"GET /", "GET /web/*", "GET /config.json"}
+var undocumented = []string{"GET /", "GET /web/*", "GET /look/{file}", "GET /config.json"}
 
 // CheckOpenAPI says which routes the document leaves out, and which of its
 // operations have no route. A block's test calls it, so that the two cannot

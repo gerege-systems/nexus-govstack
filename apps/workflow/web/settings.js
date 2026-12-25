@@ -1,6 +1,6 @@
 // What processes need around them: other systems, times to start at, people and
 // their groups.
-import { api, area, button, cells, check, dialog, h, input, labelled, many, say, select, sure, table, when } from './ui.js';
+import { api, area, button, cells, check, dialog, h, input, labelled, many, pill, say, select, sure, table, when } from './ui.js';
 
 export async function connections(show) {
   const { connections: all } = await api('/v1/connections');
@@ -166,6 +166,7 @@ export async function people(show) {
       { className: 'hint' },
       'Хүний даалгавар болон процесс эхлүүлэх эрхийг бүлгээр өгнө. Хэрэглэгч удирддаг систем эдгээрийг SCIM 2.0-оор (/scim/v2) өөрөө шинэчилж болно.',
     ),
+    count > all.length && h('p', { className: 'hint' }, `${count}-аас эхний ${all.length} хүн.`),
     table(
       ['Хэрэглэгчийн нэр', 'Нэр', 'Бүлэг', 'Төлөв', ''],
       all.map((p) =>
@@ -173,14 +174,14 @@ export async function people(show) {
           button(p.userName, () => person(p, groups, again), 'link'),
           p.displayName || '',
           p.groups.map((g) => g.display).join(', '),
-          p.active ? 'идэвхтэй' : 'идэвхгүй',
+          p.active ? pill('идэвхтэй', 'good') : pill('идэвхгүй'),
           sure('Устгах', async () => {
             await scim(`/Users/${p.id}`, 'DELETE');
             await again();
           }),
         ),
       ),
-      count > all.length ? `Хүмүүс (${count}-аас эхний ${all.length})` : 'Хүмүүс',
+      'Хүмүүс',
     ),
     h('h3', {}, 'Бүлэг'),
     table(

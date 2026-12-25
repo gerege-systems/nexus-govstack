@@ -5,7 +5,7 @@ import { request } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { wide } from '../lib/screen';
 import { Icon } from '../shell/icons';
-import { Failure, Loading, pill } from '../ui';
+import { Failure, Loading, risky } from '../ui';
 
 export type Connector = {
   id: string;
@@ -21,8 +21,8 @@ export type Connector = {
 };
 
 const key = ['connectors'];
-const card = 'rounded-3xl border border-line bg-card p-5';
-const primary = 'shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-page disabled:opacity-40';
+const card = 'rounded-card border border-line bg-card p-5';
+const primary = 'shrink-0 rounded-xl bg-primary px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-primary-strong disabled:opacity-40';
 
 /** callback is the page a connector's sign-in returns to; the server accepts only this one. */
 const callback = () => `${window.location.origin}/connectors/callback`;
@@ -71,7 +71,7 @@ export function Connectors() {
   return (
     <div className="flex h-full flex-col md:flex-row">
       <div className={`min-h-0 shrink-0 overflow-y-auto border-line p-4 md:w-80 md:border-r md:p-5 ${chosen ? 'hidden md:block' : ''}`}>
-        <h1 className="px-2 text-2xl font-bold">{t('connectors.title')}</h1>
+        <h1 className="px-2 text-3xl font-extrabold tracking-tight">{t('connectors.title')}</h1>
         <p className="px-2 pb-3 text-sm text-ink-muted">{t('connectors.hint')}</p>
         {list.isLoading && <Loading className="px-2 text-sm" />}
         <Failure error={list.error} className="px-2 text-sm" />
@@ -165,7 +165,7 @@ function Row({ c, active, onPick }: { c: Connector; active: boolean; onPick: () 
         <Status c={c} />
       </span>
       {lapsed(c) && (
-        <span aria-hidden className="grid size-5 place-items-center rounded-full bg-warn text-xs font-bold text-page">
+        <span aria-hidden className="grid size-5 place-items-center rounded-full bg-highlight text-xs font-bold text-[#17181c]">
           !
         </span>
       )}
@@ -209,7 +209,7 @@ function Detail({ c, onChanged, onRemoved }: { c: Connector; onChanged: () => vo
   const busy = connect.isPending || toggle.isPending || remove.isPending;
   return (
     <article className="space-y-5" aria-labelledby="connector-name">
-      <div className="overflow-hidden rounded-3xl border border-line bg-card">
+      <div className="overflow-hidden rounded-card border border-line bg-card">
         <div className="flex items-center gap-4 p-5">
           <Mark c={c} big />
           <div className="min-w-0">
@@ -260,7 +260,7 @@ function Detail({ c, onChanged, onRemoved }: { c: Connector; onChanged: () => vo
           )}
           <button
             type="button"
-            className={pill}
+            className={risky}
             disabled={busy}
             aria-label={`${t('connectors.remove')}: ${c.name}`}
             onClick={() => window.confirm(t('connectors.removeConfirm', { name: c.name })) && remove.mutate()}
@@ -292,10 +292,10 @@ function Own({ onAdded }: { onAdded: () => void }) {
       onAdded();
     },
   });
-  const input = 'min-w-0 rounded-xl border border-line bg-card px-3 py-2';
+  const input = 'min-w-0 rounded-xl border border-line-strong bg-card px-3 py-2';
   return (
     <section className={card} aria-labelledby="connectors-own">
-      <h2 id="connectors-own" className="font-semibold">
+      <h2 id="connectors-own" className="text-lg font-extrabold tracking-tight">
         {t('connectors.own')}
       </h2>
       <p className="text-sm text-ink-muted">{t('connectors.ownHint')}</p>
@@ -354,5 +354,5 @@ export function ConnectorCallback() {
       })
       .catch(setError);
   }, [client, navigate]);
-  return <div className="mx-auto max-w-3xl p-4 md:p-8">{error ? <Failure error={error} className="" /> : <Loading className="" />}</div>;
+  return <div className="max-w-4xl p-4 md:p-8">{error ? <Failure error={error} className="" /> : <Loading className="" />}</div>;
 }

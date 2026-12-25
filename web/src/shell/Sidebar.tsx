@@ -5,7 +5,6 @@ import type { Conversation, Me, Workspace } from '../lib/types';
 import { errorText, useT } from '../lib/i18n';
 import { request } from '../lib/api';
 import { conversationKey, conversationsKey } from '../chat/Chat';
-import { Account } from './Account';
 import { Invites } from './Invites';
 import { Icon } from './icons';
 import { Failure, pill, primary } from '../ui';
@@ -13,14 +12,13 @@ import { Failure, pill, primary } from '../ui';
 /** SHOWN is how many recent conversations the sidebar lists before «show all». */
 const SHOWN = 8;
 
-const row = 'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-card';
+const row = 'flex w-full items-center gap-3 rounded-pin px-3 py-2.5 text-left hover:bg-muted';
 
 /**
  * Sidebar is the workspace you are in, the way to another, the places beside
- * chat, and your conversations there: pinned first, then the newest. The
- * person signed in sits at its foot (Account).
+ * chat, and your conversations there: pinned first, then the newest.
  */
-export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: string | null) => void; onSignOut: () => void }) {
+export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: string | null) => void }) {
   const t = useT();
   const client = useQueryClient();
   const [q, setQ] = useState('');
@@ -36,10 +34,10 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
   const conversations = list.data?.conversations ?? [];
   const pinned = conversations.filter((c) => c.pinned);
   const recent = conversations.filter((c) => !c.pinned);
-  const place = ({ isActive }: { isActive: boolean }) => `${row} ${isActive ? 'bg-card font-medium text-ink shadow-sm' : 'text-ink'}`;
+  const place = ({ isActive }: { isActive: boolean }) => `${row} ${isActive ? 'bg-accent font-semibold text-link' : 'text-ink'}`;
 
   return (
-    <nav className="flex h-full flex-col gap-1 p-2.5" aria-label={t('shell.menu')}>
+    <nav className="flex h-full flex-col gap-1 p-4" aria-label={t('shell.menu')}>
       <div className="flex items-center gap-2 px-1 pb-2">
         <WorkspaceSwitcher me={props.me} />
       </div>
@@ -47,16 +45,17 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
       <button
         type="button"
         onClick={() => props.onOpen(null)}
-        className={`${row} font-medium ${props.current === null && (pathname === '/' || pathname.startsWith('/c/')) ? 'bg-card shadow-sm' : ''}`}
+        aria-current={props.current === null && pathname === '/' ? 'page' : undefined}
+        className="mb-1 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-primary px-4 font-semibold text-white hover:bg-primary-strong"
       >
-        <Icon name="compose" className="size-[18px] text-primary" />
+        <Icon name="plus" className="size-5" />
         {t('shell.new')}
       </button>
-      <NavLink to="/apps" className={place}>
+      <NavLink to="/apps" className={(at) => `${place(at)} md:hidden`}>
         <Icon name="apps" className="size-[18px] text-ink-muted" />
         {t('shell.apps')}
       </NavLink>
-      <label className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-ink-subtle focus-within:bg-card focus-within:text-ink">
+      <label className="mt-1 flex min-h-11 items-center gap-2 rounded-xl border border-line-strong px-3 text-ink-subtle focus-within:border-link focus-within:text-ink">
         <Icon name="search" className="size-[18px]" />
         <input
           type="search"
@@ -77,7 +76,7 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
           const shown = folds && !all ? (items as Conversation[]).slice(0, SHOWN) : (items as Conversation[]);
           return shown.length === 0 ? null : (
             <section key={title as string} className="mb-4">
-              <h2 className="px-3 pb-1 text-sm text-ink-subtle">{title as string}</h2>
+              <h2 className="px-3 pb-1 font-sans text-sm font-medium text-ink-subtle">{title as string}</h2>
               <ul>
                 {shown.map((c) => (
                   <Item
@@ -106,7 +105,6 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
           );
         })}
       </div>
-      <Account me={props.me} onSignOut={props.onSignOut} />
     </nav>
   );
 }
@@ -149,7 +147,7 @@ function Item(props: { conversation: Conversation; active: boolean; onOpen: () =
         type="button"
         onClick={props.onOpen}
         aria-current={props.active ? 'page' : undefined}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 pr-9 text-left hover:bg-card ${props.active ? 'bg-card font-medium shadow-sm' : ''}`}
+        className={`flex w-full items-center gap-3 rounded-pin px-3 py-2.5 pr-9 text-left hover:bg-muted ${props.active ? 'bg-accent font-semibold text-link' : ''}`}
       >
         <Icon name={c.pinned ? 'pin' : 'chat'} className="size-[18px] text-ink-subtle" />
         <span className="min-w-0 flex-1 truncate">{c.title || t('shell.new')}</span>
@@ -159,7 +157,7 @@ function Item(props: { conversation: Conversation; active: boolean; onOpen: () =
         aria-label={t('shell.menu')}
         aria-expanded={menu}
         onClick={() => setMenu((m) => !m)}
-        className="absolute top-1.5 right-1.5 rounded-lg p-1 text-ink-subtle opacity-100 hover:bg-muted md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
+        className="absolute top-2 right-1.5 rounded-lg p-1 text-ink-subtle opacity-100 hover:bg-muted md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
       >
         <Icon name="more" className="size-[18px]" />
       </button>
@@ -230,7 +228,7 @@ function WorkspaceSwitcher({ me }: { me: Me }) {
       aria-label={t('shell.workspace')}
       value={me.workspace_id}
       onChange={(e) => (e.target.value === NEW ? setCreating(true) : void switchTo(e.target.value, () => client.clear()))}
-      className="min-w-0 flex-1 rounded-xl bg-transparent px-1 py-1.5 text-lg font-semibold hover:bg-card"
+      className="min-w-0 flex-1 rounded-xl bg-transparent px-1 py-1.5 font-semibold hover:bg-muted"
     >
       {workspaces.length === 0 && <option value={me.workspace_id}>{me.workspace_type === 'personal' ? t('shell.personal') : me.workspace_name}</option>}
       {workspaces.map((w) => (
@@ -273,7 +271,7 @@ function NewTeam({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
       />
       <div className="flex gap-2">
         <button type="submit" disabled={busy || !name.trim()} className={primary}>

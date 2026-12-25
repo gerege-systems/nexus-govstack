@@ -1,279 +1,27 @@
-:root {
-  color-scheme: light dark;
-  --ink: #1f2933;
-  --muted: #5f6b7a;
-  --line: #d9dee5;
-  --primary: #1f5fbf;
-  --danger: #b42318;
-  --page: #fff;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e6e9ee;
-    --muted: #a3acb9;
-    --line: #333b47;
-    --primary: #7aa7ff;
-    --danger: #ff8a80;
-    --page: #14181f;
-  }
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  font:
-    15px/1.5 Inter,
-    system-ui,
-    sans-serif;
-  color: var(--ink);
-  background: var(--page);
-}
-main {
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-h1 {
-  font-size: 1.25rem;
-  margin: 0 0 0.75rem;
-}
-h2 {
-  font-size: 1.0625rem;
-  margin: 1.5rem 0 0.25rem;
-}
-.hint {
-  color: var(--muted);
-  margin: 0 0 0.75rem;
-}
-fieldset {
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-fieldset label {
-  font-weight: 400;
-}
-.key {
-  padding: 0.75rem;
-  border: 1px solid var(--primary);
-  border-radius: 0.5rem;
-  overflow-wrap: anywhere;
-}
-#status {
-  color: var(--muted);
-  margin: 0 0 0.75rem;
-}
-#status.failed,
-.failed {
-  color: var(--danger);
-}
-form {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-label {
-  font-weight: 600;
-}
-input:not([type='checkbox']),
-select,
-textarea {
-  width: 100%;
-  padding: 0.5rem;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-}
-button {
-  justify-self: start;
-  padding: 0.5rem 1rem;
-  font: inherit;
-  border: 1px solid var(--primary);
-  border-radius: 0.5rem;
-  background: var(--primary);
-  color: #fff;
-  cursor: pointer;
-}
-button.quiet,
-button.link {
-  background: transparent;
-  color: var(--primary);
-  border-color: transparent;
-  padding: 0.25rem 0.5rem;
-}
-button.link {
-  padding: 0.25rem 0;
-  text-align: start;
-}
-button.danger {
-  color: var(--danger);
-}
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-h3 {
-  font-size: 1rem;
-  margin: 1.5rem 0 0.5rem;
-}
-h2 small {
-  color: var(--muted);
-  font-weight: 400;
-}
-[hidden] {
-  display: none !important;
-}
-select option {
-  color: #1f2933;
-}
+/* What only this block has. The rest is in /look/look.css, which the SDK serves. */
 textarea {
   font-family: ui-monospace, monospace;
   font-size: 0.875rem;
 }
-#top,
-.tabs,
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
-  margin: 0.5rem 0;
-}
-.row h2,
-.row h3 {
-  margin: 0.5rem 0;
-}
-.row select {
-  width: auto;
-}
-.tabs {
-  gap: 0;
-  border-bottom: 1px solid var(--line);
-}
-.tabs button {
-  background: transparent;
-  color: var(--muted);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-.tabs button[aria-current] {
-  color: var(--ink);
-  border-bottom-color: var(--primary);
-}
-.bar {
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  align-items: end;
-}
-.check {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 0.5rem;
-  align-items: center;
-}
-.check .hint,
-.field .hint {
-  margin: 0.125rem 0 0.25rem;
-  font-size: 0.8125rem;
-}
-.check .hint {
-  grid-column: 2;
-}
-.check label {
-  font-weight: 400;
-}
-.scroll {
-  overflow-x: auto;
-  margin-bottom: 1rem;
-}
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-caption {
-  text-align: start;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-th,
-td {
-  text-align: start;
-  vertical-align: baseline;
-  padding: 0.5rem 0.75rem 0.5rem 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: break-word;
-  min-width: 5rem;
-}
-th {
-  font-weight: 600;
-}
-td ul {
-  margin: 0;
-  padding-inline-start: 1rem;
-}
-.numbers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 2.5rem;
-}
-.numbers dt {
-  color: var(--muted);
-}
-.numbers dd {
-  margin: 0;
-  font-size: 1.5rem;
-}
-details {
-  border-top: 1px solid var(--line);
-  padding: 0.5rem 0;
-}
-summary {
-  cursor: pointer;
-}
-dialog {
-  width: min(44rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  color: inherit;
-  background: var(--page);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
-}
-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-dialog h2 {
-  margin-top: 0;
-}
-#view h4 {
-  font-size: 0.8125rem;
-  color: var(--muted);
-  margin: 0.5rem 0 0.25rem;
-}
-h3 small {
-  color: var(--muted);
-  font-weight: 400;
-}
 .designer {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) 20rem;
-  gap: 0.75rem;
+  grid-template-columns: 13rem minmax(0, 1fr) 21rem;
+  gap: 1rem;
   align-items: start;
 }
 .palette button {
   display: flex;
+  min-height: 2.375rem;
+  padding: 0.25rem 0.625rem;
+  font-weight: 500;
+  background: transparent;
+  border-color: transparent;
   align-items: center;
   gap: 0.5rem;
   width: 100%;
   color: var(--ink);
   text-align: start;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
 }
 .mini {
   flex: none;
@@ -285,15 +33,19 @@ h3 small {
   max-height: 80dvh;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px;
+  border-radius: var(--round);
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px var(--card);
 }
 .panel {
   max-height: 38rem;
   overflow: auto;
   display: grid;
-  gap: 0.5rem;
-  padding: 0 0.25rem 0.25rem;
+  gap: 0.875rem;
+  align-content: start;
+  padding: 1.125rem 1.25rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
 }
 .panel h3 {
   margin: 0;
@@ -323,7 +75,7 @@ h3 small {
 }
 .diagram .beside {
   paint-order: stroke;
-  stroke: var(--page);
+  stroke: var(--card);
   stroke-width: 3px;
   font-size: 11px;
 }
@@ -332,7 +84,7 @@ h3 small {
   font-family: ui-monospace, monospace;
 }
 .diagram .shape {
-  fill: var(--page);
+  fill: var(--card);
   stroke: var(--ink);
   stroke-width: 1.5;
 }
@@ -368,7 +120,7 @@ h3 small {
   fill: var(--ink);
 }
 .diagram .tip.open {
-  fill: var(--page);
+  fill: var(--card);
   stroke: var(--ink);
 }
 .diagram .icon {
@@ -397,7 +149,7 @@ h3 small {
 }
 .diagram .handle {
   fill: var(--primary);
-  stroke: var(--page);
+  stroke: var(--card);
   stroke-width: 2;
   cursor: crosshair;
   touch-action: none;
@@ -416,21 +168,22 @@ h3 small {
   stroke: var(--danger);
 }
 .diagram .stuck.here > .shape {
-  fill: color-mix(in srgb, var(--danger) 18%, var(--page));
+  fill: var(--danger-tint);
 }
 .diagram .done > .shape {
-  fill: color-mix(in srgb, var(--primary) 12%, var(--page));
+  stroke: var(--good);
+  fill: var(--good-tint);
 }
 .diagram .here > .shape {
   stroke: var(--primary);
   stroke-width: 3.5;
-  fill: color-mix(in srgb, var(--primary) 28%, var(--page));
+  fill: var(--tint);
 }
 .diagram .badge circle {
   fill: var(--primary);
 }
 .diagram .badge text {
-  fill: var(--page);
+  fill: var(--card);
   font-weight: 700;
 }
 .diagram .stuck .badge circle,
@@ -455,29 +208,21 @@ h3 small {
     height: 26rem;
   }
 }
-#top button[aria-current='page'] {
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
 .canvas.picture {
   height: auto;
   max-height: 32rem;
 }
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
-  margin: 0.5rem 0;
+.palette {
+  padding: 0.625rem 0.75rem 0.875rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
 }
-.facts dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
+.palette button:hover {
+  color: var(--primary);
+  background: var(--tint);
 }
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-h3 + .scroll caption {
-  position: absolute;
-  clip-path: inset(50%);
+.palette h3,
+.palette h4 {
+  margin: 0.5rem 0.625rem 0.125rem;
 }

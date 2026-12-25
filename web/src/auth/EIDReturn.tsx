@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { request } from '../lib/api';
 import { safeNext } from '../apps/protocol';
 import { useT } from '../lib/i18n';
+import { Frame } from './Frame';
 import { clearEIDSession, readEIDSession } from './eidSession';
 
 // The e-ID app adds a verifier to the return address after an approval on the same phone.
@@ -47,10 +48,13 @@ export function EIDReturn() {
     }
     let stopped = false;
     let spent = 0;
-    const deadline = setTimeout(() => {
-      stopped = true;
-      setEnding('expired');
-    }, 3 * 60 * 1000);
+    const deadline = setTimeout(
+      () => {
+        stopped = true;
+        setEnding('expired');
+      },
+      3 * 60 * 1000,
+    );
     void (async () => {
       while (!stopped) {
         let pause = 1000;
@@ -90,12 +94,12 @@ export function EIDReturn() {
   }, [sid, verifier]);
 
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 text-center shadow-sm" role="status">
+    <Frame>
+      <div className="text-center" role="status">
         {ending ? (
           <>
-            <p className="font-semibold">{refusal || t(`eidreturn.${ending}`)}</p>
-            <a className="mt-4 inline-block text-primary underline" href="/">
+            <p className="font-head text-xl font-extrabold">{refusal || t(`eidreturn.${ending}`)}</p>
+            <a className="mt-4 inline-block text-link underline" href="/">
               {t('eidreturn.again')}
             </a>
           </>
@@ -103,6 +107,6 @@ export function EIDReturn() {
           <p>{t('eidreturn.wait')}</p>
         )}
       </div>
-    </main>
+    </Frame>
   );
 }

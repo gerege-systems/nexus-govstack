@@ -12,12 +12,22 @@ let permissions = [];
 
 const show = (...what) => fill($('view'), ...what);
 
+// mark shows which part this is. What is set up once is listed beside the page,
+// under one button of the menu.
+const SETUP = 'Тохиргоо';
+function mark(section) {
+  const beside = [...$('side').children].some((b) => b.textContent === section);
+  for (const b of [...$('top').children, ...$('side').children])
+    b.setAttribute('aria-current', b.textContent === section || (beside && b.textContent === SETUP) ? 'page' : 'false');
+  $('side').hidden = !beside;
+}
+
 // go is where one view leads to another.
 const under =
   (section, fn) =>
   async (...a) => {
     await leave();
-    for (const b of $('top').children) b.setAttribute('aria-current', b.textContent === section ? 'page' : 'false');
+    mark(section);
     return fn(...a);
   };
 const go = {
@@ -150,22 +160,26 @@ async function start() {
     }
     admin = false;
   }
-  if (admin)
+  if (admin) {
     $('top').append(
       item('Тойм', () => overview(show, go)),
-      item('Өргөдөл', () => applications(show, go)),
       item('Ажил', () => desk(show, go)),
+      item('Өргөдөл', () => applications(show, go)),
       item('Үйлчилгээ', () => services(show, go)),
+      item('Статистик', () => statistics(show)),
+      button(SETUP, () => $('side').firstChild.click(), 'link'),
+    );
+    $('side').append(
+      item('Нэвтрэлт, төлбөр', () => settings(show)),
       item('Жагсаалт', () => catalogs(show)),
       item('Байгууллага', () => institutions(show)),
       item('Холболт', () => connections(show)),
       item('Хүмүүс', () => people(show)),
-      item('Статистик', () => statistics(show)),
-      item('Тохиргоо', () => settings(show)),
       item('Лог', () => log(show)),
       item('Түлхүүр', keys),
       item('Аудит', () => audit()),
     );
+  }
   $('top').hidden = !admin;
   say('');
   await guard(admin ? go.home : go.desk)();

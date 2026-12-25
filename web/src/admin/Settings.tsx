@@ -15,7 +15,7 @@ type Setting = {
 };
 type Credential = { name: string; env: string; description: string; source: string; hint?: string };
 
-const field = 'min-w-0 flex-1 rounded-lg border border-line bg-card px-2 py-1 text-sm';
+const field = 'min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-2 py-1 text-sm';
 
 /**
  * Settings are the deployment's switches and values: each with what it does,
@@ -30,8 +30,8 @@ export function Settings() {
   const needle = q.trim().toLowerCase();
   const shown = (list.data?.settings ?? []).filter((s) => !needle || s.key.includes(needle) || s.description.toLowerCase().includes(needle));
   return (
-    <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="admin-settings">
-      <h2 id="admin-settings" className="font-semibold">
+    <section className="rounded-card border border-line bg-card p-5" aria-labelledby="admin-settings">
+      <h2 id="admin-settings" className="text-lg font-extrabold tracking-tight">
         {t('admin.settings')}
       </h2>
       <input
@@ -40,7 +40,7 @@ export function Settings() {
         placeholder={t('admin.settingsSearch')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mt-2 w-full rounded-xl border border-line bg-card px-3 py-2 outline-none focus:border-primary"
+        className="mt-2 w-full rounded-xl border border-line-strong bg-card px-3 py-2 outline-none focus:border-link"
       />
       <Failure error={list.error ?? act.error} />
       <div className="mt-2">
@@ -120,8 +120,8 @@ export function Credentials() {
   const list = useQuery({ queryKey: ['credentials'], queryFn: () => request<{ credentials: Credential[] }>('GET', '/admin/credentials') });
   const act = useAct(['credentials']);
   return (
-    <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="admin-credentials">
-      <h2 id="admin-credentials" className="font-semibold">
+    <section className="rounded-card border border-line bg-card p-5" aria-labelledby="admin-credentials">
+      <h2 id="admin-credentials" className="text-lg font-extrabold tracking-tight">
         {t('admin.credentials')}
       </h2>
       <p className="text-sm text-ink-muted">{t('admin.credentialsHint')}</p>

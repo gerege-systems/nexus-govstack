@@ -30,6 +30,9 @@ export const fill = (el, ...inside) => el.replaceChildren(...inside.flat(9).filt
 
 export const button = (text, onclick, className = 'quiet') => h('button', { type: 'button', className, onclick }, text);
 
+// pill is a state: one word, in the tone it has on every page.
+export const pill = (text, tone = '') => h('span', { className: `pill ${tone}` }, text);
+
 let ids = 0;
 export const newID = () => `c${++ids}`;
 

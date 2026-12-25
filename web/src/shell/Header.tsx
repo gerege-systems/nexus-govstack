@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import type { Me, StoreApp } from '../lib/types';
+import { useT } from '../lib/i18n';
+import { request } from '../lib/api';
+import { Account } from './Account';
+import { Icon } from './icons';
+import { Mark } from './Mark';
+
+/**
+ * Header is over every page of the platform: the way to the assistant, the
+ * apps that open here, all the apps, and the person signed in. On a phone the
+ * places are behind the menu button, when the page has one, and the account
+ * stays.
+ */
+export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => void; onMenu?: () => void }) {
+  const t = useT();
+  const { pathname } = useLocation();
+  const chat = pathname === '/' || pathname.startsWith('/c/');
+  return (
+    <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-card px-3 md:h-[4.5rem] md:gap-6 md:px-6">
+      {onMenu && (
+        <button type="button" aria-label={t('shell.menu')} className="rounded-lg p-1.5 hover:bg-muted md:hidden" onClick={onMenu}>
+          <Icon name="menu" />
+        </button>
+      )}
+      <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 font-head text-lg font-extrabold tracking-tight">
+        <Mark />
+        {t('app.name')}
+      </Link>
+      <nav aria-label={t('shell.places')} className="hidden min-w-0 flex-1 items-center gap-1 md:flex">
+        <Place to="/" current={chat}>
+          {t('shell.assistant')}
+        </Place>
+        <Framed team={me.workspace_type === 'team'} />
+        <Place to="/apps" current={pathname === '/apps'}>
+          {t('shell.apps')}
+        </Place>
+      </nav>
+      <span className="flex-1 md:hidden" />
+      <Account me={me} onSignOut={onSignOut} />
+    </header>
+  );
+}
+
+const place = 'shrink-0 rounded-full px-3.5 py-2 whitespace-nowrap';
+const here = 'bg-accent font-semibold text-link';
+
+function Place({ to, current, children }: { to: string; current: boolean; children: ReactNode }) {
+  return (
+    <Link to={to} aria-current={current ? 'page' : undefined} className={`${place} ${current ? here : 'font-medium hover:bg-muted'}`}>
+      {children}
+    </Link>
+  );
+}
+
+/** Framed are the apps a person has that open in a tab here, one after another; many of them scroll. */
+function Framed({ team }: { team: boolean }) {
+  const mine = useQuery({ queryKey: ['apps', 'me'], queryFn: () => request<StoreApp[]>('GET', '/me/apps') });
+  const theirs = useQuery({ queryKey: ['apps', 'workspace'], queryFn: () => request<StoreApp[]>('GET', '/catalog/apps'), enabled: team });
+  const apps = [mine.data, theirs.data]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .filter((a) => a.installed && a.enabled && a.manifest?.external?.launch_url && a.manifest.external.embed === 'iframe');
+  if (apps.length === 0) return null;
+  return (
+    <div className="flex min-w-0 gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
+      {apps.map((a) => (
+        <NavLink
+          key={a.id}
+          to={`/apps/${encodeURIComponent(a.slug)}`}
+          className={({ isActive }) => `${place} ${isActive ? here : 'font-medium hover:bg-muted'}`}
+        >
+          {a.name}
+        </NavLink>
+      ))}
+    </div>
+  );
+}

@@ -18,7 +18,7 @@ type Client = {
 type Vocabulary = { scopes: Scope[] };
 type Endpoints = Record<string, string>;
 
-const field = 'w-full rounded-xl border border-line bg-card px-3 py-2 outline-none focus:border-primary';
+const field = 'w-full rounded-xl border border-line-strong bg-card px-3 py-2 outline-none focus:border-link';
 const small = 'rounded-lg border border-line-strong px-2.5 py-1 text-sm hover:bg-muted disabled:opacity-40';
 
 /**
@@ -108,8 +108,8 @@ export function Developer({ me }: { me: Me }) {
         </p>
       )}
 
-      <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="dev-list">
-        <h2 id="dev-list" className="font-semibold">
+      <section className="rounded-card border border-line bg-card p-5" aria-labelledby="dev-list">
+        <h2 id="dev-list" className="text-lg font-extrabold tracking-tight">
           {t('dev.apps')}
         </h2>
         {list.isSuccess && list.data.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t('dev.empty')}</p>}
@@ -155,8 +155,8 @@ export function Developer({ me }: { me: Me }) {
         ))}
       </section>
 
-      <form onSubmit={create} className="space-y-3 rounded-3xl border border-line bg-card p-5" aria-labelledby="dev-new">
-        <h2 id="dev-new" className="font-semibold">
+      <form onSubmit={create} className="space-y-3 rounded-card border border-line bg-card p-5" aria-labelledby="dev-new">
+        <h2 id="dev-new" className="text-lg font-extrabold tracking-tight">
           {t('dev.new')}
         </h2>
         <label className="block text-sm">
@@ -216,8 +216,8 @@ export function Developer({ me }: { me: Me }) {
       </form>
 
       {endpoints.data && (
-        <section className="rounded-3xl border border-line bg-card p-5 text-sm" aria-labelledby="dev-endpoints">
-          <h2 id="dev-endpoints" className="font-semibold">
+        <section className="rounded-card border border-line bg-card p-5 text-sm" aria-labelledby="dev-endpoints">
+          <h2 id="dev-endpoints" className="text-lg font-extrabold tracking-tight">
             {t('dev.endpoints')}
           </h2>
           <dl className="mt-2 space-y-1">
@@ -242,9 +242,9 @@ function Page({ children }: { children: React.ReactNode }) {
   const t = useT();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+      <div className="max-w-4xl space-y-6 p-4 md:p-8">
         <header>
-          <h1 className="text-2xl font-bold">{t('dev.title')}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('dev.title')}</h1>
           <p className="text-sm text-ink-muted">{t('dev.hint')}</p>
         </header>
         {children}

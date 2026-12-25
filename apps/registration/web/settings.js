@@ -14,6 +14,7 @@ import {
   many,
   pairsText,
   parsed,
+  pill,
   readPairs,
   say,
   select,
@@ -98,6 +99,7 @@ export async function people(show) {
       { className: 'hint' },
       'Өргөдлийг алхам бүрийн бүлгийн ажилтнууд шийдвэрлэнэ. Ажилтны хэрэглэгчийн нэр нь Nexus-т нэвтэрдэг имэйл хаяг нь байна. Хэрэглэгч удирддаг систем эдгээрийг SCIM 2.0-оор (/scim/v2) өөрөө шинэчилж болно.',
     ),
+    count > all.length && h('p', { className: 'hint' }, `${count}-аас эхний ${all.length} хүн.`),
     table(
       ['Хэрэглэгчийн нэр', 'Нэр', 'Бүлэг', 'Төлөв', ''],
       all.map((p) =>
@@ -105,14 +107,14 @@ export async function people(show) {
           button(p.userName, () => person(p, groups, again), 'link'),
           p.displayName || '',
           p.groups.map((g) => g.display).join(', '),
-          p.active ? 'идэвхтэй' : 'идэвхгүй',
+          p.active ? pill('идэвхтэй', 'good') : pill('идэвхгүй'),
           sure('Устгах', async () => {
             await scim(`/Users/${p.id}`, 'DELETE');
             await again();
           }),
         ),
       ),
-      count > all.length ? `Хүмүүс (${count}-аас эхний ${all.length})` : 'Хүмүүс',
+      'Хүмүүс',
     ),
     h('h3', {}, 'Бүлэг'),
     table(

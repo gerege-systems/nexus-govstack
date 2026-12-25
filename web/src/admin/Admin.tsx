@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useT } from '../lib/i18n';
 import { ApiError, request } from '../lib/api';
-import { Failure, pill, row, useAct } from '../ui';
+import { Failure, pill, risky, row, useAct } from '../ui';
 import { Reason } from './parts';
 import { Credentials, Settings } from './Settings';
 import { Store } from './Store';
@@ -60,13 +60,13 @@ export function Admin() {
   });
   const code = gate.error instanceof ApiError ? gate.error.code : '';
   return (
-    <div className="flex h-full flex-col bg-panel md:flex-row">
-      <nav aria-label={t('admin.title')} className="flex shrink-0 flex-col gap-1 p-2.5 md:w-64">
-        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-card hover:text-ink">
+    <div className="flex h-full flex-col bg-page md:flex-row">
+      <nav aria-label={t('admin.title')} className="flex shrink-0 flex-col gap-1 p-4 pb-0 md:w-80 md:py-6 md:pr-0 md:pl-6">
+        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-muted hover:text-ink md:hidden">
           <Icon name="back" className="size-[18px]" />
           {t('admin.back')}
         </Link>
-        <h1 className="px-3 pt-2 pb-1 text-lg font-semibold">{t('admin.title')}</h1>
+        <h1 className="px-3 pt-1 pb-3 text-2xl font-extrabold tracking-tight">{t('admin.title')}</h1>
         <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible">
           {sections.map(([id, icon, label]) => (
             <li key={id} className="shrink-0">
@@ -74,28 +74,28 @@ export function Admin() {
                 type="button"
                 aria-current={id === current[0] ? 'page' : undefined}
                 onClick={() => setParams({ part: id })}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left whitespace-nowrap hover:bg-card ${
-                  id === current[0] ? 'bg-card font-medium shadow-sm' : ''
+                className={`flex w-full items-center gap-3 rounded-pin px-3 py-2.5 text-left whitespace-nowrap ${
+                  id === current[0] ? 'bg-accent font-semibold text-link' : 'hover:bg-muted'
                 }`}
               >
-                <Icon name={icon} className="size-[18px] text-ink-muted" />
+                <Icon name={icon} className="size-[18px]" />
                 {t(label)}
               </button>
             </li>
           ))}
         </ul>
       </nav>
-      <main className="min-h-0 flex-1 overflow-y-auto bg-page md:my-2 md:mr-2 md:rounded-2xl md:border md:border-line md:shadow-sm">
-        <div className="mx-auto max-w-3xl p-4 md:p-8">
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="max-w-5xl p-4 md:p-8">
           {code === 'second_factor_required' ? (
-            <div role="alert" className="space-y-3 rounded-3xl border border-warn/30 bg-warn-soft p-5">
+            <div role="alert" className="space-y-3 rounded-card border border-highlight bg-warn-soft p-5">
               <p>{t('admin.secondFactor')}</p>
-              <Link to="/settings/security" className="inline-block rounded-full bg-ink px-4 py-2 text-sm font-semibold text-page">
+              <Link to="/settings/security" className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong">
                 {t('admin.secondFactorAction')}
               </Link>
             </div>
           ) : code === 'fresh_sign_in_required' ? (
-            <p role="alert" className="rounded-3xl border border-warn/30 bg-warn-soft p-5">
+            <p role="alert" className="rounded-card border border-highlight bg-warn-soft p-5">
               {t('admin.signInAgain')}
             </p>
           ) : (
@@ -116,15 +116,15 @@ function Admins() {
   });
   const act = useAct(['admins', 'people']);
   return (
-    <section className="rounded-3xl border border-line bg-card p-5">
-      <h2 className="mb-2 text-lg font-semibold">{t('admin.admins')}</h2>
+    <section className="rounded-card border border-line bg-card p-5">
+      <h2 className="mb-2 text-xl font-extrabold tracking-tight">{t('admin.admins')}</h2>
       <ul>
         {list.data?.admins.map((a) => (
           <li key={a.id} className={row}>
             <span className="min-w-0 flex-1 truncate">
               {a.name || a.email} <span className="text-ink-subtle">· {a.email}</span>
             </span>
-            <button type="button" className={pill} disabled={act.isPending} onClick={() => act.mutate({ method: 'DELETE', path: `/admin/admins/${a.id}` })}>
+            <button type="button" className={risky} disabled={act.isPending} onClick={() => act.mutate({ method: 'DELETE', path: `/admin/admins/${a.id}` })}>
               {t('admin.revoke')}
             </button>
           </li>
@@ -150,7 +150,7 @@ function Admins() {
           placeholder="name@example.mn"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2"
+          className="min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-3 py-2"
         />
         <button type="submit" className={pill} disabled={!email.includes('@') || act.isPending}>
           {t('admin.grant')}
@@ -170,15 +170,15 @@ function Workspaces() {
   });
   const act = useAct(['workspaces-admin']);
   return (
-    <section className="rounded-3xl border border-line bg-card p-5">
-      <h2 className="mb-2 text-lg font-semibold">{t('admin.workspaces')}</h2>
+    <section className="rounded-card border border-line bg-card p-5">
+      <h2 className="mb-2 text-xl font-extrabold tracking-tight">{t('admin.workspaces')}</h2>
       <input
         type="search"
         aria-label={t('admin.search')}
         placeholder={t('admin.search')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mb-2 w-full rounded-xl border border-line px-3 py-2"
+        className="mb-2 w-full rounded-xl border border-line-strong bg-card px-3 py-2"
       />
       <ul>
         {list.data?.workspaces.map((w) => (
@@ -234,15 +234,15 @@ function People() {
   });
   const act = useAct(['people']);
   return (
-    <section className="rounded-3xl border border-line bg-card p-5">
-      <h2 className="mb-2 text-lg font-semibold">{t('admin.users')}</h2>
+    <section className="rounded-card border border-line bg-card p-5">
+      <h2 className="mb-2 text-xl font-extrabold tracking-tight">{t('admin.users')}</h2>
       <input
         type="search"
         aria-label={t('admin.search')}
         placeholder={t('admin.search')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mb-2 w-full rounded-xl border border-line px-3 py-2"
+        className="mb-2 w-full rounded-xl border border-line-strong bg-card px-3 py-2"
       />
       <ul>
         {list.data?.users.map((p) => (
