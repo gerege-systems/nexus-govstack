@@ -180,6 +180,30 @@ has been checked); a shared snapshot includes what tools found (the interface wa
 cannot frame an embedded page (`X-Frame-Options: DENY`), which would need a
 `frame-ancestors` allow-list in use.
 
+## Review of every block (2026-12-25)
+
+The platform and the blocks were read in full once more, from six directions, and each fault
+was proved with a test before it was put right. What a person who runs it notices is in the
+[changelog](../CHANGELOG.en.md). What holds since then:
+
+| Where | Protection | Test |
+| --- | --- | --- |
+| Ways of signing in | Linking or removing one needs a sign-in of the last 10 minutes, with a factor when the account has one (`identity/ways_in.go`) | `ways_in_db_test.go` |
+| Accounts by SSO | Only an address the provider verified becomes the account's, and nobody is matched by an address the platform made up | `sso_provision_db_test.go` |
+| Packages | An early or a second header, or a trailer, does not undo the platform's own | `packages_proxy_test.go` |
+| Permissions | One belongs to one app, and an outside app cannot declare the platform's | `contract_test.go`, `upgrade_choices_db_test.go` |
+| Load shedder | One address has at most 100 requests whose body has not come (`security/unfinished.go`) | `timeouts_test.go` |
+| Connectors | What asks before data crosses to another connector holds for the whole conversation | `crossing_test.go` |
+| Identity, E-Signature | An ask is counted before the phone rings, one at a time for a person | `TestAsksAtTheSameTimeAreCounted` |
+| Registries | A mask covers all that is in a group, and a mark for personal data every version | `TestAMaskedGroupIsNotSearched`, `TestWhatBecamePersonalIsSoInEveryVersion` |
+| Registration | A certificate waits for its fee, and an applicant gives only what applicants are asked for | `TestACertificateIsHandedOverWhenItIsPaidFor`, `TestWhatTheOfficeAddsIsNotTheApplicantsToGive` |
+| Workflow, Messaging | What fails or panics is put off, so that it does not keep the others waiting | `TestWhatPanicsDoesNotKeepTheOthersWaiting` |
+| Consent | Forgetting puts no older consent into force, and a signed one counts once | `TestForgettingBringsNoOlderConsentIntoForce` |
+
+Known and left: one native step of a script in Workflow (a huge list, very deep nesting) can still
+use much memory, so give its container a limit; a link between registries that is published keeps
+working after the grant behind it is taken away.
+
 ## Not done
 
 - **No penetration test by people has been done.** All of the above is code and automatic tests.

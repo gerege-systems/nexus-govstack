@@ -5,6 +5,96 @@
 What changes for people who run the platform or call its API. Versions follow
 [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+Faults that a review of the platform and every block found, put right. Please
+read this before upgrading; the lines marked **check** need something from the
+people who run it.
+
+**Platform**
+
+- Linking or removing a way of signing in (e-ID, Google and the others) needs a
+  sign-in of the last 10 minutes, made with the account's passkey, e-ID or
+  authenticator app when it has one.
+- An account opened through `SSO_ISSUER` gets the address only if the provider
+  says it verified it (`email_verified`). **Check** that yours sends it: without it
+  new people have an address ending in `@identity.invalid`, and the Registration
+  block does not know an official by it.
+- Signing out everywhere, a withdrawn consent and a suspended workspace also end
+  OAuth codes that were not exchanged yet.
+- A founder who deletes a suspended team, and takes that back, no longer reopens
+  it. Administrators can suspend a team that is being deleted.
+- In teams founded from now on an app's permissions are given when it is installed,
+  as the app says. Teams that exist keep what they have.
+- A permission belongs to one app, and the platform's own to none. **Check** a
+  registry of your own: a catalogue where two apps declare the same one is refused.
+- **Check** `SELECT app_id, slug FROM platform.packages WHERE slug LIKE '%-tenant'`: a
+  package with such a slug leaves the store until it has another.
+- One address may have 100 requests waiting for their body, and post 300 sign-outs a
+  minute from other sites.
+- Migrations: two in the platform, one each in Identity, E-Signature and Consent. They
+  are applied as usual, and the previous release works with them, so going back needs only
+  the older image.
+
+**Registration**
+
+- A certificate is handed over once every fee is paid, dated from the approval.
+- An application that was sent back goes to the roles that it concerns after the
+  correction, too.
+- At the block's own portal nobody types what comes from the sign-in. **Check**
+  services that require such a field: eidmongolia.mn gives no e-mail or phone, so
+  give those a default (`applicant.email`) instead of a claim, and publish again.
+- Applicants give only the documents that they are asked for. Tables have at most
+  500 rows, a scan 13 megapixels, and a person 240 requests a minute.
+- `/applications` with `X-RegistrationBB-User` shows what that operator's groups have
+  a task of. A key's `/v1/statistics` names no officials.
+
+**Digital Registries**
+
+- `*` in a grant is every service, and not `manage`. **Check** systems that manage a
+  database with `*` alone: they need `manage` as well.
+- An automation stops when the key that saved it is revoked: save it again.
+- A field that was marked personal or secret is so in the older versions too, and
+  what is in a masked group cannot be searched.
+- A file that a person sent is theirs until a record has it. A portal sends the
+  person's token both when it uploads and when it writes, or neither time.
+- The log keeps only the host that an automation sends to. **Check** addresses with
+  a token in them: what was logged before stays, so change those tokens.
+- A database is not made with a person's token.
+- A new link to another's database needs `data-exists` there without a filter and
+  with the field shown.
+
+**Workflow**
+
+- One value, timer or job that fails no longer holds up the other processes. A date
+  after the year 9999 stops only its instance.
+- A regular expression ends after a second, and a script makes texts of at most 4 MB.
+- Processes that start each other by signals or messages end after 50.
+
+**Messaging**
+
+- A repeat is at most five years, a message has at most 100 copies, and copies count
+  in the 5000 recipients.
+- A redirect of the SMS gateway is not followed. **Check** that `SMS_URL` is the
+  gateway's own address.
+
+**Consent**
+
+- `GET /service/verification/consent-record/{id}/` has `inForce`. **Check**
+  systems that read `optIn` there: only `inForce` says whether the consent counts.
+- Forgetting a person takes back an older consent that would count again.
+- A consent signed before the person's last answer is refused, and a shared revision
+  is checked in every field.
+
+**Identity and E-Signature**
+
+- Five asks in ten minutes are counted before the phone rings, and starting over
+  does not begin them anew.
+- A `code_verifier` for a code that was asked for without a `code_challenge` is refused.
+- A certificate that its owner suspended or revoked in the block signs nothing there.
+- The signing page has a limit of its own, and nobody gets a pseudonym that somebody
+  else gave up.
+
 ## [0.1.0] - 2026-12-25
 
 The first open source version, under Apache 2.0.
