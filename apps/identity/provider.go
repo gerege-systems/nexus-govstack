@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 )
 
@@ -119,8 +120,10 @@ var testPeople = map[string]evidence{
 
 func (testProvider) acr() string             { return "idbb:acr:static-code" }
 func (testProvider) factors() [][]authFactor { return [][]authFactor{{{Type: "PIN"}}} }
-func (testProvider) claims() []string        { return knownClaims }
-func (testProvider) knows(id string) bool    { return id != "" }
+func (testProvider) claims() []string {
+	return slices.DeleteFunc(slices.Clone(knownClaims), func(c string) bool { return c == claimNumber })
+}
+func (testProvider) knows(id string) bool { return id != "" }
 
 func (testProvider) begin(id string) begun {
 	return begun{state: []byte(time.Now().Add(2*time.Second).Format(time.RFC3339Nano) + " " + id), code: "12345", expires: time.Now().Add(2 * time.Minute)}

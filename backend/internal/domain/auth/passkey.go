@@ -71,7 +71,7 @@ const (
 // StrongSignInMethods are the sign-ins that count as recent proof of the
 // person for adding a way in: everything but a device PIN. Session
 // auth_method values, as IssueSession records them.
-var StrongSignInMethods = []string{"password", "passkey", "eid", "eid-app", "bind-eid", "sso", "google", "apple", "facebook", "x", "github"}
+var StrongSignInMethods = []string{"password", "passkey", "eid", "eid-app", "bind-eid", "sso", MethodSSOWithEID, "google", "apple", "facebook", "x", "github"}
 
 // relyingParty is the WebAuthn configuration for this deployment.
 func relyingParty() (*webauthn.WebAuthn, error) {

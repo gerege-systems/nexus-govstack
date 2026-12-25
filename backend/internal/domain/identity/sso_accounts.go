@@ -18,6 +18,7 @@ import (
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
@@ -55,6 +56,26 @@ func (h *Handlers) resolveOrProvisionSSOUser(ctx context.Context, cfg federation
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", "", err
+	}
+
+	// The provider is in front of the same national e-ID that this deployment's
+	// own sign-in asks, and says the civil number: the account is the one that
+	// sign-in would find, or open.
+	if cfg.EID {
+		if identity.CivilNumber == "" {
+			return "", "", auth.NewSignInError("the provider did not say who this is")
+		}
+		said, _ := identity.Claims["userinfo"].(map[string]any)
+		text := func(name string) string { s, _ := said[name].(string); return s }
+		userID, workspaceID, err = h.accounts.ResolveOrProvisionEIDUser(ctx, &kerneleid.EIDIdentity{
+			CivilID: identity.CivilNumber, FirstName: text("given_name"), LastName: text("family_name"),
+			VerifiedStatus: true, AuthenticatedAt: identity.AuthenticatedAt,
+		})
+		if err != nil {
+			return "", "", err
+		}
+		h.linkSSOIdentity(ctx, userID, issuer, identity)
+		return userID, workspaceID, nil
 	}
 
 	// The provider is this deployment itself (developer.gerege.mn signs in

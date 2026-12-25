@@ -108,6 +108,8 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r.Post("/authorize/consent", i.consentOnPage)
 	r.Post("/oauth/token", i.token)
 	r.Get("/oidc/userinfo", i.userinfo)
+	r.Get("/oidc/logout", i.logout)
+	r.Post("/oidc/logout", i.logout)
 	r.Post("/oauth/introspect", b.For(permIntrospect, i.introspect))
 
 	r.Post("/client-mgmt/oidc-client", b.For(permClients, i.createClient))
@@ -147,6 +149,7 @@ func setup(b *blocksdk.Block, s settings) *identity {
 func (i *identity) clean(ctx context.Context) error {
 	for _, q := range []string{
 		`DELETE FROM grants WHERE expires_at < now()`,
+		`DELETE FROM sessions WHERE expires_at < now()`,
 		`UPDATE attempts a SET attributes = NULL, provider_state = NULL FROM transactions t WHERE t.hash = a.transaction_hash
 			AND (t.expires_at < now() OR t.completed_at IS NOT NULL) AND (a.attributes IS NOT NULL OR a.provider_state IS NOT NULL)`,
 		`DELETE FROM transactions WHERE expires_at < now() - interval '10 minutes'`,

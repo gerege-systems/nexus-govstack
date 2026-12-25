@@ -6,7 +6,7 @@ import { json, renderWith } from '../test/render';
 afterEach(() => vi.restoreAllMocks());
 
 /** A fetch that answers the sign-in methods from `methods`, and everything else from `rest` in turn. */
-function serve(methods: Record<string, boolean>, ...rest: Response[]) {
+function serve(methods: Record<string, boolean | string>, ...rest: Response[]) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     if (String(input).endsWith('/auth/sso/config')) return Promise.resolve(json(methods));
     const next = rest.length > 1 ? rest.shift() : rest[0];
@@ -17,6 +17,26 @@ function serve(methods: Record<string, boolean>, ...rest: Response[]) {
 const allOn = { eid_login: true, username_login: true, passkey_login: true };
 
 describe('SignIn', () => {
+  it('offers only the provider where one signs people in', async () => {
+    window.history.replaceState(null, '', '/login?again=1&sso_error=no_account');
+    serve({
+      enabled: true,
+      provider_name: 'sso.example.mn',
+      start_url: 'https://nexus.example.mn/api/v1/auth/sso/start',
+      local_login: false,
+      eid_login: true,
+      passkey_login: true,
+      username_login: true,
+    });
+    renderWith(<SignIn onSignedIn={() => undefined} next="/settings" />);
+    const link = await screen.findByRole('link', { name: 'sso.example.mn-ээр нэвтрэх' });
+    expect(link).toHaveAttribute('href', 'https://nexus.example.mn/api/v1/auth/sso/start?next=%2Fsettings&again=1');
+    expect(screen.getByRole('alert')).toHaveTextContent('бүртгэл алга');
+    expect(screen.queryByTestId('eid-button')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Нууц үг')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('offers e-ID alone until an administrator turns the others on', async () => {
     serve({ eid_login: true, username_login: false, passkey_login: false });
     renderWith(<SignIn onSignedIn={() => undefined} />);

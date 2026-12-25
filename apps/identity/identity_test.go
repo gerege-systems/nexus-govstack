@@ -245,7 +245,7 @@ type browser struct {
 
 func (w *world) visit(status int, change url.Values) (*httptest.ResponseRecorder, *browser) {
 	w.t.Helper()
-	q := url.Values{"client_id": {"service"}, "redirect_uri": {callback}, "response_type": {"code"}, "scope": {"openid"}, "state": {"their-state"}, "nonce": {"their-nonce"},
+	q := url.Values{"client_id": {"service"}, "redirect_uri": {callback}, "response_type": {"code"}, "scope": {"openid"}, "state": {"their-state"}, "nonce": {"their-nonce"}, "prompt": {"consent"},
 		"claims": {`{"userinfo":{"name":{"essential":true},"birthdate":null,"email":null}}`}}
 	for k, v := range change {
 		q[k] = v

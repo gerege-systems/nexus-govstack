@@ -9,7 +9,16 @@ import { Mark } from '../shell/Mark';
 import { EIDButton } from './EIDButton';
 
 /** Which ways in this deployment offers: /auth/sso/config, the switches in /admin. */
-type Methods = { eid_login?: boolean; username_login?: boolean; passkey_login?: boolean; dev_login?: boolean };
+type Methods = {
+  enabled?: boolean;
+  provider_name?: string;
+  start_url?: string;
+  local_login?: boolean;
+  eid_login?: boolean;
+  username_login?: boolean;
+  passkey_login?: boolean;
+  dev_login?: boolean;
+};
 
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
@@ -29,9 +38,13 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
     staleTime: 60_000,
   });
   // Until it answers, e-ID alone: the one way in every deployment keeps.
-  const eidOn = methods.data?.eid_login ?? true;
-  const passkeyOn = !!methods.data?.passkey_login;
-  const passwordOn = !!methods.data?.username_login;
+  const provider = methods.data?.enabled ? methods.data.start_url : undefined;
+  const local = methods.data?.local_login ?? true;
+  const eidOn = local && (methods.data?.eid_login ?? true);
+  const passkeyOn = local && !!methods.data?.passkey_login;
+  const passwordOn = local && !!methods.data?.username_login;
+  const here = new URLSearchParams(window.location.search);
+  const refused = here.get('sso_error');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
@@ -104,6 +117,22 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
             {t('common.lang')}
           </button>
         </div>
+
+        {provider && (
+          <>
+            <a
+              href={`${provider}?${new URLSearchParams({ next, ...(here.get('again') ? { again: '1' } : {}) })}`}
+              className="mb-3 block w-full rounded-xl bg-primary px-4 py-3 text-center font-semibold text-white hover:bg-primary-strong"
+            >
+              {t('signin.provider', { name: methods.data?.provider_name ?? '' })}
+            </a>
+            {refused && (
+              <p role="alert" className="mb-3 text-sm text-danger">
+                {t(refused === 'access_denied' ? 'signin.providerDenied' : refused === 'no_account' ? 'signin.providerNoAccount' : 'signin.providerFailed')}
+              </p>
+            )}
+          </>
+        )}
 
         {passkeyOn && (
           <button

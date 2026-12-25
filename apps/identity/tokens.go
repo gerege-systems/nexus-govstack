@@ -13,8 +13,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"math/big"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -152,6 +154,8 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"authorization_endpoint":                           i.issuer + "/authorize",
 		"token_endpoint":                                   i.issuer + "/oauth/token",
 		"userinfo_endpoint":                                i.issuer + "/oidc/userinfo",
+		"end_session_endpoint":                             i.issuer + "/oidc/logout",
+		"prompt_values_supported":                          []string{"none", "login", "consent"},
 		"jwks_uri":                                         i.issuer + "/.well-known/jwks.json",
 		"registration_endpoint":                            i.issuer + "/client-mgmt/oidc-client",
 		"scopes_supported":                                 []string{"openid", "profile", scopeSign, scopeRegisters},
@@ -164,11 +168,11 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"userinfo_signing_alg_values_supported":            []string{"RS256"},
 		"userinfo_encryption_alg_values_supported":         []string{"RSA-OAEP-256", "ECDH-ES+A256KW"},
 		"userinfo_encryption_enc_values_supported":         []string{"A256GCM"},
-		"token_endpoint_auth_methods_supported":            []string{"private_key_jwt"},
+		"token_endpoint_auth_methods_supported":            append([]string{"private_key_jwt"}, secretMethods...),
 		"token_endpoint_auth_signing_alg_values_supported": algorithmNames(),
 		"display_values_supported":                         []string{"page"},
 		"claim_types_supported":                            []string{"normal"},
-		"claims_supported":                                 append([]string{"sub"}, i.provider.claims()...),
+		"claims_supported":                                 append([]string{"sub"}, i.claims()...),
 		"claims_locales_supported":                         []string{"mn", "en"},
 		"ui_locales_supported":                             []string{"mn", "en"},
 		"claims_parameter_supported":                       true,
@@ -195,13 +199,25 @@ func refuse(w http.ResponseWriter, code, why string) {
 }
 
 // token exchanges an authorization code. The client proves itself with a JWT
-// that it signed, so there is no secret of it here.
+// that it signed, or with its secret if it was registered with one.
 func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		refuse(w, "invalid_payload", "the body has to be a form")
 		return
 	}
 	f := r.PostForm
+	given := f.Get("client_secret")
+	if id, password, ok := r.BasicAuth(); ok {
+		// Both are form-encoded inside (RFC 6749, 2.3.1).
+		id, errID := url.QueryUnescape(id)
+		password, errPassword := url.QueryUnescape(password)
+		if errID != nil || errPassword != nil || given != "" || f.Get("client_id") != "" && f.Get("client_id") != id {
+			refuseClient(w)
+			return
+		}
+		f.Set("client_id", id)
+		given = password
+	}
 	switch {
 	case len(f) == 0:
 		refuse(w, "invalid_payload", "the body has to be a form")
@@ -215,7 +231,7 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 	case f.Get("redirect_uri") == "":
 		refuse(w, "invalid_redirect_uri", "redirect_uri is needed, the same as at /authorize")
 		return
-	case f.Get("client_assertion_type") != assertionType:
+	case given == "" && f.Get("client_assertion_type") != assertionType:
 		refuse(w, "invalid_assertion_type", "client_assertion_type has to be "+assertionType)
 		return
 	}
@@ -224,7 +240,12 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	if c == nil || !i.asserted(c, f.Get("client_assertion")) {
+	if given != "" {
+		if c == nil || c.secret == nil || subtle.ConstantTimeCompare(hashed(given), c.secret) != 1 {
+			refuseClient(w)
+			return
+		}
+	} else if c == nil || c.secret != nil || !i.asserted(c, f.Get("client_assertion")) {
 		refuse(w, "invalid_assertion", "client_assertion has to be a JWT signed with the client's key, for this address and for at most ten minutes")
 		return
 	}
@@ -302,6 +323,13 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// refuseClient is for one that did not prove itself with its secret.
+func refuseClient(w http.ResponseWriter) {
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("WWW-Authenticate", `Basic realm="token"`)
+	blocksdk.Answer(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client", "error_description": "no such client, or not its secret"})
+}
+
 // asserted reports whether the client signed the JWT, for this block and now.
 func (i *identity) asserted(c *client, raw string) bool {
 	token, err := jwt.ParseSigned(raw, assertionAlgorithms)
@@ -319,7 +347,8 @@ func (i *identity) asserted(c *client, raw string) bool {
 }
 
 // userinfo gives what the person agreed to, signed by the block and encrypted
-// for the client: what the way here sees is unreadable.
+// for the client: what the way here sees is unreadable. A client without a key
+// gets it as plain JSON.
 func (i *identity) userinfo(w http.ResponseWriter, r *http.Request) {
 	scheme, access, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 	var id, person string
@@ -342,6 +371,13 @@ func (i *identity) userinfo(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		var attributes map[string]string
 		if err = i.openJSON(sealed, "grant:"+hex.EncodeToString(code), &attributes); err == nil {
+			if c.secret != nil {
+				plain := map[string]string{"sub": i.subject(person, c.owner, c.party)}
+				maps.Copy(plain, attributes)
+				w.Header().Set("Cache-Control", "no-store")
+				blocksdk.Answer(w, http.StatusOK, plain)
+				return
+			}
 			token, err = i.nested(r.Context(), c, person, attributes)
 		}
 	}

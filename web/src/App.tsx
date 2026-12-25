@@ -64,9 +64,10 @@ export function App() {
   }
   if (next) return <Back to={next} />;
   const signOut = async () => {
-    await request('POST', '/auth/logout').catch(() => undefined);
+    const ended = await request<{ end_session_url?: string }>('POST', '/auth/logout').catch(() => undefined);
     client.clear();
-    window.location.assign('/');
+    // Where a provider signs people in, signing out ends there.
+    window.location.assign(ended?.end_session_url || '/');
   };
   return (
     <Routes>

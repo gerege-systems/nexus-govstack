@@ -19,6 +19,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -167,9 +168,25 @@ func (h *Handlers) HandleSSOStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	beginOIDC(w, r, h.ssoClient, federation.FederationFlow,
+	var client federation.Provider = h.ssoClient
+	if r.URL.Query().Get("again") != "" {
+		client = askingAgain{client}
+	}
+	beginOIDC(w, r, client, federation.FederationFlow,
 		federation.Flow{Next: federation.SafeNext(r.URL.Query().Get("next"), defaultLandingPath)},
 		"could not start a sign-in at the SSO provider", h.failSSO)
+}
+
+// askingAgain is a provider that has to ask the person even when it remembers
+// them: for a step that wants a recent sign-in.
+type askingAgain struct{ federation.Provider }
+
+func (p askingAgain) BeginAuthorization(ctx context.Context) (*federation.AuthorizationRequest, error) {
+	request, err := p.Provider.BeginAuthorization(ctx)
+	if err == nil {
+		request.AskAgain()
+	}
+	return request, err
 }
 
 // beginOIDC sends the browser to client's authorization endpoint with flow
@@ -261,7 +278,16 @@ func (h *Handlers) HandleSSOCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, expiresAt, err := h.authn.IssueSession(r, userID, workspaceID, "sso")
+	method := "sso"
+	if identity.Possession {
+		method = auth.MethodSSOWithEID
+	}
+	token, expiresAt, err := h.authn.IssueSession(r, userID, workspaceID, method)
+	if err == nil && !identity.AuthenticatedAt.IsZero() {
+		// The provider may remember a sign-in of this morning: the session is
+		// not a more recent proof than that.
+		err = h.authn.SignedInAt(r.Context(), token, identity.AuthenticatedAt)
+	}
 	if err != nil {
 		slog.Error("could not establish a session for an SSO sign-in", "error", err, "user_id", userID)
 		h.failSSO(w, r, "session_failed")

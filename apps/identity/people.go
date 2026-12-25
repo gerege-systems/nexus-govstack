@@ -217,7 +217,12 @@ func (i *identity) openJSON(sealed []byte, about string, dst any) error {
 }
 
 var knownClaims = []string{"name", "given_name", "family_name", "middle_name", "preferred_username", "nickname", "gender", "birthdate",
-	"email", "email_verified", "phone_number", "phone_number_verified", "picture", "address", "locale", "zoneinfo"}
+	"email", "email_verified", "phone_number", "phone_number_verified", "picture", "address", "locale", "zoneinfo", claimNumber}
+
+// claimNumber is the person's own number, which the provider knows them by. Only
+// a system that may introspect tokens can register a client for it: it is for
+// the platform itself, which has to find the account a person already has.
+const claimNumber = "individual_id"
 
 // scopeClaims are what a scope asks for, as OpenID Connect has it.
 var scopeClaims = map[string][]string{
