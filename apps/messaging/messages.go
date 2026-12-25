@@ -19,7 +19,9 @@ import (
 )
 
 const (
-	maxRecipients = 5000
+	maxRecipients = 5000 // copies are recipients too
+	// maxCopies is how many addresses every mail relay takes at once (RFC 5321).
+	maxCopies = 100
 	// maxAhead is how far away the last round may be, and so the longest that
 	// there can be between two.
 	maxAhead = 5 * 366 * 24 * time.Hour
@@ -60,6 +62,13 @@ type order struct {
 	Repeat        *repeat     `json:"repeat,omitempty"`
 }
 
+func (o order) copies() (n int) {
+	for _, r := range o.Recipients {
+		n += len(r.CC) + len(r.BCC)
+	}
+	return n
+}
+
 type repeat struct {
 	EveryMinutes int       `json:"every_minutes"`
 	Until        time.Time `json:"until"`
@@ -93,7 +102,13 @@ func (m *messaging) validate(o *order, now time.Time) error {
 			return errInvalid("reply_to is not an email address")
 		}
 	}
+	if len(o.Recipients)+o.copies() > maxRecipients {
+		return errInvalid(fmt.Sprintf("a request has at most %d recipients, copies among them", maxRecipients))
+	}
 	for i := range o.Recipients {
+		if len(o.Recipients[i].CC)+len(o.Recipients[i].BCC) > maxCopies {
+			return errInvalid(fmt.Sprintf("recipient %d: a message has at most %d copies", i+1, maxCopies))
+		}
 		checked, err := ch.check(o.Recipients[i])
 		if err != nil {
 			return errInvalid(fmt.Sprintf("recipient %d: %s", i+1, err))
@@ -177,7 +192,7 @@ func (m *messaging) accept(ctx context.Context, c blocksdk.Client, o order) (id 
 		}
 		created = true
 		return blocksdk.Audit(ctx, tx, blocksdk.Entry{Actor: c.Actor(), Action: "message.accept", Target: "request:" + id,
-			Detail: map[string]any{"channel": o.Channel, "priority": priority, "recipients": len(o.Recipients)}})
+			Detail: map[string]any{"channel": o.Channel, "priority": priority, "recipients": len(o.Recipients), "copies": o.copies()}})
 	})
 	return id, created, err
 }

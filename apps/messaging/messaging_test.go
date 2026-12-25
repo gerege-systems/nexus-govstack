@@ -283,6 +283,28 @@ func TestABatchIsAMessageForEachRecipient(t *testing.T) {
 	}
 }
 
+func TestCopiesCountAsRecipients(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend, permRead)
+	with := func(transaction string, copies, recipients int) string {
+		cc := strings.TrimSuffix(strings.Repeat(`"c@example.mn",`, copies/2), ",")
+		bcc := strings.TrimSuffix(strings.Repeat(`"b@example.mn",`, copies-copies/2), ",")
+		one := `{"address":"a@example.mn","cc":[` + cc + `],"bcc":[` + bcc + `]}`
+		return `{"transaction_id":"` + transaction + `","channel":"email","content":{"title":"t","body":"b"},"recipients":[` +
+			strings.TrimSuffix(strings.Repeat(one+",", recipients), ",") + `]}`
+	}
+	m.Do(400, "POST", "/v1/messages", key, with("too many for one", 101, 1))
+	m.Do(400, "POST", "/v1/messages", key, with("too many together", 100, 50))
+	m.create(202, key, with("as many as can be", 100, 1))
+	m.work()
+	if got := relay.mail(); len(got) != 1 || len(got[0].to) != 101 {
+		t.Errorf("%d messages were sent", len(got))
+	}
+	if n := m.count(`SELECT (detail->>'copies')::int FROM block_audit WHERE action = 'message.accept'`); n != 100 {
+		t.Errorf("the audit log has %d copies", n)
+	}
+}
+
 func TestAMessageWaitsForItsTimeAndRepeats(t *testing.T) {
 	m, relay := startEmail(t)
 	_, key := m.Key(permSend, permRead)
