@@ -283,22 +283,27 @@ func (m *mover) expect() {
 		return
 	}
 	s := m.a.service
-	var longest func(ids []string, above []string) int
-	longest = func(ids, above []string) int {
+	took := map[string]int{} // from each role to the end; one that comes round to itself adds nothing
+	var longest func(ids []string) int
+	longest = func(ids []string) int {
 		most := 0
 		for _, id := range ids {
 			r := s.role(id)
-			if r == nil || slices.Contains(above, id) {
+			if r == nil {
 				continue
 			}
-			days := 0
-			if m.concerns(r) && r.When.holds(s, m.st.sc) {
-				days = r.Days
+			if _, known := took[id]; !known {
+				took[id] = 0
+				days := 0
+				if m.concerns(r) && r.When.holds(s, m.st.sc) {
+					days = r.Days
+				}
+				if r.Approved != nil {
+					days += longest(r.Approved.To)
+				}
+				took[id] = days
 			}
-			if r.Approved != nil && len(above) < 50 {
-				days += longest(r.Approved.To, append(slices.Clone(above), id))
-			}
-			most = max(most, days)
+			most = max(most, took[id])
 		}
 		return most
 	}
@@ -307,7 +312,7 @@ func (m *mover) expect() {
 		at = append(at, w.Role)
 	}
 	m.a.DueAt = nil
-	if days := longest(at, nil); days > 0 {
+	if days := longest(at); days > 0 {
 		m.a.DueAt = new(time.Now().AddDate(0, 0, days))
 	}
 }

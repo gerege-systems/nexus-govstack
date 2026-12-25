@@ -306,6 +306,7 @@ func readAny(names map[string]bool, formulas ...string) bool {
 type scope struct {
 	values map[string]any
 	today  time.Time
+	holds  map[string]bool // determinants that were worked out with these values
 }
 
 func (e *expr) eval(s scope) any {

@@ -1659,3 +1659,42 @@ func TestFiguresNameOfficialsToAdministratorsOnly(t *testing.T) {
 		t.Fatalf("%v %s", err, encode(out))
 	}
 }
+
+func TestWhatIsUsedInManyPlacesIsWorkedOutOnce(t *testing.T) {
+	w := newWorld(t)
+	const deep = 40
+	s := example(t, func(s *Service) {
+		// Each determinant uses the next one twice, and from each role two ways lead to the next.
+		roles := []*Role{}
+		for i := range deep {
+			next := fmt.Sprintf("next%d", i+1)
+			if i == deep-1 {
+				next = theEnd
+			}
+			first := human(fmt.Sprintf("next%d", i), fmt.Sprintf("left%d", i), fmt.Sprintf("right%d", i))
+			first.Days = 1
+			roles = append(roles, first, human(fmt.Sprintf("left%d", i), next), human(fmt.Sprintf("right%d", i), next))
+		}
+		simple(roles...)(s)
+		for i := range deep {
+			when := &Condition{Field: "number_of", Op: ">", Value: 1}
+			if i < deep-1 {
+				use := &Condition{Determinant: fmt.Sprintf("d%d", i+1)}
+				when = &Condition{All: []*Condition{use, use}}
+			}
+			s.Determinants = append(s.Determinants, &Determinant{ID: fmt.Sprintf("d%d", i), Name: Text{"": "x"}, When: when})
+		}
+		s.Screens[0].Elements[1].When = &Condition{Determinant: "d0"}
+	})
+	for number, shown := range map[int]int{1: 1, 2: 2} {
+		o := w.do(200, "POST", "/v1/preview", fmt.Sprintf(`{"service":%s,"values":{"number_of":%d}}`, encode(s), number))
+		if o.len("state", "shown") != shown {
+			t.Fatalf("with %d it shows %v", number, o.get("state", "shown"))
+		}
+	}
+	w.publish(func(to *Service) { *to = *s })
+	id := w.apply("a", `{"number_of":2}`)
+	if n := w.count(`SELECT round(extract(epoch FROM due_at - sent_at) / 86400)::int FROM applications WHERE id = $1`, id); n != deep {
+		t.Fatalf("it takes %d days, want %d", n, deep)
+	}
+}

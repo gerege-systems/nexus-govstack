@@ -101,6 +101,9 @@ func (w *Condition) holds(s *Service, sc scope) bool {
 	if w == nil {
 		return true
 	}
+	if sc.holds == nil {
+		sc.holds = map[string]bool{}
+	}
 	for _, one := range w.All {
 		if !one.holds(s, sc) {
 			return false
@@ -113,7 +116,14 @@ func (w *Condition) holds(s *Service, sc scope) bool {
 		return false
 	}
 	if w.Determinant != "" {
-		if d := s.determinant(w.Determinant); d == nil || !d.When.holds(s, sc) {
+		// Several can use the same one, and each of these be used by several.
+		holds, known := sc.holds[w.Determinant]
+		if !known {
+			d := s.determinant(w.Determinant)
+			holds = d != nil && d.When.holds(s, sc)
+			sc.holds[w.Determinant] = holds
+		}
+		if !holds {
 			return false
 		}
 	}
@@ -163,7 +173,7 @@ func (in *situation) scope(values map[string]any, registrations []string) scope 
 		list[i] = id
 	}
 	all["registrations"], all["applicant"], all["application"] = list, in.claims, in.application
-	return scope{values: all, today: in.today}
+	return scope{values: all, today: in.today, holds: map[string]bool{}}
 }
 
 func (st *State) chosen() []string {
@@ -278,7 +288,7 @@ func within(sc scope, name string, v any) scope {
 		all[k] = x
 	}
 	all[name] = v
-	return scope{values: all, today: sc.today}
+	return scope{values: all, today: sc.today, holds: map[string]bool{}}
 }
 
 func (in *situation) fit(e *Element, raw any) any {
