@@ -974,7 +974,7 @@ export async function designerView(view, p, go) {
       panel,
     ),
     wrongs,
-    p.version === 0 && !faults.length && h('p', { className: 'hint' }, 'Нийтэлсний дараа ажиллуулж болно.'),
+    p.version === 0 && !faults.length ? h('p', { className: 'hint' }, 'Нийтэлсний дараа ажиллуулж болно.') : '',
   );
   paint();
   properties();

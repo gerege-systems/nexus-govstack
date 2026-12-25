@@ -1,6 +1,6 @@
 // What processes need around them: other systems, times to start at, people and
 // their groups.
-import { api, area, button, cells, check, dialog, h, input, labelled, many, say, select, sure, table, when } from './ui.js';
+import { api, area, button, cells, check, dialog, h, input, labelled, many, pill, say, select, sure, table, when } from './ui.js';
 
 export async function connections(show) {
   const { connections: all } = await api('/v1/connections');
@@ -173,7 +173,7 @@ export async function people(show) {
           button(p.userName, () => person(p, groups, again), 'link'),
           p.displayName || '',
           p.groups.map((g) => g.display).join(', '),
-          p.active ? 'идэвхтэй' : 'идэвхгүй',
+          p.active ? pill('идэвхтэй', 'good') : pill('идэвхгүй'),
           sure('Устгах', async () => {
             await scim(`/Users/${p.id}`, 'DELETE');
             await again();

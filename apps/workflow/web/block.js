@@ -10,11 +10,21 @@ let permissions = [];
 
 const show = (...what) => $('view').replaceChildren(...what.flat(9).filter(Boolean));
 
+// mark shows which part this is. What is set up once is listed beside the page,
+// under one button of the menu.
+const SETUP = 'Тохиргоо';
+function mark(section) {
+  const beside = [...$('side').children].some((b) => b.textContent === section);
+  for (const b of [...$('top').children, ...$('side').children])
+    b.setAttribute('aria-current', b.textContent === section || (beside && b.textContent === SETUP) ? 'page' : 'false');
+  $('side').hidden = !beside;
+}
+
 // go is where one view leads to another.
 const under =
   (section, fn) =>
   (...a) => {
-    for (const b of $('top').children) b.setAttribute('aria-current', b.textContent === section ? 'page' : 'false');
+    mark(section);
     return fn(...a);
   };
 const go = {
@@ -275,9 +285,12 @@ async function start() {
     );
   $('top').append(
     item('Тойм', () => overview(show, go)),
-    item('Процесс', processes),
-    item('Явц', () => instances(show, go)),
     item('Даалгавар', () => tasks(show, go)),
+    item('Явц', () => instances(show, go)),
+    item('Процесс', processes),
+    button(SETUP, () => $('side').firstChild.click(), 'link'),
+  );
+  $('side').append(
     item('Эхлүүлэгч', () => triggers(show)),
     item('Холболт', () => connections(show)),
     item('Хүмүүс', () => people(show)),

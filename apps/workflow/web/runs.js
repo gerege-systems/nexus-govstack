@@ -1,10 +1,11 @@
 // What runs: how everything is doing, each instance with its picture, and the
 // tasks that wait for people.
-import { api, area, button, cells, check, dialog, h, input, labelled, named, say, select, sure, table, when } from './ui.js';
+import { api, area, button, cells, check, dialog, h, input, labelled, named, pill, say, select, sure, table, when } from './ui.js';
 import { arrange, draw, isActivity, title } from './diagram.js';
 
 export const states = { running: 'явж байна', suspended: 'түр зогссон', failed: 'гацсан', completed: 'дууссан', stopped: 'зогсоосон' };
-const stateOf = (i) => (i.state === 'failed' && i.ended ? 'алдаагаар дууссан' : states[i.state]);
+const tones = { running: 'going', suspended: 'paused', failed: 'bad', completed: 'good' };
+const stateOf = (i) => pill(i.state === 'failed' && i.ended ? 'алдаагаар дууссан' : states[i.state], tones[i.state]);
 
 const actions = {
   started: 'эхэлсэн',
@@ -61,7 +62,13 @@ const lasted = (seconds) => {
 
 export async function overview(show, go) {
   const o = await api('/v1/overview');
-  const number = (text, n, state) => h('div', {}, h('dt', {}, text), h('dd', {}, state ? button(String(n), () => go.instances({ state }), 'link') : String(n)));
+  const number = (text, n, state, waits) =>
+    h(
+      'div',
+      { className: waits && n > 0 ? 'now' : '' },
+      h('dt', {}, text),
+      h('dd', {}, state ? button(String(n), () => go.instances({ state }), 'link') : String(n)),
+    );
   show(
     h('h2', {}, 'Тойм'),
     h(
@@ -75,11 +82,11 @@ export async function overview(show, go) {
       'dl',
       { className: 'numbers' },
       number('Явж байна', o.running, 'running'),
-      number('Гацсан', o.failed, 'failed'),
+      number('Гацсан', o.failed, 'failed', true),
       number('Түр зогссон', o.suspended, 'suspended'),
       number('Дууссан', o.completed, 'completed'),
       number('Нээлттэй даалгавар', o.openTasks),
-      number('Хугацаа хэтэрсэн', o.lateTasks),
+      number('Хугацаа хэтэрсэн', o.lateTasks, '', true),
       number('Хүлээгдэж буй ажил', o.jobs),
     ),
     o.failedTriggers > 0 && h('p', { className: 'failed' }, `${o.failedTriggers} эхлүүлэгч сүүлийн удаад процессоо эхлүүлж чадаагүй.`),
@@ -172,7 +179,7 @@ export async function instance(show, go, id) {
   canvas.append(draw(arrange(o.model), { look }));
   show(
     button('Бүх явц', () => go.instances(), 'link'),
-    h('h2', {}, o.model.name, ' ', h('small', {}, `${stateOf(i)} · ${i.version}-р хувилбар`)),
+    h('h2', {}, o.model.name, ' ', h('small', {}, stateOf(i), ` ${i.version}-р хувилбар`)),
     i.error && h('p', { className: 'failed' }, i.error),
     h(
       'dl',

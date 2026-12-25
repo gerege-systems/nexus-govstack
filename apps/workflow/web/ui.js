@@ -140,6 +140,9 @@ export function table(heads, rows, caption) {
   );
 }
 
+// pill is a state: one word, in the tone it has on every page.
+export const pill = (text, tone = '') => h('span', { className: `pill ${tone}` }, text);
+
 export const cells = (...all) =>
   h(
     'tr',
