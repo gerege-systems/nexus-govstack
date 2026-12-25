@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
@@ -32,10 +33,7 @@ func platform(t *testing.T, status int, answer string) (http.Handler, *string) {
 	t.Cleanup(b.Close)
 	gone := httptest.NewServer(nil)
 	gone.Close()
-	t.Setenv(EnvURL, "https://sandbox.example.mn/")
-	t.Setenv(EnvKey, "issuer")
-	t.Setenv(EnvBlocks, "messaging="+b.URL+", workflow="+gone.URL)
-	h, err := FromEnv()
+	h, err := New(config.Sandbox{URL: "https://sandbox.example.mn/", Key: "issuer", Blocks: "messaging=" + b.URL + ", workflow=" + gone.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,18 +99,13 @@ func TestABlockThatIsDownDoesNotHideTheOthers(t *testing.T) {
 }
 
 func TestSettingsGoTogether(t *testing.T) {
-	for _, env := range [][3]string{{"https://s.example.mn", "", ""}, {"https://s.example.mn", "a=http://b:1", ""}, {"", "a=http://b:1", "k"}, {"https://s.example.mn", "a", "k"}} {
-		t.Setenv(EnvURL, env[0])
-		t.Setenv(EnvBlocks, env[1])
-		t.Setenv(EnvKey, env[2])
-		if _, err := FromEnv(); err == nil {
-			t.Errorf("%v was taken", env)
+	const url, blocks = "https://s.example.mn", "a=http://b:1"
+	for _, settings := range []config.Sandbox{{URL: url}, {URL: url, Blocks: blocks}, {Blocks: blocks, Key: "k"}, {URL: url, Blocks: "a", Key: "k"}} {
+		if _, err := New(settings); err == nil {
+			t.Errorf("%+v was taken", settings)
 		}
 	}
-	t.Setenv(EnvURL, "")
-	t.Setenv(EnvBlocks, "")
-	t.Setenv(EnvKey, "")
-	h, err := FromEnv()
+	h, err := New(config.Sandbox{})
 	if err != nil {
 		t.Fatal(err)
 	}

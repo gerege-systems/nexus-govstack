@@ -51,6 +51,7 @@ import (
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
 	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/flags"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/gateway"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
@@ -177,7 +178,7 @@ func New(deps Deps) (*Service, error) {
 	}
 
 	ssoProvider := oauthserver.NewSSOProvider(db)
-	trial, err := sandbox.FromEnv()
+	trial, err := sandbox.New(config.SandboxFromEnv())
 	if err != nil {
 		return nil, err
 	}

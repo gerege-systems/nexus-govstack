@@ -14,30 +14,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
-)
-
-// The sandbox of this deployment. Without all three there is none, and the
-// developer page does not mention it.
-const (
-	// EnvURL is where developers call the blocks: EnvURL/<block>.
-	EnvURL = "SANDBOX_URL"
-	// EnvBlocks says where the platform reaches them: messaging=http://host:8080,…
-	EnvBlocks = "SANDBOX_BLOCKS"
-	// EnvKey is what the blocks know the platform by (BLOCK_ISSUER_KEY there).
-	EnvKey = "SANDBOX_ISSUER_KEY"
 )
 
 type block struct{ id, address string }
@@ -49,23 +39,24 @@ type Handlers struct {
 	http     *http.Client
 }
 
-// FromEnv reads the sandbox's settings.
-func FromEnv() (*Handlers, error) {
-	h := &Handlers{url: strings.TrimRight(os.Getenv(EnvURL), "/"), key: os.Getenv(EnvKey), http: &http.Client{Timeout: 5 * time.Second,
+// New is the handlers over a sandbox. Without settings there is none, and the
+// developer page does not mention it.
+func New(settings config.Sandbox) (*Handlers, error) {
+	h := &Handlers{url: strings.TrimRight(settings.URL, "/"), key: settings.Key, http: &http.Client{Timeout: 5 * time.Second,
 		// A block answers itself. Following would carry the key elsewhere.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	for _, part := range strings.Split(os.Getenv(EnvBlocks), ",") {
+	for _, part := range strings.Split(settings.Blocks, ",") {
 		if part = strings.TrimSpace(part); part == "" {
 			continue
 		}
 		id, address, _ := strings.Cut(part, "=")
 		if u, err := url.Parse(address); id == "" || err != nil || u.Host == "" {
-			return nil, fmt.Errorf("sandbox: %s must be block=http://host:port, separated by commas", EnvBlocks)
+			return nil, fmt.Errorf("sandbox: SANDBOX_BLOCKS must be block=http://host:port, separated by commas, not %q", part)
 		}
 		h.blocks = append(h.blocks, block{id, strings.TrimRight(address, "/")})
 	}
 	if set := len(h.blocks) > 0; set != (h.url != "") || set != (h.key != "") {
-		return nil, fmt.Errorf("sandbox: %s, %s and %s go together", EnvURL, EnvBlocks, EnvKey)
+		return nil, errors.New("sandbox: SANDBOX_URL, SANDBOX_BLOCKS and SANDBOX_ISSUER_KEY go together")
 	}
 	return h, nil
 }
