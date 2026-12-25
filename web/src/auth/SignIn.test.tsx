@@ -37,11 +37,12 @@ describe('SignIn', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('goes straight to the provider that signs everybody in', async () => {
+  it('is a front page with one button where the provider signs everybody in', async () => {
     serve({ enabled: true, provider_name: 'sso.example.mn', start_url: '/api/v1/auth/sso/start', local_login: false });
-    const leave = vi.fn();
-    renderWith(<SignIn onSignedIn={() => undefined} next="/settings" leave={leave} />);
-    await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/api/v1/auth/sso/start?next=%2Fsettings'));
+    renderWith(<SignIn onSignedIn={() => undefined} next="/settings" />);
+    const link = await screen.findByRole('link', { name: 'sso.example.mn-ээр нэвтрэх' });
+    expect(link).toHaveAttribute('href', '/api/v1/auth/sso/start?next=%2Fsettings');
+    expect(screen.getByRole('heading', { name: 'Тавтай морил' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Нэвтрэх/ })).not.toBeInTheDocument();
   });
 
