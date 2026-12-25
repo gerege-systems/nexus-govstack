@@ -1,7 +1,7 @@
 // What every view is made of: elements, calls to the block, and forms.
 import { button, h, newID, whenWrong } from '/portal/files/dom.js';
 
-export { base64, button, day, fill, guard, h, inLang, money, newID, when } from '/portal/files/dom.js';
+export { base64, button, day, fill, guard, h, inLang, money, newID, pill, when } from '/portal/files/dom.js';
 
 export const $ = (id) => document.getElementById(id);
 

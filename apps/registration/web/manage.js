@@ -1,16 +1,19 @@
 // What those in charge see: where applications are, what is late or stuck, the
 // figures, and who did what.
-import { api, button, cells, h, input, inLang, labelled, money, say, select, sure, table, when } from './ui.js';
+import { api, button, cells, h, input, inLang, labelled, money, pill, say, select, sure, table, when } from './ui.js';
 
 export const states = { draft: 'ноорог', pending: 'шийдвэрлэж байна', payment: 'төлбөр хүлээж байна', sentBack: 'засвар хүлээж байна', approved: 'зөвшөөрсөн', rejected: 'татгалзсан', late: 'хугацаа хэтэрсэн', stuck: 'гацсан' }; // prettier-ignore
 export const decisions = { open: 'нээлттэй', approved: 'зөвшөөрсөн', rejected: 'татгалзсан', sentBack: 'буцаасан', cancelled: 'хэрэггүй болсон' };
+const tones = { pending: 'going', open: 'going', payment: 'paused', sentBack: 'paused', approved: 'good', rejected: 'bad', late: 'bad', stuck: 'bad' };
+export const stateOf = (state) => pill(states[state] || state, tones[state]);
+export const decisionOf = (state) => pill(decisions[state] || state, tones[state]);
 
 export async function overview(show, go) {
   const o = await api('/v1/overview');
   const count = (text, n, state) =>
     h(
       'div',
-      {},
+      { className: n > 0 && (state === 'late' || state === 'stuck') ? 'now' : '' },
       h('dt', {}, text),
       h(
         'dd',
@@ -55,7 +58,7 @@ export async function applications(show, go, was = {}, from = 0) {
         cells(
           button(a.number || a.id.slice(0, 8), () => application(show, go, a.id), 'link'),
           a.title,
-          states[a.state],
+          stateOf(a.state),
           when(a.sentAt),
           when(a.dueAt),
           when(a.endedAt),
@@ -71,7 +74,7 @@ export async function application(show, go, id) {
   const a = await api(`/v1/applications/${id}`);
   const again = () => application(show, go, id);
   const facts = [
-    ['Төлөв', states[a.application.state]],
+    ['Төлөв', stateOf(a.application.state)],
     ['Хувилбар', a.version || 'туршилт'],
     ['Хаанаас', a.application.client],
     ['Илгээсэн', when(a.application.sentAt)],
@@ -89,7 +92,7 @@ export async function application(show, go, id) {
       a.tasks.map((t) =>
         cells(
           t.roleName + (t.bot ? ' (автомат)' : ''),
-          [decisions[t.state] || t.state, t.problem && h('p', { className: 'failed' }, t.problem)],
+          [decisionOf(t.state), t.problem && h('p', { className: 'failed' }, t.problem)],
           t.operator || t.groups.join(', '),
           when(t.createdAt),
           when(t.dueAt),

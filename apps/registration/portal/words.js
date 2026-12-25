@@ -2,6 +2,13 @@
 const all = {
   mn: {
     title: 'Үйлчилгээний портал',
+    home: 'Нүүр',
+    hello: 'Юу хийх гэж байна вэ?',
+    helloHint: 'Үйлчилгээгээ хайж, өргөдлөө онлайнаар гаргаад, явцыг нь эндээс харна.',
+    allServices: 'Бүх үйлчилгээ',
+    allMine: 'Бүх өргөдөл',
+    needsYou: 'Таныг хүлээж байна',
+    menu: 'Цэс',
     services: 'Үйлчилгээ',
     mine: 'Миний өргөдөл',
     papers: 'Миний баримт',
@@ -135,6 +142,13 @@ const all = {
   },
   en: {
     title: 'Services portal',
+    home: 'Home',
+    hello: 'What would you like to do?',
+    helloHint: 'Find a service, apply for it online, and see here how it is going.',
+    allServices: 'All services',
+    allMine: 'All applications',
+    needsYou: 'Waits for you',
+    menu: 'Menu',
     services: 'Services',
     mine: 'My applications',
     papers: 'My documents',

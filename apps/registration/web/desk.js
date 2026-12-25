@@ -2,7 +2,7 @@
 // sees it.
 import { fields } from '/portal/files/form.js';
 import { api, area, base64, button, check, cells, day, dialog, fill, h, inLang, input, labelled, money, save, say, select, table, when } from './ui.js';
-import { decisions, states } from './manage.js';
+import { decisionOf, decisions, stateOf } from './manage.js';
 
 const mn = (text) => inLang(text, 'mn');
 const at = (id, more = '') => `/v1/work/tasks/${id}${more}`;
@@ -33,7 +33,7 @@ export async function desk(show, go, was = {}) {
           t.roleName + (t.bot ? ' (автомат)' : ''),
           t.state === 'open'
             ? h('span', { className: t.dueAt && new Date(t.dueAt) < now ? 'failed' : '' }, day(t.dueAt))
-            : `${decisions[t.state]}, ${day(t.closedAt)}`,
+            : [decisionOf(t.state), ' ', day(t.closedAt)],
           t.operator || '',
         ),
       ),
@@ -258,7 +258,7 @@ export async function task(show, go, id) {
       d.registrations.length > 0 && [h('h3', {}, 'Юунд'), h('ul', {}, d.registrations.map((r) => h('li', {}, mn(r.name), r.entity && ` · ${mn(r.entity)}`, r.basis && h('p', { className: 'hint' }, mn(r.basis)))))], // prettier-ignore
       d.links.length > 0 && [h('h3', {}, 'Холбоос'), h('ul', {}, d.links.map((l) => h('li', {}, /^https:\/\//.test(l) ? h('a', { href: l, target: '_blank', rel: 'noopener noreferrer' }, l) : l)))], // prettier-ignore
       h('h3', {}, 'Явц'),
-      h('ol', { className: 'history' }, d.history.map((p) => h('li', {}, h('strong', {}, p.role), ` · ${decisions[p.state]} · ${when(p.closedAt || p.from)}`, p.note && h('p', {}, p.note)))), // prettier-ignore
+      h('ol', { className: 'history' }, d.history.map((p) => h('li', { className: p.state }, h('strong', {}, p.role), ` · ${decisions[p.state]} · ${when(p.closedAt || p.from)}`, p.note && h('p', {}, p.note)))), // prettier-ignore
       (d.messages.length > 0 || d.mayWrite) && [
         h('h3', {}, 'Мессеж'),
         h('ol', { className: 'messages' }, d.messages.map((m) => h('li', { className: m.fromApplicant ? '' : 'mine' }, h('p', { className: 'hint' }, `${m.fromApplicant ? 'Өргөдөл гаргагч' : m.author} · ${when(m.createdAt)}`), h('p', {}, m.text)))), // prettier-ignore
@@ -270,7 +270,7 @@ export async function task(show, go, id) {
   const facts = [
     ['Өргөдөл гаргагч', d.applicant],
     ['Алхам', d.task.roleName],
-    ['Төлөв', open ? states[d.application.state] : decisions[d.task.state]],
+    ['Төлөв', open ? stateOf(d.application.state) : decisionOf(d.task.state)],
     ['Илгээсэн', when(d.application.sentAt)],
     ['Хугацаа', when(d.task.dueAt)],
   ];

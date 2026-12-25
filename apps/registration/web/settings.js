@@ -14,6 +14,7 @@ import {
   many,
   pairsText,
   parsed,
+  pill,
   readPairs,
   say,
   select,
@@ -105,7 +106,7 @@ export async function people(show) {
           button(p.userName, () => person(p, groups, again), 'link'),
           p.displayName || '',
           p.groups.map((g) => g.display).join(', '),
-          p.active ? 'идэвхтэй' : 'идэвхгүй',
+          p.active ? pill('идэвхтэй', 'good') : pill('идэвхгүй'),
           sure('Устгах', async () => {
             await scim(`/Users/${p.id}`, 'DELETE');
             await again();

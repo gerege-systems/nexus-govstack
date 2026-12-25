@@ -10,7 +10,7 @@ const status = document.getElementById('status');
 whenWrong(() => (status.textContent = w.failed));
 
 const code = h('input', { type: 'text', id: 'code', required: true, autocomplete: 'off', placeholder: 'XXXX-XXXX-XXXX-XXXX', maxLength: 40 });
-const result = h('section', { 'aria-live': 'polite' });
+const result = h('section', { className: 'result', 'aria-live': 'polite' });
 
 async function check() {
   const plain = code.value.toUpperCase().replaceAll(/[^A-Z0-9]/g, '');
@@ -42,19 +42,25 @@ async function check() {
 }
 
 document.getElementById('top').replaceChildren(
-  h('strong', {}, w.title),
-  h('nav', { 'aria-label': w.title }, h('a', { href: '/portal' }, w.services), h('a', { href: '/verify', 'aria-current': 'page' }, w.check)),
+  h('a', { href: '/portal' }, w.title),
+  h(
+    'nav',
+    { 'aria-label': w.menu },
+    h('a', { href: '/portal' }, w.home),
+    h('a', { href: '/portal#/services' }, w.services),
+    h('a', { href: '/verify', 'aria-current': 'page' }, w.check),
+  ),
   button(w.language, () => {
     keepLanguage(lang === 'mn' ? 'en' : 'mn');
     location.reload();
   }),
 );
 document.getElementById('view').replaceChildren(
-  h('h1', {}, w.verifyTitle),
-  h('p', {}, w.verifyHint),
+  h('div', { className: 'band' }, h('div', {}, h('h1', {}, w.verifyTitle), h('p', {}, w.verifyHint))),
   h(
     'form',
     {
+      className: 'sheet',
       onsubmit: async () => {
         await check();
       },
