@@ -137,7 +137,8 @@ there, and who used it, stays, and the chain still holds.
 - Import: JSON, CSV or XLSX, at most 10 000 records and 10 MB. All of them or none, and
   `dryRun` only checks. The old `.xls` is not read.
 - Export: what a list would show, as JSON, CSV or XLSX, at most 50 000 records.
-- Files: `POST …/files`, then `{"$documentId": …}` in the record's field.
+- Files: `POST …/files`, then `{"$documentId": …}` in the record's field. Send both with the
+  person's token, or both without it: what one sent, another cannot put in a record.
 - A link shows chosen fields of one record without a key, for at most 90 days, if the database
   has `sharing`. Secret fields cannot be shared.
 - An automation looks every so often (10 seconds or more) for records for which its conditions

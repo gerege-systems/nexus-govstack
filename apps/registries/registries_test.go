@@ -696,6 +696,41 @@ func TestFiles(t *testing.T) {
 	}
 }
 
+func TestAFileIsThePersonsWhoSentIt(t *testing.T) {
+	w := newWorld(t)
+	w.people["hers"], w.people["his"] = "AA00000001 registries", "AA00000002 registries"
+	_, portal := w.Key(permData)
+	hers, his := headers{headerPerson: "hers"}, headers{headerPerson: "his"}
+	w.do(200, "PUT", "/v1/databases/births/grants/people", `{"services":["data-create","data-upload","data-download"],"own":true}`)
+	send := func(who headers) string {
+		t.Helper()
+		return fmt.Sprint(w.read(w.as(portal, who, 201, "POST", births+"/files", `{"name":"a.pdf","type":"application/pdf","content":"`+base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 paper"))+`"}`)).get(keyFile))
+	}
+	content := func(mother, file string) string {
+		return `{"write":{"content":{"Name":"Tuya","Mother":"` + mother + `","Paper":{"$documentId":` + file + `}}}}`
+	}
+	file := send(hers)
+	w.as(portal, his, 400, "POST", births+"/create", content("AA00000002", file))
+	w.as(portal, hers, 200, "POST", births+"/create", content("AA00000001", file))
+	w.as(portal, hers, 200, "GET", births+"/files/"+file, "")
+	w.as(portal, his, 404, "GET", births+"/files/"+file, "")
+	if n := w.count(`SELECT count(*) FROM files WHERE created_by LIKE '%AA0000000%'`); n != 0 {
+		t.Error("the person's number is kept in plain")
+	}
+
+	// The system that a person sent a file by can write the record for them, and
+	// no other can. What it sent itself is no person's.
+	file = send(hers)
+	w.do(400, "POST", births+"/create", content("AA00000001", file))
+	c, err := w.Authenticate(context.Background(), portal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.do(200, "PUT", "/v1/databases/births/grants/client:"+c.ID, `{"services":["data-create","data-upload"]}`)
+	w.as(portal, nil, 200, "POST", births+"/create", content("AA00000001", file))
+	w.as(portal, hers, 400, "POST", births+"/create", content("AA00000001", send(nil)))
+}
+
 func TestImportAndExport(t *testing.T) {
 	w := newWorld(t)
 	send := func(status int, format string, content []byte, more string) object {
