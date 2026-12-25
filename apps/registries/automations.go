@@ -355,7 +355,11 @@ func (g *registries) sendOne(r request, a due, d *database, s stored) error {
 				return err
 			}
 		}
-		e := r.entry(d.ID, "send", map[string]any{"to": a.spec.Database + a.spec.URL})
+		to := a.spec.Database
+		if u, err := url.Parse(a.spec.URL); err == nil && u.Host != "" {
+			to = u.Scheme + "://" + u.Host // the rest can have a token in it, and an auditor reads this
+		}
+		e := r.entry(d.ID, "send", map[string]any{"to": to})
 		e.record, e.service = s.ID, a.name
 		if err := tx.QueryRow(r.Context(), `SELECT owners FROM records WHERE id = $1`, s.ID).Scan(&e.owners); errors.Is(err, pgx.ErrNoRows) {
 			return nil // it was deleted meanwhile

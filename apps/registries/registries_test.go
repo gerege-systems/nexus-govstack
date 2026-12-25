@@ -1025,6 +1025,21 @@ func TestAutomations(t *testing.T) {
 	}
 }
 
+func TestTheLogHasNoTokenOfAnAddress(t *testing.T) {
+	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
+	w := newWorld(t)
+	outside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer outside.Close()
+	w.birth("Bat", "AA00000001", "")
+	w.do(200, "PUT", "/v1/databases/births/automations/send", `{"enabled":true,"everySeconds":10,"url":"`+strings.Replace(outside.URL, "//", "//made:up@", 1)+`/hooks/made-up?token=made-up","map":{"x":"{ID}"}}`)
+	if err := w.g.automate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if o := w.do(200, "GET", "/v1/databases/births/log?action=send", ""); o.str("log", 0, "detail", "to") != outside.URL {
+		t.Errorf("the log says %v", o)
+	}
+}
+
 func TestTheAutomationOfARevokedKeyStops(t *testing.T) {
 	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
 	w := newWorld(t)
