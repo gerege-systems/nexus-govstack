@@ -59,6 +59,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 | `DATABASE_URL` | Блокийн өөрийн өгөгдлийн сан, эсвэл `search_path`-аар заасан өөрийн schema |
 | `BLOCK_SECRET` | Хамгийн багадаа 32 тэмдэгт. Webhook-ийн нууцууд үүнээс гардаг тул солибол хүлээн авагч бүр шинэ нууц авах ба блокийн шифрлэсэн мэдээллийг дахин уншиж чадахгүй |
 | `BLOCK_RATE_PER_MINUTE` | Нэг түлхүүр минутад хийх хүсэлт, анхдагч нь 600 |
+| `BLOCK_ISSUER_KEY`, `BLOCK_ISSUED_PERMISSIONS` | Зөвхөн sandbox-д: доор |
 | `PORT` | Анхдагч нь 8080 |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | Блок өөрөө TLS 1.3-аар үйлчилнэ. Байхгүй бол өмнө нь TLS proxy тавина |
 | `NEXUS_ISSUER` | Платформын хаяг. Байхгүй бол админы tab байхгүй, түлхүүрийг дээрх командаар удирдана |
@@ -69,6 +70,15 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 
 `key list` түлхүүрүүдийг харуулна. `key revoke ID` түлхүүрийг webhook-уудтай нь хамт хүчингүй
 болгоно.
+
+## Sandbox
+
+Жинхэнэ өгөгдөлгүй, тусдаа database-тай хуулбар блок. Хөгжүүлэгч платформын «Хөгжүүлэгч» хуудаснаас түлхүүрээ өөрөө авна: блок бүрд 3 хүртэл, 90 хоног хүчинтэй.
+
+- Блокт: `BLOCK_ISSUER_KEY` (32-оос дээш тэмдэгт), `BLOCK_ISSUED_PERMISSIONS` (олгох эрхүүд, таслалаар).
+- Платформд: `SANDBOX_URL`, `SANDBOX_BLOCKS` (`messaging=http://host:8080,…`), `SANDBOX_ISSUER_KEY` (дээрхтэй ижил).
+
+Жинхэнэ өгөгдөлтэй блокт эдгээрийг тавихгүй. Reverse proxy `/issued-keys`-ийг гадагш нээхгүй.
 
 ## Webhook
 

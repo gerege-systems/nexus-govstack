@@ -628,6 +628,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When a key issued in a sandbox ends; null for other keys"
           }
         },
         "required": [
@@ -635,7 +643,8 @@
           "name",
           "permissions",
           "created_at",
-          "revoked_at"
+          "revoked_at",
+          "expires_at"
         ]
       },
       "AuditEntry": {

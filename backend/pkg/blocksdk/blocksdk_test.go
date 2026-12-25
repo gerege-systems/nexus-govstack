@@ -119,7 +119,7 @@ func TestAKeyOpensOnlyWhatItWasMadeFor(t *testing.T) {
 		t.Errorf("405 with Allow %q and %q", rec.Header().Get("Allow"), rec.Header().Get("Content-Type"))
 	}
 
-	if found, err := b.revokeClient(context.Background(), "test", c.ID); err != nil || !found {
+	if found, err := b.revokeClient(context.Background(), "test", c.ID, ""); err != nil || !found {
 		t.Fatalf("revoke: %v %v", found, err)
 	}
 	want(t, call(b, "GET", "/things", reader, ""), 401)
@@ -402,4 +402,57 @@ func TestTheCommandLineMakesAndRevokesKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(t, call(b, "GET", "/things", "abcdef12345", ""), 200)
+}
+
+func TestASandboxGivesAPersonKeysThatEnd(t *testing.T) {
+	const platform = "the-platforms-own-key-of-32-characters"
+	if want(t, call(testBlock(t), "GET", "/issued-keys?owner=ann", platform, ""), 404); t.Failed() {
+		return
+	}
+	t.Setenv(EnvIssuerKey, platform)
+	t.Setenv(EnvIssued, "read")
+	b := testBlock(t)
+	want(t, call(b, "GET", "/issued-keys?owner=ann", "", ""), 401)
+	want(t, call(b, "GET", "/issued-keys?owner=ann", "admin", ""), 401)
+	want(t, call(b, "POST", "/issued-keys", platform, `{"name":"x"}`), 400)
+	want(t, call(b, "POST", "/issued-keys?owner=ann", platform, `{"name":" "}`), 400)
+
+	made := decode[newKeyAnswer](t, want(t, call(b, "POST", "/issued-keys?owner=ann", platform, `{"name":"Ann's app"}`), 201))
+	if made.ExpiresAt == nil || time.Until(*made.ExpiresAt) > issuedFor || !slices.Equal(made.Permissions, []string{"read"}) {
+		t.Fatalf("issued %+v", made.Client)
+	}
+	want(t, call(b, "GET", "/things", made.Key, ""), 200)
+	want(t, call(b, "GET", "/issued-keys?owner=ann", made.Key, ""), 401) // a key does not issue keys
+
+	for range issuedLimit - 1 {
+		want(t, call(b, "POST", "/issued-keys?owner=ann", platform, `{"name":"more"}`), 201)
+	}
+	want(t, call(b, "POST", "/issued-keys?owner=ann", platform, `{"name":"one too many"}`), 409)
+	want(t, call(b, "POST", "/issued-keys?owner=bob", platform, `{"name":"Bob's"}`), 201)
+
+	want(t, call(b, "DELETE", "/issued-keys/"+made.ID+"?owner=bob", platform, ""), 404)
+	want(t, call(b, "GET", "/things", made.Key, ""), 200)
+	want(t, call(b, "DELETE", "/issued-keys/"+made.ID+"?owner=ann", platform, ""), 204)
+	want(t, call(b, "GET", "/things", made.Key, ""), 401)
+
+	again := decode[newKeyAnswer](t, want(t, call(b, "POST", "/issued-keys?owner=ann", platform, `{"name":"again"}`), 201))
+	if _, err := b.db.Exec(t.Context(), `UPDATE block_clients SET expires_at = now() WHERE id::text = $1`, again.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(t, call(b, "GET", "/things", again.Key, ""), 401)
+	list := decode[struct{ Keys []Client }](t, want(t, call(b, "GET", "/issued-keys?owner=ann", platform, ""), 200))
+	if len(list.Keys) != issuedLimit-1 {
+		t.Fatalf("ann has %d keys in use, want %d", len(list.Keys), issuedLimit-1)
+	}
+}
+
+func TestASandboxNeedsAStrongIssuerAndKnownPermissions(t *testing.T) {
+	for _, env := range [][2]string{{"short", "read"}, {strings.Repeat("k", 32), ""}, {strings.Repeat("k", 32), "read,nothing"}} {
+		t.Setenv(EnvIssuerKey, env[0])
+		t.Setenv(EnvIssued, env[1])
+		b := &Block{opts: Options{Permissions: []string{"read"}}}
+		if b.issuerFromEnv() == nil {
+			t.Errorf("%v was taken", env)
+		}
+	}
 }

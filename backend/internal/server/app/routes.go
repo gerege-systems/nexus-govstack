@@ -103,6 +103,8 @@ func (s *Service) Routes(r chi.Router) {
 			// The developer site's surface (/dev): the platform's own, not an
 			// App Store app — see internal/domain/oauthclients.
 			oauthclients.New(oauthserver.AsClientRegistry(s.ssoProvider)).Routes(pr, s.authn.RequirePermissionOrOwnHome)
+			// Trial keys belong to the person, not to the workspace they are in.
+			s.sandbox.Routes(pr)
 			s.access.Routes(pr)
 			s.aiSvc.Routes(pr, s.permissions)
 			s.chat.Routes(pr, s.permissions)

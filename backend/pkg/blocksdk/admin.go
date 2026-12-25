@@ -74,14 +74,11 @@ func (b *Block) adminRoutes(r chi.Router) {
 		case err != nil:
 			Broken(w, r, err)
 		default:
-			Answer(w, http.StatusCreated, struct {
-				Client
-				Key string `json:"key"`
-			}{c, key})
+			Answer(w, http.StatusCreated, newKeyAnswer{c, key})
 		}
 	}))
 	r.Delete("/admin/keys/{id}", b.ForAdmin(func(w http.ResponseWriter, r *http.Request, who appsdk.Caller) {
-		found, err := b.revokeClient(r.Context(), "user:"+who.UserID, chi.URLParam(r, "id"))
+		found, err := b.revokeClient(r.Context(), "user:"+who.UserID, chi.URLParam(r, "id"), "")
 		switch {
 		case err != nil:
 			Broken(w, r, err)
