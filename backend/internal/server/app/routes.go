@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthclients"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
@@ -72,7 +73,10 @@ func (s *Service) Routes(r chi.Router) {
 		security.NewSharedLimiter(s.bus.Client(), "oauth2-introspect", oauthserver.IntrospectionRatePerMinute, time.Minute))
 	registerLimit := security.SharedRateLimitMiddleware(oauthserver.NewRegistrationLimiter(),
 		security.NewSharedLimiter(s.bus.Client(), "oauth2-register", oauthserver.RegistrationRatePerMinute, time.Minute))
-	s.ssoProvider.ProtocolRoutes(r, tokenLimit, introspectLimit, registerLimit)
+	// The forms a browser posts from another site: one budget for both.
+	formPost := security.SharedRateLimitMiddleware(auth.NewFormPostLimiter(),
+		security.NewSharedLimiter(s.bus.Client(), "form-post", auth.FormPostRatePerMinute, time.Minute))
+	s.ssoProvider.ProtocolRoutes(r, tokenLimit, introspectLimit, registerLimit, formPost)
 
 	login := security.SharedRateLimitMiddleware(s.loginLimiter, s.sharedLogin)
 	poll := security.SharedRateLimitMiddleware(s.pollLimiter, s.sharedPoll)
@@ -81,7 +85,7 @@ func (s *Service) Routes(r chi.Router) {
 
 	// Platform API
 	r.Route("/api/v1", func(api chi.Router) {
-		s.identity.SignInRoutes(api, login, poll, eidStart, eidQR)
+		s.identity.SignInRoutes(api, login, poll, eidStart, eidQR, formPost)
 		s.authn.PublicRoutes(api)
 		s.ssoProvider.PublicRoutes(api)
 		s.appinstall.PublicRoutes(api)

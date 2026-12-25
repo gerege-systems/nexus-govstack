@@ -421,3 +421,54 @@ func TestABundledAppIsDescribedByItsFileNotTheRegistry(t *testing.T) {
 		t.Fatalf("expected the bundled app at its own version plus the registry's other app; got %+v", got)
 	}
 }
+
+// A registry may still list a package from before its slug was refused. The
+// deployment does without that one, and keeps every other app of the registry.
+func TestAPackageWithAnothersRoleNameIsLeftOutAlone(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps := `[{"id":"io.gerege.nexus.named","slug":"notes-tenant","name":"Named","version":"1.0.0",
+		"manifest":{"id":"io.gerege.nexus.named","name":"Named","version":"1.0.0","type":"package",
+		"package":{"image":"ghcr.io/x/y@sha256:` + strings.Repeat("a", 64) + `","port":8080}}},` + strings.TrimPrefix(remoteApps("2.0.0"), "[")
+	cfg := newConfig(t, public, "http://127.0.0.1:1/registry")
+	if err := os.WriteFile(cfg.CachePath, signedDocument(t, private, "2026-08-10T00:00:00Z", apps), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := appcatalog.NewProvider(cfg).Load(context.Background())
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != bundledApp || got[1].ID != remoteApp {
+		t.Fatalf("expected the bundled app and the registry's other app; got %+v", got)
+	}
+}
+
+// The registry cannot know which permissions the apps a deployment carries
+// itself declare, so an app of its own that declares one of them is left out
+// here, and the rest of the registry stays.
+func TestARegistryAppWithABundledAppsPermissionIsLeftOutAlone(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	permission := `"permissions":[{"code":"bundled.approve","name":"Approve"}]`
+	apps := `[{"id":"io.gerege.nexus.borrower","slug":"borrower","name":"Borrower","version":"1.0.0",
+		"manifest":{"id":"io.gerege.nexus.borrower","name":"Borrower","version":"1.0.0",` + permission + `}},` + strings.TrimPrefix(remoteApps("2.0.0"), "[")
+	cfg := newConfig(t, public, "http://127.0.0.1:1/registry")
+	bundled := fmt.Sprintf(`{"id":%q,"name":"Bundled","version":"1.0.0",%s}`, bundledApp, permission)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(cfg.FilePath), "manifests", "bundled.json"), []byte(bundled), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg.CachePath, signedDocument(t, private, "2026-08-10T00:00:00Z", apps), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := appcatalog.NewProvider(cfg).Load(context.Background())
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != bundledApp || got[1].ID != remoteApp {
+		t.Fatalf("expected the bundled app and the registry's other app; got %+v", got)
+	}
+}

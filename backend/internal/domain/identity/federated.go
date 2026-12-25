@@ -168,10 +168,11 @@ func (f federated) CanLink(r *http.Request) string {
 	if !f.h.LocalLoginAllowed() {
 		return "sso_required"
 	}
-	if _, err := f.h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r)); err != nil {
+	claims, err := f.h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r))
+	if err != nil {
 		return "session_expired"
 	}
-	return ""
+	return f.h.linkRefusal(r, claims.UserID)
 }
 
 func (f federated) Link(w http.ResponseWriter, r *http.Request, key string, id nexus.FederatedIdentity, next string) {

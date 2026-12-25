@@ -39,6 +39,10 @@ const (
 // maxSuspensionReason bounds what members are shown when they are refused.
 const maxSuspensionReason = 500
 
+// foundersDeletion is the reason registry.schedule_workspace_deletion writes on
+// a team that was open: closed by its founder's deletion, and by nobody else.
+const foundersDeletion = "deleted by its founder"
+
 // listLimit is how many rows a search answers with: enough to find one, not
 // a way to page through the deployment.
 const listLimit = 50
@@ -100,13 +104,16 @@ func answer(w http.ResponseWriter, r *http.Request, err error, failure string) {
 }
 
 // lockTeam reads the workspace for update and refuses what may not be
-// suspended or resumed.
+// suspended or resumed. suspended is an administrator's suspension; a team
+// closed only because its founder is deleting it is deleting and not suspended.
 func lockTeam(ctx context.Context, tx pgx.Tx, id string) (suspended, deleting bool, err error) {
 	var kind string
 	var root bool
 	err = tx.QueryRow(ctx,
-		`SELECT type, root, suspended_at IS NOT NULL, deletion_scheduled_at IS NOT NULL
-		   FROM registry.workspaces WHERE id::text = $1 FOR UPDATE`, id).
+		`SELECT type, root,
+		        suspended_at IS NOT NULL AND (deletion_scheduled_at IS NULL OR suspension_reason NOT IN ('', $2)),
+		        deletion_scheduled_at IS NOT NULL
+		   FROM registry.workspaces WHERE id::text = $1 FOR UPDATE`, id, foundersDeletion).
 		Scan(&kind, &root, &suspended, &deleting)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -123,7 +130,9 @@ func lockTeam(ctx context.Context, tx pgx.Tx, id string) (suspended, deleting bo
 }
 
 // HandleSuspendWorkspace: POST /api/v1/admin/workspaces/{id}/suspension
-// {"reason"} → 204. Idempotent; no fresh sign-in, because it protects.
+// {"reason"} → 204. Idempotent; no fresh sign-in, because it protects. A team
+// its founder is deleting can be suspended too: the founder may take the
+// deletion back, and must not reopen it by that.
 func (h *Handlers) HandleSuspendWorkspace(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireUser(w, r)
 	if !ok {
@@ -160,6 +169,11 @@ func (h *Handlers) HandleSuspendWorkspace(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		if _, err := tx.Exec(ctx,
+			`DELETE FROM workspace.oauth2_authorization_codes
+			  WHERE workspace_id::text = $1 AND consumed_at IS NULL`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
 			`UPDATE workspace.oauth2_tokens SET revoked_at = NOW()
 			  WHERE workspace_id::text = $1 AND revoked_at IS NULL`, id); err != nil {
 			return err
@@ -176,8 +190,9 @@ func (h *Handlers) HandleSuspendWorkspace(w http.ResponseWriter, r *http.Request
 }
 
 // HandleResumeWorkspace: DELETE /api/v1/admin/workspaces/{id}/suspension → 204.
-// Not for a workspace its founder is deleting: that is closed by the
-// deletion, and resuming it here would cancel the deletion by the back door.
+// Not for a workspace closed only by its founder's deletion: resuming it here
+// would cancel the deletion by the back door. One that is suspended as well
+// loses the suspension and stays closed, the founder's to restore.
 func (h *Handlers) HandleResumeWorkspace(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireUser(w, r)
 	if !ok {
@@ -187,14 +202,20 @@ func (h *Handlers) HandleResumeWorkspace(w http.ResponseWriter, r *http.Request)
 	ctx := dbguard.OnPlatformPath(r.Context())
 	err := pgx.BeginFunc(ctx, h.db, func(tx pgx.Tx) error {
 		suspended, deleting, err := lockTeam(ctx, tx, id)
-		if err != nil || !suspended {
+		if err != nil {
 			return err
 		}
-		if deleting {
-			return errRefused{http.StatusConflict, CodeBeingDeleted, "this workspace is being deleted by its founder"}
+		if !suspended {
+			if deleting {
+				return errRefused{http.StatusConflict, CodeBeingDeleted, "this workspace is being deleted by its founder"}
+			}
+			return nil
 		}
 		if _, err := tx.Exec(ctx,
-			`UPDATE registry.workspaces SET suspended_at = NULL, suspension_reason = '' WHERE id::text = $1`, id); err != nil {
+			`UPDATE registry.workspaces
+			    SET suspended_at = CASE WHEN deletion_scheduled_at IS NOT NULL THEN suspended_at END,
+			        suspension_reason = CASE WHEN deletion_scheduled_at IS NOT NULL THEN $2 ELSE '' END
+			  WHERE id::text = $1`, id, foundersDeletion); err != nil {
 			return err
 		}
 		return audit.RecordTx(ctx, tx, audit.NoWorkspace, claims.UserID, "admin.workspace.resumed", id, nil)

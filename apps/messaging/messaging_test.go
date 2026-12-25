@@ -283,6 +283,38 @@ func TestABatchIsAMessageForEachRecipient(t *testing.T) {
 	}
 }
 
+func TestSpaceAroundTheReplyAddressDoesNotEndTheHeaders(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend)
+	m.create(202, key, strings.Replace(message("t1", "bat@example.mn", ""), `{`, `{"sender":{"reply_to":" tax@example.mn\r\n\r\n"},`, 1))
+	m.work()
+	if got := relay.mail()[0].parse(t).Header; got.Get("Reply-To") != "tax@example.mn" || got.Get("Subject") == "" || got.Get("Message-ID") == "" {
+		t.Errorf("the headers are %v", got)
+	}
+}
+
+func TestCopiesCountAsRecipients(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend, permRead)
+	with := func(transaction string, copies, recipients int) string {
+		cc := strings.TrimSuffix(strings.Repeat(`"c@example.mn",`, copies/2), ",")
+		bcc := strings.TrimSuffix(strings.Repeat(`"b@example.mn",`, copies-copies/2), ",")
+		one := `{"address":"a@example.mn","cc":[` + cc + `],"bcc":[` + bcc + `]}`
+		return `{"transaction_id":"` + transaction + `","channel":"email","content":{"title":"t","body":"b"},"recipients":[` +
+			strings.TrimSuffix(strings.Repeat(one+",", recipients), ",") + `]}`
+	}
+	m.Do(400, "POST", "/v1/messages", key, with("too many for one", 101, 1))
+	m.Do(400, "POST", "/v1/messages", key, with("too many together", 100, 50))
+	m.create(202, key, with("as many as can be", 100, 1))
+	m.work()
+	if got := relay.mail(); len(got) != 1 || len(got[0].to) != 101 {
+		t.Errorf("%d messages were sent", len(got))
+	}
+	if n := m.count(`SELECT (detail->>'copies')::int FROM block_audit WHERE action = 'message.accept'`); n != 100 {
+		t.Errorf("the audit log has %d copies", n)
+	}
+}
+
 func TestAMessageWaitsForItsTimeAndRepeats(t *testing.T) {
 	m, relay := startEmail(t)
 	_, key := m.Key(permSend, permRead)
@@ -321,6 +353,37 @@ func TestAMessageWaitsForItsTimeAndRepeats(t *testing.T) {
 	}
 }
 
+// Such a repeat is refused now, but one from before may still be waiting.
+func TestARequestThatCannotBePreparedDoesNotKeepTheOthersWaiting(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend, permRead)
+	until := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	repeats := `,"type":"emergency","repeat":{"every_minutes":60,"until":"` + until + `"}`
+	zero := m.create(202, key, message("a step of nothing", "zero@example.mn", repeats))
+	long := m.create(202, key, message("a step without end", "long@example.mn", repeats))
+	broken := m.create(202, key, message("of another secret", "broken@example.mn", repeats))
+	good := m.create(202, key, message("good", "bat@example.mn", ""))
+	// In nanoseconds the first is 0 and the second is less.
+	m.sql(`UPDATE requests SET repeat_seconds = CASE id::text WHEN '` + zero + `' THEN 1::bigint << 55 WHEN '` + long + `' THEN 12000000000 ELSE repeat_seconds END,
+		sealed = CASE id::text WHEN '` + broken + `' THEN 'x'::bytea ELSE sealed END`)
+	m.work()
+	if s := m.stateOf(key, good); s.Delivered != 1 {
+		t.Errorf("the message behind them: %+v", s)
+	}
+	for _, id := range []string{zero, long} {
+		if s := m.stateOf(key, id); s.Delivered != 1 || s.NextAt != nil {
+			t.Errorf("a repeat with no second round before its end: %+v", s)
+		}
+	}
+	if s := m.stateOf(key, broken); s.Scheduled != 1 || s.NextAt == nil || !s.NextAt.After(time.Now()) {
+		t.Errorf("the one that cannot be read is to be tried later: %+v", s)
+	}
+	if n := len(relay.mail()); n != 3 {
+		t.Errorf("%d were sent, want 3", n)
+	}
+	m.Do(204, "POST", "/v1/messages/"+broken+"/cancel", key, "")
+}
+
 func TestWhatIsWrongIsRefusedBeforeItIsQueued(t *testing.T) {
 	m, _ := startEmail(t)
 	_, key := m.Key(permSend, permRead)
@@ -334,6 +397,7 @@ func TestWhatIsWrongIsRefusedBeforeItIsQueued(t *testing.T) {
 		"a channel unknown": strings.Replace(message("x", "bat@example.mn", ""), `"email"`, `"fax"`, 1),
 		"no text":           strings.Replace(message("x", "bat@example.mn", ""), "Шийдвэр гарлаа.", " ", 1),
 		"a repeat for ever": message("x", "bat@example.mn", `,"repeat":{"every_minutes":1}`),
+		"a repeat too long": message("x", "bat@example.mn", `,"repeat":{"every_minutes":200000000,"until":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`),
 		"not JSON":          "hello",
 	} {
 		t.Run(name, func(*testing.T) { m.Do(400, "POST", "/v1/messages", key, body) })
@@ -389,6 +453,22 @@ func TestAnSMSGoesThroughTheGateway(t *testing.T) {
 		t.Errorf("a message the gateway will not take: %+v", s)
 	}
 	m.Do(400, "POST", "/v1/messages", key, `{"transaction_id":"9","channel":"sms","content":{"body":"x"},"recipients":[{"address":"12345678"}]}`)
+}
+
+func TestTheGatewaysKeyDoesNotFollowARedirect(t *testing.T) {
+	asked := 0
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked++ }))
+	defer other.Close()
+	gateway := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer gateway.Close()
+	m := start(t, map[string]string{"SMS_URL": gateway.URL, "SMS_API_KEY": "k"})
+	_, key := m.Key(permSend, permRead)
+	id := m.create(202, key, `{"transaction_id":"1","channel":"sms","content":{"body":"x"},"recipients":[{"address":"99112233"}]}`)
+	m.work()
+	// SMS_URL is to be put right, and the message waits for that.
+	if s := m.stateOf(key, id); asked != 0 || s.Deferred != 1 {
+		t.Errorf("the other host was asked %d times, %+v", asked, s)
+	}
 }
 
 // status_ keeps the gateway's status variable from hiding the type.

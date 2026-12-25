@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -216,8 +218,8 @@ func (g *registration) begin(ctx context.Context, tx pgx.Tx, by who, service, ve
 
 // situation gathers what an application is judged by.
 func (g *registration) situation(ctx context.Context, db querier, a *application, lang string) (*situation, error) {
-	in := &situation{service: a.service, lang: lang, today: today(), values: a.Values, chosen: a.Chosen, claims: a.claims(), application: a.facts(),
-		documents: map[string]bool{}, paid: map[string]float64{}}
+	in := &situation{service: a.service, lang: lang, today: today(), values: a.Values, chosen: a.Chosen, claims: a.claims(), ownPortal: a.Client == ownPortal, application: a.facts(),
+		documents: map[string]bool{}, paid: map[string]float64{}, been: map[string]bool{}}
 	var err error
 	if in.catalogs, err = g.catalogs(ctx, db, a.service); err != nil {
 		return nil, err
@@ -232,6 +234,16 @@ func (g *registration) situation(ctx context.Context, db querier, a *application
 	}
 	for _, d := range there {
 		in.documents[d] = !slices.ContainsFunc(a.Marks, func(m Mark) bool { return m.Document == d })
+	}
+	if rows, err = db.Query(ctx, `SELECT DISTINCT role FROM tasks WHERE application_id = $1`, a.ID); err != nil {
+		return nil, err
+	}
+	been, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, role := range been {
+		in.been[role] = true
 	}
 	paid, err := g.payments(ctx, db, a.ID)
 	if err != nil {
@@ -316,17 +328,114 @@ func nextNumber(ctx context.Context, tx pgx.Tx, name string) (int64, error) {
 	return n, err
 }
 
+// ownPortal is the client of what was begun at the block's own portal. There the
+// block has seen the sign-in itself: what did not come from it is not known, and
+// nobody types it.
+const ownPortal = "portal"
+
+// signedIn takes from a later sign-in what did not come with the first, and
+// takes away what was typed in its place.
+func (a *application) signedIn(claims map[string]any) {
+	filled := map[string]bool{}
+	for _, act := range a.service.Actions {
+		for _, t := range act.Steps {
+			for _, p := range t.Save {
+				filled[p.Name] = true
+			}
+		}
+	}
+	each(a.service.screenElements(), func(e *Element) {
+		if e.Claim == "" || !isEmpty(a.Claims[e.Claim]) {
+			return
+		}
+		if v := claims[e.Claim]; !isEmpty(v) {
+			if a.Claims == nil {
+				a.Claims = map[string]any{}
+			}
+			a.Claims[e.Claim] = v
+		} else if _, corrected := a.Changed[e.ID]; !corrected && !filled[e.ID] {
+			delete(a.Values, e.ID)
+		}
+	})
+}
+
+// fillable are the fields that are the applicant's to fill in.
+func (a *application) fillable() map[string]bool {
+	may := map[string]bool{}
+	each(a.service.screenElements(), func(e *Element) {
+		_, claimed := a.Claims[e.Claim]
+		may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed && a.Client != ownPortal)
+	})
+	return may
+}
+
+// stale are the fields that an action filled in, and the applicant could not,
+// when what the action goes by is not what it was. Only actions that the
+// applicant can set off again are looked at.
+func (a *application) stale(values map[string]any, chosen []string) []string {
+	s, changed := a.service, map[string]bool{"registrations": !slices.Equal(chosen, a.Chosen)}
+	for _, all := range []map[string]any{values, a.Values} {
+		for name := range all {
+			changed[name] = !reflect.DeepEqual(values[name], a.Values[name])
+		}
+	}
+	acts := map[string]*Action{}
+	each(s.screenElements(), func(e *Element) {
+		if act := s.action(e.Action); act != nil {
+			acts[act.ID] = act
+		}
+	})
+	may, fields, out := a.fillable(), s.fields(), []string{}
+	for more := true; more; {
+		more = false
+		for name, f := range fields {
+			from := []string{f.Formula}
+			if _, there := a.Values[name]; !there {
+				from = append(from, f.Default)
+			}
+			for _, col := range f.Elements {
+				from = append(from, col.Formula, col.Default)
+			}
+			if !changed[name] && readAny(changed, from...) {
+				changed[name], more = true, true
+			}
+		}
+		for _, act := range acts {
+			if !act.reads(s, changed) {
+				continue
+			}
+			for _, t := range act.Steps {
+				for _, p := range t.Save {
+					if !may[p.Name] && !slices.Contains(out, p.Name) {
+						out = append(out, p.Name)
+						changed[p.Name], more = true, true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// mostRows is how long a table can be. A form is judged at every change, and a
+// column's formula may go over all rows for each of them.
+const mostRows = 500
+
+// notTooLong refuses a table that is too long, or gets longer when it was already.
+func notTooLong(name string, v, was any) error {
+	now, _ := v.([]any)
+	had, _ := was.([]any)
+	if len(now) > max(mostRows, len(had)) {
+		return problem{Status: 400, Code: "TOO_MANY_ROWS", Message: name + " has at most " + strconv.Itoa(mostRows) + " rows"}
+	}
+	return nil
+}
+
 // fillIn takes the answers that were sent. Those that are not sent stay, and
 // null takes one away. Only names that are the applicant's to fill in are
 // looked at when strict; GovStack's API keeps others as they came.
 func (a *application) fillIn(values map[string]any, strict bool) error {
-	may := map[string]bool{}
-	for _, c := range a.service.Screens {
-		each(c.Elements, func(e *Element) {
-			_, claimed := a.Claims[e.Claim]
-			may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed)
-		})
-	}
+	may := a.fillable()
 	known := a.service.fields()
 	for name, v := range values {
 		if !may[name] {
@@ -335,6 +444,11 @@ func (a *application) fillIn(values map[string]any, strict bool) error {
 			}
 			if !identifier.MatchString(name) {
 				return invalid(name + " is not a name")
+			}
+		}
+		if known[name] != nil {
+			if err := notTooLong(name, v, a.Values[name]); err != nil {
+				return err
 			}
 		}
 		if v == nil {

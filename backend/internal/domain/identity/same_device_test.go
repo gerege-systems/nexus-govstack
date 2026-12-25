@@ -62,7 +62,7 @@ func TestALinkStartSendsTheReturnOnlyUnderV3Links(t *testing.T) {
 		sent := "unset"
 		h := &Handlers{
 			eidSvc: eid.NewEIDServiceWith(callbackRP{callback: &sent}, coreeid.VerifyEnforce).UseDeviceLinkMode(tc.mode),
-			flows:  newFakeFlows(), pushLocal: newPushLimiter(),
+			flows:  newFakeFlows(), pushLocal: newPushLimiter(), signIns: freshSignIn{},
 		}
 		w := httptest.NewRecorder()
 		h.HandleLinkEIDStart(w, linkRequest("/api/v1/me/identities/eid/start", tc.body))
@@ -104,7 +104,7 @@ func TestALinkReturnMustCarryTheApprovalsVerifier(t *testing.T) {
 	const verifier = "dGhlLXZlcmlmaWVyLXRoZS1waG9uZS1nZW5lcmF0ZWQt"
 	sum := sha256.Sum256([]byte(verifier))
 	flows := newFakeFlows()
-	h := &Handlers{eidSvc: eid.NewEIDServiceWith(challengeRP{userChallenge: base64.RawURLEncoding.EncodeToString(sum[:])}, coreeid.VerifyEnforce), flows: flows}
+	h := &Handlers{eidSvc: eid.NewEIDServiceWith(challengeRP{userChallenge: base64.RawURLEncoding.EncodeToString(sum[:])}, coreeid.VerifyEnforce), flows: flows, signIns: freshSignIn{}}
 	token, _ := flows.Open(context.Background(), linkFlowKey("s1"))
 	finish := func(extra string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()

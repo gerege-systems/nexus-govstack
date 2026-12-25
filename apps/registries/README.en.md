@@ -58,14 +58,17 @@ curl -X POST https://registries.example.mn/v1/databases/births/publish -H "Autho
 - A trigger works when a record is written: it sets a value, adds a prefix or suffix, or
   changes the case, if its conditions hold. JavaScript is not run.
 - `link` ties a field to a unique field of another database, and says what happens when that
-  record is deleted: `restrict`, `cascade` or `orphan`.
+  record is deleted: `restrict`, `cascade` or `orphan`. A link tells whether a value is there. So
+  into a database that you do not manage it needs `data-exists`, with that field in full and no
+  filter. It is asked when the version is published, and holds after the grant is withdrawn.
 - The schema is read and written as JSON or YAML (`?format=yaml`), so one register's can be the
   start of another.
 
 Publishing makes a version: 1.0, 1.1, and 2.0 when something would break for those who use it.
 `GET …/changes` says what breaks beforehand, and publishing then wants `"acceptBreaking": true`.
 A field keeps its id when it gets another name, so the same records are read and written
-through every version. A version can be switched off, or deleted with its services.
+through every version. A field that a newer version marks as personal or secret is so in the
+older ones too. A version can be switched off, or deleted with its services.
 
 ## Who may do what
 
@@ -78,11 +81,14 @@ curl -X PUT "https://registries.example.mn/v1/databases/births/grants/client:$CL
 ```
 
 The clinic now finds births from 2026 on, three fields of them, and the mother as `••••01`.
+In `services`, `*` stands for all of them, now and later. The database itself (its rights, its
+key, its schema) is ruled by whoever was given `manage`, which is not in `*`.
 Besides `client:<id of a key>`, a grant can be for:
 
 - `people`: whoever signed in with Identity. With `"own": true`, only the records about themselves.
 - `anyone`: also without a key. Only to read, only in a database whose `classification` is
-  `open`, and never personal data or secrets.
+  `open`, and never personal data or secrets. Together they have as many requests a minute as one
+  key has, for each open database apart, and so has each link that is shared.
 
 A service can be limited in the same way, hidden or deleted, and more can be made from the
 sixteen that a database has (`PUT …/services/{name}`).
@@ -134,12 +140,14 @@ there, and who used it, stays, and the chain still holds.
 - Import: JSON, CSV or XLSX, at most 10 000 records and 10 MB. All of them or none, and
   `dryRun` only checks. The old `.xls` is not read.
 - Export: what a list would show, as JSON, CSV or XLSX, at most 50 000 records.
-- Files: `POST …/files`, then `{"$documentId": …}` in the record's field.
+- Files: `POST …/files`, then `{"$documentId": …}` in the record's field. Send both with the
+  person's token, or both without it: what one sent, another cannot put in a record.
 - A link shows chosen fields of one record without a key, for at most 90 days, if the database
   has `sharing`. Secret fields cannot be shared.
 - An automation looks every so often (10 seconds or more) for records for which its conditions
   hold, and sends each to another database here or to an https address, field by field. What
-  the other side answers can be written back. After ten failures a record is left alone.
+  the other side answers can be written back. After ten failures a record is left alone. It works
+  for whoever saved it, and stops when that key is revoked, until another one saves it again.
 
 ## What it keeps
 

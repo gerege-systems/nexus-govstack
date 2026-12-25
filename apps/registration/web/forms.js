@@ -256,7 +256,13 @@ function elementPanel(d, e, own, column = false) {
         h('summary', {}, 'Утга хаанаас ирэх'),
         b.formula('Томьёогоор тооцно', 'formula', 'Бичвэл хүн бөглөхгүй.'),
         b.formula('Анхны утга', 'default'),
-        !own && !column && b.line('Нэвтрэлтийн мэдээллээс', 'claim', 'Жишээ нь name, email, phone_number. Иргэн өөрчилж чадахгүй.'),
+        !own &&
+          !column &&
+          b.line(
+            'Нэвтрэлтийн мэдээллээс',
+            'claim',
+            'Жишээ нь name, birthdate. Иргэн өөрчилж чадахгүй, порталд ирээгүй бол гараар ч бөглөхгүй. Өөрчилж болох бол анхны утганд applicant.email гэх мэтээр бичнэ.',
+          ),
         !column && b.tick('Зөвхөн үйлдэл бөглөнө', 'readOnly'),
         !column && b.tick('QR кодоос уншуулж болно', 'scan'),
         !column && b.pick('Өөрчлөгдөхөд хийх үйлдэл', 'action', actions),

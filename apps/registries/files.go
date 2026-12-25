@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"mime"
@@ -16,6 +17,15 @@ import (
 const maxFile = 10 << 20
 
 func fileAbout(id int64) string { return "file:" + strconv.FormatInt(id, 10) }
+
+// sender is who a file belongs to until a record has it: the system, or the
+// person who is there with it.
+func (g *registries) sender(u *use) string {
+	if u.person == "" {
+		return u.actor
+	}
+	return u.actor + "/" + hex.EncodeToString(g.ownerPrint(u.person))
+}
 
 // upload keeps a file until a record has it. It belongs to whoever sent it
 // until then.
@@ -40,7 +50,7 @@ func (g *registries) upload(u *use) (any, error) {
 	// Its number is part of how it is sealed, so it comes first.
 	var id int64
 	if err := u.tx.QueryRow(u.Context(), `INSERT INTO files (database_id, name, type, size, sealed, created_by) VALUES ($1, $2, $3, $4, '', $5) RETURNING id`,
-		u.d.ID, body.Name, kind, len(body.Content), u.actor).Scan(&id); err != nil {
+		u.d.ID, body.Name, kind, len(body.Content), g.sender(u)).Scan(&id); err != nil {
 		return nil, err
 	}
 	if _, err := u.tx.Exec(u.Context(), `UPDATE files SET sealed = $2 WHERE id = $1`, id, g.Seal(body.Content, fileAbout(id))); err != nil {
@@ -98,8 +108,10 @@ func (g *registries) attach(u *use, record string, after doc) error {
 		id := fileID(file)
 		var name, kind string
 		var size int64
-		err := u.tx.QueryRow(u.Context(), `SELECT name, type, size FROM files WHERE id = $1 AND database_id = $2 AND (record_id::text = $3 OR record_id IS NULL AND created_by = $4)`,
-			id, u.d.ID, record, u.actor).Scan(&name, &kind, &size)
+		// A system can also write what a person sent by it.
+		err := u.tx.QueryRow(u.Context(), `SELECT name, type, size FROM files WHERE id = $1 AND database_id = $2
+			AND (record_id::text = $3 OR record_id IS NULL AND (created_by = $4 OR starts_with(created_by, $4 || '/')))`,
+			id, u.d.ID, record, g.sender(u)).Scan(&name, &kind, &size)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, invalid("there is no file " + strconv.FormatInt(id, 10) + " that you sent for this record")
 		}

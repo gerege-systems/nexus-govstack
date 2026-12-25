@@ -167,6 +167,30 @@ LibreChat-аас авсан функц бүрийг хамгаалалтын ш�
 snapshot-д tool-ын олсон мэдээлэл орно (UI-д анхааруулсан); embed host-ыг frame хийх боломжгүй
 (`X-Frame-Options: DENY`) — ажиллуулах үед `frame-ancestors` allowlist хэрэгтэй.
 
+## Бүх блокийн шалгалт (2026-12-25)
+
+Платформ болон блокуудыг зургаан чиглэлээр дахин бүтнээр нь уншиж, алдаа бүрийг засахаас өмнө
+тестээр баталсан. Ажиллуулж байгаа хүнд мэдрэгдэх өөрчлөлт [өөрчлөлтийн түүхэнд](../CHANGELOG.md)
+бий. Түүнээс хойш мөрдөгдөх зүйл:
+
+| Хаана | Хамгаалалт | Тест |
+| --- | --- | --- |
+| Нэвтрэх арга | Холбох, салгахад сүүлийн 10 минутын нэвтрэлт, factor-той данс бол түүгээрээ (`identity/ways_in.go`) | `ways_in_db_test.go` |
+| SSO данс | Зөвхөн provider баталгаажуулсан хаяг дансных болно; платформын зохиосон хаягаар хэнийг ч данстай холбохгүй | `sso_provision_db_test.go` |
+| Багц (package) | Эрт ирсэн, давхардсан header болон trailer платформын header-ийг хүчингүй болгохгүй | `packages_proxy_test.go` |
+| Эрх (permission) | Нэг эрх нэг аппынх; гаднын апп платформын эрхийг зарлаж чадахгүй | `contract_test.go`, `upgrade_choices_db_test.go` |
+| Load shedder | Нэг хаягаас body нь ирж дуусаагүй хүсэлт 100 хүртэл (`security/unfinished.go`) | `timeouts_test.go` |
+| Connector | Өгөгдөл өөр connector руу гарахаас өмнө асуудаг дүрэм харилцааг бүхэлд нь хамарна | `crossing_test.go` |
+| Identity, E-Signature | Хүсэлтийг утас дуугарахаас өмнө, нэг хүнд нэг нэгээр нь тоолно | `TestAsksAtTheSameTimeAreCounted` |
+| Registries | Далдлалт бүлэг доторх бүхнийг, хувийн мэдээллийн тэмдэг бүх хувилбарыг хамарна | `TestAMaskedGroupIsNotSearched`, `TestWhatBecamePersonalIsSoInEveryVersion` |
+| Registration | Гэрчилгээ хураамжаа хүлээнэ; иргэн зөвхөн өөрөөс нь шаардсан баримтыг өгнө | `TestACertificateIsHandedOverWhenItIsPaidFor`, `TestWhatTheOfficeAddsIsNotTheApplicantsToGive` |
+| Workflow, Messaging | Унасан, panic болсон ажлыг хойшлуулж, бусдыг хүлээлгэхгүй | `TestWhatPanicsDoesNotKeepTheOthersWaiting` |
+| Consent | Мартахад хуучин зөвшөөрөл дахин хүчинтэй болохгүй; гарын үсэгтэй зөвшөөрөл нэг л удаа тооцогдоно | `TestForgettingBringsNoOlderConsentIntoForce` |
+
+Мэдсээр үлдээсэн: Workflow-ийн скриптийн нэг дотоод алхам (асар том жагсаалт, маш гүн бүтэц) их
+санах ой хэрэглэж чадсаар байгаа тул контейнерт нь хязгаар тавина; бүртгэл хоорондын нийтлэгдсэн
+холбоос цаад эрхийг нь хассаны дараа ч ажилласаар байна.
+
 ## Хийгдээгүй
 
 - **Хүний гүйцэтгэсэн pentest хийгдээгүй.** Дээрх бүх зүйл код болон автомат тест юм.

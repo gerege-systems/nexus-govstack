@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/digitorus/timestamp"
+	"github.com/gerege-systems/eid-mongolia-sdk-go"
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
 	"golang.org/x/crypto/ocsp"
 )
@@ -127,7 +128,7 @@ type testState struct {
 func (p *testProvider) begin(s testState) (begun, error) {
 	s.At = time.Now().Add(p.delay)
 	state, err := json.Marshal(s)
-	return begun{state: state, code: "4722", expires: time.Now().Add(5 * time.Minute)}, err
+	return begun{state: state, code: "47222", expires: time.Now().Add(eid.DefaultSignSessionTTL)}, err
 }
 
 // choose knows everybody but those whose number ends in 000.

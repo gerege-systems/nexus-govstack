@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -8,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // /auth/eid/poll blocks for eid.PollWindow while the citizen decides. A write
@@ -138,4 +142,49 @@ func TestTheAssistantGivesUpBeforeTheWriteDeadline(t *testing.T) {
 		t.Fatalf("ai.RequestTimeout %s leaves %s before writeTimeout %s; a slow model would be cut off unanswered instead of refused",
 			ai.RequestTimeout, margin, writeTimeout)
 	}
+}
+
+// A request whose body never finishes arriving is held until readTimeout, and
+// the load shedder counts it all that while. One address cannot fill the shedder
+// with them and shut everybody else out: not with the two anonymous forms that
+// a browser posts from another site, nor inside the budget that apps have for
+// asking about tokens.
+func TestUnfinishedFormsFromOneAddressLeaveRoomForEveryoneElse(t *testing.T) {
+	srv := httptest.NewUnstartedServer(routerUnderTest(t).(http.Handler))
+	srv.Config.ReadTimeout, srv.Config.ReadHeaderTimeout, srv.Config.WriteTimeout = readTimeout, readHeaderTimeout, writeTimeout
+	srv.Start()
+	defer srv.Close()
+
+	const sent = 400
+	before := inFlight(t)
+	for _, path := range []string{"/oauth2/logout", "/api/v1/auth/apple/callback", "/oauth2/introspect"} {
+		for range sent {
+			conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+			if err != nil {
+				t.Fatalf("dial: %v", err)
+			}
+			defer func() { _ = conn.Close() }()
+			_, _ = fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 10\r\n\r\na", path)
+		}
+	}
+	time.Sleep(500 * time.Millisecond)
+	if held := inFlight(t) - before; held > security.UnfinishedBodiesPerIP {
+		t.Errorf("%d of %d unfinished forms from one address are held, out of the thousand requests a replica serves at once", held, 3*sent)
+	}
+}
+
+// inFlight is how many requests the load shedder counts now.
+func inFlight(t *testing.T) int {
+	t.Helper()
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, family := range families {
+		if family.GetName() == "resilience_in_flight_requests" {
+			return int(family.GetMetric()[0].GetGauge().GetValue())
+		}
+	}
+	t.Fatal("the load shedder's gauge is gone")
+	return 0
 }

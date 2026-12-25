@@ -163,6 +163,10 @@ func (s *Service) checkRedirect(raw, clientType string) error {
 			return nil
 		}
 		return insecure(raw)
+	case "javascript", "data", "vbscript":
+		// Not an application's scheme: the browser would run the address, on
+		// the consent page's origin, instead of leaving for it.
+		return runsInBrowser(raw)
 	default:
 		// Custom schemes (com.example.app:/callback) are how a mobile app
 		// receives a redirect, and are meaningful only for public clients.

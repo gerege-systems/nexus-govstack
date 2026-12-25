@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +16,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -403,6 +407,16 @@ func TestAPersonSignsInAndChoosesWhatTheClientGets(t *testing.T) {
 	w.Do(401, "GET", "/oidc/userinfo", tokens.text("access_token"), "")
 }
 
+func TestACodeAskedForWithoutAChallengeTakesNoVerifier(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	code := w.signIn(person, nil, nil).Get("code")
+	if got := w.exchange(400, code, url.Values{"code_verifier": {strings.Repeat("v", 43)}}).text("error"); got != "invalid_transaction" {
+		t.Errorf("got %s", got)
+	}
+	w.exchange(200, code, nil) // and a service without PKCE goes on as before
+}
+
 func TestAnotherRelyingPartyKnowsThePersonByAnotherName(t *testing.T) {
 	w := newWorld(t)
 	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
@@ -462,6 +476,21 @@ func TestTheNumberIsGivenOnlyWithItsScopes(t *testing.T) {
 	}
 	_, other := w.Key(permVerify)
 	w.Do(403, "POST", "/oauth/introspect", other, "")
+}
+
+func TestAnInactiveClientsTokenIsNotActive(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	access := w.exchange(200, w.signIn(person, nil, url.Values{"scope": {"openid esignature"}}).Get("code"), nil).text("access_token")
+	w.govstack("", "PUT", "/client-mgmt/oidc-client/service", w.profile(fields{"status": "inactive"}))
+	w.Do(401, "GET", "/oidc/userinfo", access, "")
+	if a := w.introspect(access); a.get("active") != false || a.get("individual_id") != nil {
+		t.Errorf("introspection says %v", a.v)
+	}
+	w.govstack("", "PUT", "/client-mgmt/oidc-client/service", w.profile(fields{"status": "active"}))
+	if a := w.introspect(access); a.get("active") != true {
+		t.Errorf("of a client put back: %v", a.v)
+	}
 }
 
 func TestAuthorizeSendsNobodyToAnAddressThatIsNotTheClients(t *testing.T) {
@@ -582,6 +611,264 @@ func TestNobodyLearnsWhoIsRegistered(t *testing.T) {
 		b.post(200, "/authorize/start", fields{"individualId": person})
 	}
 	b.post(429, "/authorize/start", fields{"individualId": person})
+}
+
+func (w *world) count(sql string, args ...any) (n int) {
+	w.t.Helper()
+	if err := w.DB().QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+func TestStartingOverDoesNotRingThePhoneMoreOften(t *testing.T) {
+	w := newWorld(t)
+	w.provider.says = waiting
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	for n := range asksInTenMinutes + 2 {
+		_, b := w.visit(200, nil)
+		status := 200
+		if n >= asksInTenMinutes {
+			status = 429
+		}
+		b.post(status, "/authorize/start", fields{"individualId": person})
+		if to := b.post(200, "/authorize/consent", fields{"accept": false}).text("goto"); !strings.Contains(to, "error=access_denied") {
+			t.Errorf("sent to %s", to)
+		}
+		b.post(404, "/authorize/consent", fields{"accept": false})
+	}
+	// Nor does the end of the page's quarter of an hour.
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_, b := w.visit(200, nil)
+	b.post(429, "/authorize/start", fields{"individualId": person})
+	if w.provider.asks != asksInTenMinutes {
+		t.Errorf("the phone rang %d times", w.provider.asks)
+	}
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '11 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(`SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM attempts)`); n != 0 {
+		t.Errorf("%d rows are kept for ever", n)
+	}
+}
+
+// ringing is a provider that takes its time to reach a phone.
+type ringing struct {
+	*scripted
+	rang  atomic.Int32
+	while func(context.Context) error // what happens meanwhile
+}
+
+func (p *ringing) ring(ctx context.Context) error {
+	p.rang.Add(1)
+	if p.while != nil {
+		return p.while(ctx)
+	}
+	time.Sleep(100 * time.Millisecond)
+	return nil
+}
+
+func (p *ringing) ask(ctx context.Context, id, _ string) (begun, error) {
+	return p.begin(id), p.ring(ctx)
+}
+
+func (p *ringing) answer(ctx context.Context, _, _ string, _ challenge) (*evidence, error) {
+	if err := p.ring(ctx); err != nil {
+		return nil, err
+	}
+	return nil, errNotProven
+}
+
+// send is for requests at the same time, which must not end the test themselves.
+func (b *browser) send(ctx context.Context, path, body string) int {
+	req := httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(body))
+	req.Header.Set(headerXSRF, "1")
+	for _, c := range b.cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	b.Router.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func onThePage(b *browser) (path, body string) {
+	return "/authorize/start", `{"transactionId":"` + b.id + `","individualId":"` + person + `"}`
+}
+
+func byTheWallet(b *browser) (path, body string) {
+	_, linkedID := b.wallet(b)
+	return "/linked-authorization/authenticate", `{"requestTime":"2026-12-22T09:00:00Z","request":{"linkedTransactionId":"` + linkedID +
+		`","individualId":"` + person + `","challengeList":[{"authFactorType":"WLA"}]}}`
+}
+
+func TestAsksAtTheSameTimeAreCounted(t *testing.T) {
+	for name, way := range map[string]func(*browser) (string, string){"on the page": onThePage, "by the wallet": byTheWallet} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			p := &ringing{scripted: w.provider}
+			w.i.provider = p
+			w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+			var all sync.WaitGroup
+			for range 3 * asksInTenMinutes {
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				all.Go(func() { b.send(context.Background(), path, body) })
+			}
+			all.Wait()
+			if n := p.rang.Load(); n != asksInTenMinutes {
+				t.Errorf("the phone rang %d times", n)
+			}
+		})
+	}
+	t.Run("of one page", func(t *testing.T) {
+		w := newWorld(t)
+		w.i.provider = &ringing{scripted: w.provider}
+		w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+		_, b := w.visit(200, nil)
+		var all sync.WaitGroup
+		for n := range 3 * attemptsOnPage {
+			all.Go(func() {
+				b.send(context.Background(), "/authorize/start", fmt.Sprintf(`{"transactionId":"%s","individualId":"1000000001%02d"}`, b.id, n))
+			})
+		}
+		all.Wait()
+		if n := w.count(`SELECT count(*) FROM attempts`); n != attemptsOnPage {
+			t.Errorf("one page asked %d times", n)
+		}
+	})
+}
+
+func TestAProvidersOutageIsNotCounted(t *testing.T) {
+	for name, way := range map[string]func(*browser) (string, string){"on the page": onThePage, "by the wallet": byTheWallet} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			p := &ringing{scripted: w.provider, while: func(context.Context) error {
+				if n := w.DB().Stat().AcquiredConns(); n != 0 {
+					t.Errorf("%d connections wait for the provider", n)
+				}
+				return errors.New("eidmongolia.mn is down")
+			}}
+			w.i.provider = p
+			w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+			for range asksInTenMinutes + 1 {
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				if code := b.send(context.Background(), path, body); code != 500 {
+					t.Errorf("answered %d", code)
+				}
+				if s := b.post(200, "/authorize/status", fields{}).text("status"); s != "none" && s != "waiting" {
+					t.Errorf("the page says %s", s)
+				}
+			}
+			if n := w.count(`SELECT count(*) FROM attempts WHERE target_print IS NOT NULL`); n != 0 {
+				t.Errorf("%d asks were counted", n)
+			}
+
+			// But whoever goes away while the phone rings has rung it.
+			for range asksInTenMinutes + 1 {
+				ctx, leave := context.WithCancel(context.Background())
+				p.while = func(ctx context.Context) error { leave(); return ctx.Err() }
+				_, b := w.visit(200, nil)
+				path, body := way(b)
+				b.send(ctx, path, body)
+			}
+			if n := p.rang.Load(); n != asksInTenMinutes+1+asksInTenMinutes {
+				t.Errorf("the provider was asked %d times", n)
+			}
+		})
+	}
+}
+
+func TestNothingIsKeptOfThePersonAfterARefusal(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	kept := func() int { return w.count(`SELECT count(attributes) + count(provider_state) FROM attempts`) }
+	_, b := w.visit(200, nil)
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	b.post(200, "/authorize/status", fields{})
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	if kept() != 2 {
+		t.Fatalf("the page has %d", kept())
+	}
+	b.post(200, "/authorize/consent", fields{"accept": false})
+	if n := kept(); n != 0 {
+		t.Errorf("after a refusal %d are kept", n)
+	}
+	// And when the person just goes away.
+	_, b = w.visit(200, nil)
+	b.post(200, "/authorize/start", fields{"individualId": person})
+	b.post(200, "/authorize/status", fields{})
+	if _, err := w.DB().Exec(context.Background(), `UPDATE transactions SET expires_at = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.i.clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := kept(); n != 0 {
+		t.Errorf("after the page's time %d are kept", n)
+	}
+}
+
+func TestTheLimitTellsNobodyWhoIsRegistered(t *testing.T) {
+	w := newWorld(t)
+	v := "/verifications/" + w.verify(person).text("id")
+	for _, name := range []string{"phone:99112233", "email:soril@example.mn"} {
+		w.do(201, "POST", v+"/aliases", fields{"alias": name})
+	}
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	w.provider.says, w.provider.asks = waiting, 0
+	ask := func(status int, name string) {
+		t.Helper()
+		_, b := w.visit(200, nil)
+		if s := b.post(status, "/authorize/start", fields{"individualId": name}); status == 200 && (s.text("status") != "waiting" || len(s.text("code")) != 5) {
+			t.Errorf("for %q the page has %v", name, s.v)
+		}
+	}
+	for _, name := range []string{"phone:99112233", "phone:88112233"} { // theirs, and nobody's
+		for n := range asksInTenMinutes {
+			ask(200, []string{name, " " + name, strings.ToUpper(name)}[n%3])
+		}
+		ask(429, name)
+	}
+	// Nor does it say that two names are one person's. The phone is left alone.
+	for _, name := range []string{"email:soril@example.mn", "email:other@example.mn", person} {
+		for range asksInTenMinutes {
+			ask(200, name)
+		}
+		ask(429, name)
+	}
+	if w.provider.asks != asksInTenMinutes {
+		t.Errorf("the phone rang %d times", w.provider.asks)
+	}
+	// By the wallet's way a try that is not made looks like one that failed.
+	w.exec(`UPDATE attempts SET created_at = now() - interval '11 minutes' WHERE asked_print = $1`, w.i.print("national", "email:soril@example.mn"))
+	for _, name := range []string{"email:soril@example.mn", "email:nobody@example.mn"} {
+		_, b := w.visit(200, nil)
+		_, linkedID := w.wallet(b)
+		for n := range triesInAll + 1 {
+			want := "auth_failed"
+			if n == triesInAll {
+				want = "invalid_transaction_id"
+			}
+			w.govstack(want, "POST", "/linked-authorization/authenticate", fields{"linkedTransactionId": linkedID, "individualId": name,
+				"challengeList": []fields{{"authFactorType": "PIN", "challenge": "password"}}})
+		}
+	}
+}
+
+func (w *world) exec(sql string, args ...any) {
+	w.t.Helper()
+	if _, err := w.DB().Exec(context.Background(), sql, args...); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 func (w *world) wallet(b *browser) (code, linkedID string) {

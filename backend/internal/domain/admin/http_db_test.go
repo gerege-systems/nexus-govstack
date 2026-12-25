@@ -10,8 +10,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/admin"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/me"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
@@ -361,6 +364,20 @@ func TestSuspendingAWorkspaceStopsEveryoneInIt(t *testing.T) {
 	}
 	inside, elsewhere := f.session(t, member, team), f.session(t, member, "")
 	path := "/api/v1/admin/workspaces/" + team + "/suspension"
+	// An application let in, which has yet to exchange the code it was sent.
+	client := "app_suspended_" + team
+	if _, err := f.owner.Exec(ctx,
+		`INSERT INTO workspace.oauth2_clients (workspace_id, client_id, client_name, client_type)
+		 VALUES ($1::uuid, $2, 'Suspended', 'public')`, team, client); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.owner.Exec(ctx,
+		`INSERT INTO workspace.oauth2_authorization_codes
+		        (code_hash, client_id, workspace_id, user_id, redirect_uri, code_challenge, expires_at)
+		 VALUES (encode(sha256($1::bytea), 'hex'), $2, $3::uuid, $4::uuid, 'https://client.test/cb', 'x', NOW() + INTERVAL '5 minutes')`,
+		[]byte(client), client, team, member); err != nil {
+		t.Fatal(err)
+	}
 
 	refused(t, f.do(t, f.admin, staleToken, http.MethodPost, path, `{"reason":" "}`),
 		http.StatusBadRequest, admin.CodeReasonRequired, "a suspension without a reason")
@@ -379,6 +396,11 @@ func TestSuspendingAWorkspaceStopsEveryoneInIt(t *testing.T) {
 	if !f.revoked(t, inside) || f.revoked(t, elsewhere) {
 		t.Fatal("the session in the workspace must end, and the member's session elsewhere must not")
 	}
+	var codes int
+	if err := f.owner.QueryRow(ctx,
+		`SELECT count(*) FROM workspace.oauth2_authorization_codes WHERE client_id = $1`, client).Scan(&codes); err != nil || codes != 0 {
+		t.Fatalf("%d codes can still be exchanged for tokens in the workspace, %v", codes, err)
+	}
 	if len(f.forgotten) != 1 || f.forgotten[0] != team || f.audited(t, f.admin, "admin.workspace.suspended", team) != 1 {
 		t.Fatalf("the suspension must reach every replica and the trail: forgotten %v", f.forgotten)
 	}
@@ -396,6 +418,72 @@ func TestSuspendingAWorkspaceStopsEveryoneInIt(t *testing.T) {
 	}
 	refused(t, f.do(t, f.admin, freshToken, http.MethodDelete, path, ""),
 		http.StatusConflict, admin.CodeBeingDeleted, "reopening a workspace being deleted")
+}
+
+// A founder may delete a suspended team and an administrator suspend one being
+// deleted, but taking the deletion back never lifts the suspension: only an
+// administrator does, and the team then waits as its founder left it.
+func TestAFounderCannotLiftASuspension(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	founder := f.idOf(t, user(t, f.owner))
+	founders := me.New(testutil.AppPool(t))
+	for _, suspendedFirst := range []bool{true, false} {
+		var team string
+		if err := f.owner.QueryRow(ctx, `SELECT registry.create_team($1::uuid, 'Suspended')::text`, founder).Scan(&team); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = f.owner.Exec(ctx, `DELETE FROM registry.workspaces WHERE id = $1::uuid`, team) })
+		path := "/api/v1/admin/workspaces/" + team + "/suspension"
+		steps := []func(){
+			func() {
+				if rec := f.do(t, f.admin, staleToken, http.MethodPost, path, `{"reason":"phishing"}`); rec.Code != http.StatusNoContent {
+					t.Fatalf("the suspension answered %d: %s", rec.Code, rec.Body.String())
+				}
+			},
+			func() {
+				if _, err := founders.DeleteWorkspace(ctx, founder, team); err != nil {
+					t.Fatalf("the founder could not delete: %v", err)
+				}
+			},
+		}
+		if !suspendedFirst {
+			slices.Reverse(steps)
+		}
+		for _, step := range steps {
+			step()
+		}
+
+		if err := founders.RestoreWorkspace(ctx, founder, team); !errors.Is(err, me.ErrNotFounder) {
+			t.Errorf("suspended first %v: the founder's restore answered %v, want a refusal", suspendedFirst, err)
+		}
+		state := func() (closed bool, reason string) {
+			t.Helper()
+			if err := f.owner.QueryRow(ctx,
+				`SELECT suspended_at IS NOT NULL, suspension_reason FROM registry.workspaces WHERE id = $1::uuid`, team).Scan(&closed, &reason); err != nil {
+				t.Fatal(err)
+			}
+			return closed, reason
+		}
+		if closed, reason := state(); !closed || reason != "phishing" || f.audited(t, f.admin, "admin.workspace.suspended", team) != 1 {
+			t.Errorf("suspended first %v: the suspension is gone: closed %v, reason %q", suspendedFirst, closed, reason)
+		}
+
+		if rec := f.do(t, f.admin, freshToken, http.MethodDelete, path, ""); rec.Code != http.StatusNoContent {
+			t.Fatalf("lifting the suspension answered %d: %s", rec.Code, rec.Body.String())
+		}
+		if closed, _ := state(); !closed {
+			t.Errorf("suspended first %v: lifting the suspension cancelled the founder's deletion", suspendedFirst)
+		}
+		refused(t, f.do(t, f.admin, freshToken, http.MethodDelete, path, ""),
+			http.StatusConflict, admin.CodeBeingDeleted, "reopening a team its founder is deleting")
+		if err := founders.RestoreWorkspace(ctx, founder, team); err != nil {
+			t.Errorf("suspended first %v: the founder could not take their own deletion back: %v", suspendedFirst, err)
+		}
+		if closed, _ := state(); closed {
+			t.Errorf("suspended first %v: the restored team is still closed", suspendedFirst)
+		}
+	}
 }
 
 // Locking an account ends everything it holds; the administrator cannot lock

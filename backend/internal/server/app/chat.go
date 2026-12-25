@@ -25,13 +25,7 @@ func (a assistant) Answer(r *http.Request, ask chat.Ask, progress func(chat.Prog
 	for _, p := range ask.Pictures {
 		req.Images = append(req.Images, ai.Audio{Mime: p.Mime, Data: p.Data})
 	}
-	for _, t := range ask.History {
-		role := t.Role
-		if role == "assistant" {
-			role = "model"
-		}
-		req.History = append(req.History, ai.ChatMessage{Role: role, Text: t.Text})
-	}
+	req.History = historyOf(ask.History)
 	if len(ask.Confirm) > 0 {
 		var pending ai.PendingCall
 		if err := json.Unmarshal(ask.Confirm, &pending); err != nil {
@@ -65,6 +59,19 @@ func (a assistant) Answer(r *http.Request, ask chat.Ask, progress func(chat.Prog
 		}
 	}
 	return reply, nil
+}
+
+// historyOf is a conversation's steps as the assistant takes them.
+func historyOf(turns []chat.Turn) []ai.ChatMessage {
+	var history []ai.ChatMessage
+	for _, t := range turns {
+		role := t.Role
+		if role == "assistant" {
+			role = "model"
+		}
+		history = append(history, ai.ChatMessage{Role: role, Text: t.Text, Tools: t.Tools})
+	}
+	return history
 }
 
 func (a assistant) Failure(ctx context.Context, err error) (int, string, string) {

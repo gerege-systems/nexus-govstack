@@ -125,8 +125,13 @@ func (h *Handlers) socialLinkStart(s federation.Social) http.HandlerFunc {
 			failSocialLink(w, r, next, "sso_required")
 			return
 		}
-		if _, err := h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r)); err != nil {
+		claims, err := h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r))
+		if err != nil {
 			failSocialLink(w, r, next, "session_expired")
+			return
+		}
+		if reason := h.linkRefusal(r, claims.UserID); reason != "" {
+			failSocialLink(w, r, next, reason)
 			return
 		}
 		beginOIDC(w, r, provider, s.Flow(), federation.Flow{Next: next, Link: true},
@@ -248,6 +253,10 @@ func (h *Handlers) linkSocialToCurrentAccount(w http.ResponseWriter, r *http.Req
 	claims, err := h.sessions.Resolve(r.Context(), auth.TokenFromRequest(r))
 	if err != nil {
 		failSocialLink(w, r, next, "session_expired")
+		return
+	}
+	if reason := h.linkRefusal(r, claims.UserID); reason != "" {
+		failSocialLink(w, r, next, reason)
 		return
 	}
 	// Refuse rather than move: see linkGoogleToCurrentAccount.

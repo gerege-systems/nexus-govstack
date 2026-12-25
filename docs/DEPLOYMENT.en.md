@@ -192,7 +192,7 @@ log. A revoked certificate is refused either way.
 `docker compose -f deploy/docker-compose.yml logs migrate backend`:
 
 ```
-migrate  | goose: successfully migrated database to version: 1
+migrate  | goose: successfully migrated database to version: 3
 migrate  | Migrations executed successfully!
 backend  | {"level":"INFO","msg":"dbguard: the database login role is unprivileged","role":"gerege_nexus_api"}
 backend  | {"level":"INFO","msg":"dbguard: row-level workspace isolation is active","role":"gerege_nexus_workspace"}

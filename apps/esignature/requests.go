@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"sync"
 	"time"
 
+	"github.com/gerege-systems/eid-mongolia-sdk-go"
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
@@ -85,6 +87,7 @@ type request struct {
 	finished               *time.Time
 	certificateID          string
 	orderSealed, state     []byte
+	unasked                bool // the phone is left alone, which nobody is told
 	order                  order
 }
 
@@ -139,63 +142,96 @@ func (e *esignature) start(ctx context.Context, c blocksdk.Client, q *request, k
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw) // never fails
 	q.id, q.client, q.clientName, q.status = hex.EncodeToString(raw), c.ID, c.Name, "waiting"
-
-	var used bool
-	if err := e.DB().QueryRow(ctx, `SELECT EXISTS (SELECT FROM requests WHERE client_id = $1 AND nonce = $2 AND nonce <> '' AND status IN ('waiting', 'signed'))`,
-		c.ID, q.nonce).Scan(&used); err != nil {
-		return err
-	}
-	if used {
-		return errNonceUsed
-	}
-	b := begun{code: fmt.Sprintf("%04d", (int(raw[0])<<8|int(raw[1]))%10000), expires: time.Now().Add(5 * time.Minute)}
+	// As eidmongolia.mn has them, for a request that is nobody's. The code is not
+	// made of the id, which the page is told too.
+	n, _ := rand.Int(rand.Reader, big.NewInt(100000)) // never fails
+	q.code, q.expires, q.created = fmt.Sprintf("%05d", n), time.Now().Add(eid.DefaultSignSessionTTL), time.Now().UTC()
+	// It is written down before the phone rings, so that many at once are no way
+	// around the limit. Until the phone has, it is nobody's, and just runs out if
+	// the block stops here.
 	q.step = "nobody"
-	p, work := progress{Holder: known}, document
-	person := e.print(first(q.order.Individual, "nobody "+q.order.Pseudonym))
-	var asked int
-	if err := e.DB().QueryRow(ctx, `SELECT count(*) FROM requests WHERE person_print = $1 AND status <> 'signed' AND created_at > now() - interval '10 minutes'`,
-		person).Scan(&asked); err != nil {
+	q.unasked = q.unasked || q.order.Individual == ""
+	if err := e.reserve(ctx, c, q); err != nil || q.unasked {
 		return err
 	}
-	if asked >= asksInTenMinutes {
-		return errAskedTooOften
+	// Whoever asked may go away, and the phone rings all the same.
+	ctx = context.WithoutCancel(ctx)
+	b, work, step := begun{}, document, "choose"
+	var err error
+	if known == nil {
+		b, err = e.provider.choose(ctx, q.order.Individual)
+	} else {
+		step = "sign"
+		b, work, err = e.ask(ctx, q, *known, document)
 	}
-	if q.order.Individual != "" {
-		var err error
-		if known == nil {
-			q.step = "choose"
-			b, err = e.provider.choose(ctx, q.order.Individual)
-		} else {
-			q.step = "sign"
-			b, work, err = e.ask(ctx, q, *known, document)
-		}
-		if err != nil {
+	if err != nil {
+		// Nobody was asked, so it does not count, and the nonce is free again.
+		_, gone := e.DB().Exec(ctx, `DELETE FROM requests WHERE id = $1`, q.id)
+		return errors.Join(err, gone)
+	}
+	state, err := e.sealJSON(progress{Provider: b.state, Holder: known}, "state:"+q.id)
+	if err != nil {
+		return err
+	}
+	q.step, q.code, q.expires = step, b.code, b.expires
+	return pgx.BeginFunc(ctx, e.DB(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE requests SET step = $2, code = $3, state_sealed = $4, work_sealed = $5, expires_at = $6, next_at = now() WHERE id = $1`,
+			q.id, q.step, q.code, state, e.sealed(work, "work:"+q.id), q.expires); err != nil {
 			return err
 		}
-	}
-	p.Provider = b.state
-	q.code, q.expires, q.created = b.code, b.expires, time.Now().UTC()
+		return audited(ctx, tx, c, q)
+	})
+}
+
+// reserve writes a request down, unless its nonce was used or the person was
+// asked too often.
+func (e *esignature) reserve(ctx context.Context, c blocksdk.Client, q *request) error {
 	order, err := e.sealJSON(q.order, "order:"+q.id)
 	if err != nil {
 		return err
 	}
-	state, err := e.sealJSON(p, "state:"+q.id)
+	state, err := e.sealJSON(progress{}, "state:"+q.id)
 	if err != nil {
 		return err
 	}
+	person := e.print(first(q.order.Individual, "nobody "+q.order.Pseudonym))
 	err = pgx.BeginFunc(ctx, e.DB(), func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO requests (id, client_id, client_name, kind, signature_type, person_print, step, code, nonce, order_sealed, state_sealed, work_sealed, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-			q.id, q.client, q.clientName, q.kind, q.signatureType, person, q.step, q.code, q.nonce, order, state, e.sealed(work, "work:"+q.id), q.expires); err != nil {
+		// One at a time for a person: each sees the asks before it.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(encode($1, 'hex'), 0))`, person); err != nil {
 			return err
 		}
-		return blocksdk.Audit(ctx, tx, blocksdk.Entry{Actor: c.Actor(), Action: q.kind + ".request", Target: "signature:" + q.id})
+		var used bool
+		var asked int
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM requests WHERE client_id = $1 AND nonce = $2 AND nonce <> '' AND status IN ('waiting', 'signed')),
+			(SELECT count(*) FROM requests WHERE person_print = $3 AND status <> 'signed' AND created_at > now() - interval '10 minutes')`,
+			c.ID, q.nonce, person).Scan(&used, &asked); err != nil {
+			return err
+		}
+		if used {
+			return errNonceUsed
+		}
+		if asked >= asksInTenMinutes {
+			return errAskedTooOften
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO requests (id, client_id, client_name, kind, signature_type, person_print, step, code, nonce, order_sealed, state_sealed, expires_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			q.id, q.client, q.clientName, q.kind, q.signatureType, person, q.step, q.code, q.nonce, order, state, q.expires); err != nil {
+			return err
+		}
+		if !q.unasked {
+			return nil // it is audited once it was made
+		}
+		return audited(ctx, tx, c, q)
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "requests_nonce" {
 		return errNonceUsed
 	}
 	return err
+}
+
+func audited(ctx context.Context, tx pgx.Tx, c blocksdk.Client, q *request) error {
+	return blocksdk.Audit(ctx, tx, blocksdk.Entry{Actor: c.Actor(), Action: q.kind + ".request", Target: "signature:" + q.id})
 }
 
 func (e *esignature) sealed(plain []byte, about string) []byte {
@@ -313,6 +349,13 @@ func (e *esignature) advance(ctx context.Context, q *request) error {
 	if q.kind == kindCertificate {
 		return e.next(ctx, q, "finish", q.code, p, nil, time.Now().Add(finishWithin))
 	}
+	why, err := e.endedHere(ctx, q, h)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return e.end(ctx, q, "failed", why, nil, nil)
+	}
 	if !q.fits(h) {
 		return e.end(ctx, q, "failed", "this person's key signs only SHA2-256", nil, nil)
 	}
@@ -365,6 +408,16 @@ func (e *esignature) finish(ctx context.Context, q *request) error {
 	certificate, err := x509.ParseCertificate(p.Holder.Certificate)
 	if err != nil {
 		return err
+	}
+	if q.kind != kindCertificate { // of which keepCertificate finds it
+		// Once more: the person may have ended it while the phone waited.
+		why, err := e.endedHere(ctx, q, p.Holder)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			return e.end(ctx, q, "failed", why, nil, nil)
+		}
 	}
 	if q.kind != kindDocument { // for documents the SDK asks
 		over, err := e.provider.revoked(ctx, certificate)

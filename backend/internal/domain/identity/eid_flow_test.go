@@ -102,7 +102,7 @@ func TestTheSignInPollRefusesAnUnverifiedIdentity(t *testing.T) {
 func TestLinkingRefusesAnUnverifiedIdentity(t *testing.T) {
 	t.Setenv("GEREGE_API_URL", "")
 	flows := newFakeFlows()
-	h := &Handlers{eidSvc: eid.NewEIDServiceWith(completeRP{verified: false}, coreeid.VerifyEnforce), flows: flows}
+	h := &Handlers{eidSvc: eid.NewEIDServiceWith(completeRP{verified: false}, coreeid.VerifyEnforce), flows: flows, signIns: freshSignIn{}}
 	// Under the link's key: a link finishes only what the link start began.
 	token, _ := flows.Open(context.Background(), linkFlowKey("s1"))
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/eid", strings.NewReader(`{"session_id":"s1","flow_token":"`+token+`"}`))
@@ -226,7 +226,7 @@ func TestAPollWithoutTheFlowNeverReachesTheCA(t *testing.T) {
 	t.Setenv("GEREGE_API_URL", "")
 	asked := 0
 	flows := newFakeFlows()
-	h := &Handlers{eidSvc: eid.NewEIDServiceWith(countingRP{asked: &asked}, coreeid.VerifyEnforce), flows: flows}
+	h := &Handlers{eidSvc: eid.NewEIDServiceWith(countingRP{asked: &asked}, coreeid.VerifyEnforce), flows: flows, signIns: freshSignIn{}}
 	token, _ := flows.Open(context.Background(), "s1")
 	for name, poll := range map[string]func(*http.Request){
 		"/auth/eid/poll": func(r *http.Request) { h.HandleEIDPoll(httptest.NewRecorder(), r) },

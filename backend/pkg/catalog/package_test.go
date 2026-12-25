@@ -8,6 +8,7 @@ package catalog_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
@@ -142,5 +143,34 @@ func TestAPackageServesPubliclyOnlyWhatItDeclares(t *testing.T) {
 		if err := catalog.ValidateManifest(bad, ""); err == nil {
 			t.Errorf("public path %q was accepted", path)
 		}
+	}
+}
+
+// The platform names a package's database roles and settings after its slug,
+// and no two packages may arrive at one name.
+func TestTwoPackagesNeverShareARoleOrASetting(t *testing.T) {
+	entry := func(slug string, config ...string) catalog.CatalogApp {
+		m := aPackage()
+		m.ID = "mn.example." + slug
+		spec := *m.Package
+		spec.Config = config
+		m.Package = &spec
+		return catalog.CatalogApp{ID: m.ID, Slug: slug, Version: m.Version, Manifest: m}
+	}
+	if err := catalog.ValidateCatalog([]catalog.CatalogApp{entry("foo", "KEY"), entry("foo-bar", "KEY"), entry("tenant")}, ""); err != nil {
+		t.Errorf("packages with names of their own were refused: %v", err)
+	}
+	for _, slug := range []string{"foo-tenant", "foo_tenant"} {
+		if err := catalog.ValidateCatalog([]catalog.CatalogApp{entry(slug)}, ""); err == nil || !strings.Contains(err.Error(), slug) {
+			t.Errorf("a package called %s was accepted, or refused without saying which: %v", slug, err)
+		}
+	}
+	if err := catalog.ValidateCatalog([]catalog.CatalogApp{entry("foo", "BAR_KEY"), entry("foo-bar", "KEY")}, ""); err == nil {
+		t.Error("two packages reading the one setting PKG_FOO_BAR_KEY were accepted")
+	}
+	// Only a package has a role: another kind of app may be called so.
+	external := aManifest()
+	if err := catalog.ValidateCatalog([]catalog.CatalogApp{{ID: external.ID, Slug: "foo-tenant", Version: external.Version, Manifest: external}}, ""); err != nil {
+		t.Errorf("an app that is no package was held to a package's names: %v", err)
 	}
 }

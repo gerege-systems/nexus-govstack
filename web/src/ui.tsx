@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { errorText, useT } from './lib/i18n';
 import { request } from './lib/api';
+import { needsSignIn, signInAgain } from './auth/again';
 
 /** The shared looks: one card, one list row and two buttons for the whole app. */
 export const card = 'space-y-3 rounded-3xl border border-line bg-card p-5';
@@ -18,14 +19,24 @@ export function useAct(keys: string[]) {
   });
 }
 
-/** Failure says what went wrong, in the reader's language; nothing when nothing did. */
+/**
+ * Failure says what went wrong, in the reader's language; nothing when nothing
+ * did. One that a new sign-in answers has the button for it.
+ */
 export function Failure({ error, className = 'text-sm' }: { error: unknown; className?: string }) {
   const t = useT();
   if (!error) return null;
   return (
-    <p role="alert" className={`${className} text-danger`}>
-      {errorText(t, error)}
-    </p>
+    <>
+      <p role="alert" className={`${className} text-danger`}>
+        {errorText(t, error)}
+      </p>
+      {needsSignIn((error as { code?: string }).code) && (
+        <button type="button" className={pill} onClick={() => void signInAgain()}>
+          {t('signin.again')}
+        </button>
+      )}
+    </>
   );
 }
 

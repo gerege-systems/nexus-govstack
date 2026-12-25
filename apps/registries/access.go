@@ -205,17 +205,36 @@ func (g *registries) route(permission string, h handler) http.HandlerFunc {
 		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		switch {
 		case key == "" && permission == permData && strings.HasPrefix(r.URL.Path, "/data/"):
-			if !g.Within(blocksdk.Client{ID: subjectAnyone}) {
-				blocksdk.TooMany(w)
+			// An open database has a limit of its own, so that one that is asked too
+			// much does not take the others with it.
+			anyone := request{r, w, caller{subject: subjectAnyone, actor: "anonymous", name: "Anonymous"}}
+			if !g.within(anyone, subjectAnyone, `SELECT d.id::text FROM databases d JOIN grants g ON g.database_id = d.id AND g.subject = 'anyone'
+				WHERE lower(d.code) = lower($1) AND d.deleted_at IS NULL AND d.classification = 'open'`, anyone.param("registryName")) {
 				return
 			}
-			g.answer(request{r, w, caller{subject: subjectAnyone, actor: "anonymous", name: "Anonymous"}}, h)
+			g.answer(anyone, h)
 		case byAdmin != nil && key != "" && !strings.HasPrefix(key, "blk_"):
 			byAdmin(w, r)
 		default:
 			byKey(w, r)
 		}
 	}
+}
+
+// within counts a request without a key in the limit of the one thing that it
+// asks for, which sql finds the id of, and answers it when that is over. What
+// is not there has one limit for all.
+func (g *registries) within(r request, kind, sql string, arg any) bool {
+	var id string
+	if err := g.DB().QueryRow(r.Context(), sql, arg).Scan(&id); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		blocksdk.Broken(r.w, r.Request, err)
+		return false
+	}
+	if !g.Within(blocksdk.Client{ID: kind + ":" + id}) {
+		blocksdk.TooMany(r.w)
+		return false
+	}
+	return true
 }
 
 func (c *caller) fill(r *http.Request) error {
@@ -325,7 +344,7 @@ func (s scope) of(group *Field, whole bool) *Field {
 			if !all {
 				continue
 			}
-			one.masked = true
+			one = *f.hidden()
 		case f.isGroup():
 			one = *s.of(f, all)
 			if len(one.Properties) == 0 {
@@ -341,6 +360,46 @@ func (s scope) of(group *Field, whole bool) *Field {
 			continue
 		}
 		out.Properties[name] = &one
+	}
+	return &out
+}
+
+// marked is a group of a version with what is known of its fields by now: what
+// was found to be personal or a secret later is so in the older versions too.
+func (d *database) marked(group *Field) *Field {
+	out := *group
+	out.Properties = map[string]*Field{}
+	for name, f := range group.Properties {
+		one := *f
+		if f.isGroup() {
+			one = *d.marked(f)
+		}
+		if f.Items != nil && f.Items.isGroup() {
+			one.Items = d.marked(f.Items)
+		}
+		if now, ok := d.fields[f.ID]; ok {
+			one.PersonalData = f.PersonalData || now.PersonalData
+			one.PersonalDataID = f.PersonalDataID || now.PersonalDataID
+			one.Secret = f.Secret || now.Secret
+		}
+		out.Properties[name] = &one
+	}
+	return &out
+}
+
+// hidden is a masked field. What is in it is masked too, so that nobody
+// searches or orders by it.
+func (f *Field) hidden() *Field {
+	out := *f
+	out.masked = true
+	if f.Properties != nil {
+		out.Properties = map[string]*Field{}
+		for name, one := range f.Properties {
+			out.Properties[name] = one.hidden()
+		}
+	}
+	if f.Items != nil {
+		out.Items = f.Items.hidden()
 	}
 	return &out
 }
@@ -435,7 +494,8 @@ func scanGrant(row pgx.CollectableRow) (grant, error) {
 
 const (
 	grantColumns = `subject, services, own, fields, masked, filter`
-	// everyService in a grant is all there are, now and later.
+	// everyService in a grant is all there are, now and later, and not
+	// serviceManage.
 	everyService = "*"
 	// serviceManage lets a system change the database itself.
 	serviceManage = "manage"
@@ -447,8 +507,12 @@ func (g *registries) allowed(r request, db querier, d *database, name string) (*
 	if r.admin {
 		return &grant{}, nil
 	}
+	by := []string{name}
+	if name != serviceManage { // it is no service, and is granted by its name
+		by = append(by, everyService)
+	}
 	rows, err := db.Query(r.Context(), `SELECT `+grantColumns+` FROM grants WHERE database_id = $1 AND subject IN ($2, $3) AND services && $4
-		ORDER BY subject = $3`, d.ID, r.subject, subjectAnyone, []string{name, everyService})
+		ORDER BY subject = $3`, d.ID, r.subject, subjectAnyone, by)
 	if err != nil {
 		return nil, err
 	}

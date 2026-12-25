@@ -188,26 +188,28 @@ func (h *Handlers) owns(ctx context.Context, id, workspaceID, userID string) (ti
 }
 
 // path is the branch that ends at message id, root first: what the assistant
-// is sent. Only the last maxHistory steps are read.
+// is sent. Only the last maxHistory steps carry their text; of the ones before,
+// only an answer that used tools is there, because which services a
+// conversation has read from does not wear off (ai.heardBefore).
 func (h *Handlers) path(ctx context.Context, conversationID, id string) ([]Turn, error) {
 	rows, err := h.db.Query(ctx,
 		`WITH RECURSIVE up AS (
-		     SELECT id, parent_id, role, content, created_at, 1 AS depth
+		     SELECT id, parent_id, role, content::text, tools, 1 AS depth
 		       FROM workspace.messages WHERE id = $1 AND conversation_id = $2
 		     UNION ALL
-		     SELECT m.id, m.parent_id, m.role, m.content, m.created_at, up.depth + 1
+		     SELECT m.id, m.parent_id, m.role, CASE WHEN up.depth < $3 THEN m.content::text ELSE '' END, m.tools, up.depth + 1
 		       FROM workspace.messages m JOIN up ON m.id = up.parent_id AND m.conversation_id = $2
-		      WHERE up.depth < $3)
+		      WHERE up.depth < $4)
 		 SELECT role, content || COALESCE((
 		          SELECT string_agg(E'\n\n<file name="' || replace(f.name, '"', '''') || E'">\n' || convert_from(f.data, 'UTF8') || E'\n</file>', '' ORDER BY f.created_at, f.id)
-		            FROM workspace.message_files f WHERE f.message_id = up.id AND f.mime NOT LIKE 'image/%'), '')
-		   FROM up ORDER BY depth DESC`, id, conversationID, maxHistory)
+		            FROM workspace.message_files f WHERE f.message_id = up.id AND f.mime NOT LIKE 'image/%' AND up.depth <= $3), ''), tools
+		   FROM up WHERE depth <= $3 OR tools <> '[]' ORDER BY depth DESC`, id, conversationID, maxHistory, readLimit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Turn, error) {
 		var t Turn
-		err := row.Scan(&t.Role, &t.Text)
+		err := row.Scan(&t.Role, &t.Text, &t.Tools)
 		return t, err
 	})
 }

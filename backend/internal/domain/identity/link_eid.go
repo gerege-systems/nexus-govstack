@@ -48,7 +48,7 @@ import (
 // code, budgeted like every push (push_limit.go).
 func (h *Handlers) HandleLinkEIDStart(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireUser(w, r)
-	if !ok {
+	if !ok || !h.mayChangeWaysIn(w, r, claims.UserID) {
 		return
 	}
 	var req struct {
@@ -107,7 +107,7 @@ func linkDisplayText(account string) string {
 // "whoever is asking" is the session, never the body.
 func (h *Handlers) HandleLinkEID(w http.ResponseWriter, r *http.Request) {
 	claims, ok := auth.RequireUser(w, r)
-	if !ok {
+	if !ok || !h.mayChangeWaysIn(w, r, claims.UserID) {
 		return
 	}
 	var req struct {

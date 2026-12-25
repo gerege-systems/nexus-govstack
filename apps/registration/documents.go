@@ -23,6 +23,8 @@ import (
 
 const maxFileMB = 10
 
+const unknownType = "application/octet-stream"
+
 var usualTypes = []string{"application/pdf", "image/jpeg", "image/png"}
 
 // document is a file, without what is in it.
@@ -45,12 +47,14 @@ type document struct {
 
 	application *string
 	client      string
+	template    string
 }
 
 type documentMeta struct {
-	Name   string `json:"name"`
-	Signed bool   `json:"signed,omitempty"` // an operator put it there
-	About  string `json:"about,omitempty"`  // what GovStack's API was told of it
+	Name     string `json:"name"`
+	Signed   bool   `json:"signed,omitempty"`   // an operator put it there
+	About    string `json:"about,omitempty"`    // what GovStack's API was told of it
+	Template string `json:"template,omitempty"` // from which an action made it
 }
 
 func metaAbout(id string) string { return "document:" + id }
@@ -72,7 +76,7 @@ func (g *registration) documents(ctx context.Context, db querier, where string, 
 		}
 		var m documentMeta
 		err := g.Unseal(sealed, metaAbout(d.ID), &m)
-		d.Name, d.Signed = m.Name, m.Signed
+		d.Name, d.Signed, d.template = m.Name, m.Signed, m.Template
 		return &d, err
 	})
 }
@@ -83,6 +87,8 @@ type incoming struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Content  []byte `json:"content"`
+
+	template string // from which an action made it
 }
 
 // fits checks a file against what the service takes for that document.
@@ -193,6 +199,9 @@ func (g *registration) prepare(ctx context.Context, tx pgx.Tx, a *application, s
 	if err != nil {
 		return nil, err
 	}
+	if have != nil && have.RevokedAt != nil {
+		return nil, conflict("REVOKED", "it was revoked, and is not made again")
+	}
 	var number, code string
 	if have != nil {
 		number, code = *have.Number, *have.Code
@@ -235,27 +244,44 @@ func (g *registration) prepare(ctx context.Context, tx pgx.Tx, a *application, s
 // needsHand is a result that no template can make by itself.
 func (r *Result) needsHand() bool { return r.Template == "" || r.Signed }
 
-// give hands a result over. One that an operator has to put there and did not
-// is left out: their decision was not let through without it.
-func (g *registration) give(ctx context.Context, tx pgx.Tx, a *application, st *State, res ResultState, by who) error {
-	d, err := g.resultOf(ctx, tx, a, res.Document)
+// give hands a result over, or puts it by until what is owed is paid: it is made
+// now, so that it says what the role saw that gave it. One that an operator has
+// to put there and did not is left out: their decision was not let through
+// without it. anew is that a role gives it now, with the values as they are.
+func (m *mover) give(ctx context.Context, res ResultState, anew bool) error {
+	flow := &m.a.Flow
+	d, err := m.g.resultOf(ctx, m.tx, m.a, res.Document)
+	waits := d != nil && slices.Contains(flow.Unpaid, d.ID)
 	switch {
 	case err != nil:
 		return err
 	case d != nil && d.HandedAt != nil:
 		return nil
-	case d == nil || !d.Signed:
+	case d == nil || !d.Signed && (anew || !waits):
 		if res.result.needsHand() {
 			return nil
 		}
-		if d, err = g.prepare(ctx, tx, a, st, res, nil, by); err != nil {
+		if waits {
+			flow.Unpaid = slices.DeleteFunc(flow.Unpaid, func(id string) bool { return id == d.ID })
+			waits = false
+		}
+		if d, err = m.g.prepare(ctx, m.tx, m.a, m.st, res, nil, m.by); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE documents SET handed_at = now(), valid_until = $2 WHERE id = $1`, d.ID, res.result.until()); err != nil {
+	if m.owed() {
+		if waits {
+			return nil
+		}
+		flow.Unpaid = append(flow.Unpaid, d.ID)
+		_, err := m.tx.Exec(ctx, `UPDATE documents SET valid_until = $2 WHERE id = $1`, d.ID, res.result.until())
 		return err
 	}
-	return g.note(ctx, tx, by, &a.ID, a.service.Key, "result given", map[string]any{"document": res.Document, "number": *d.Number})
+	flow.Unpaid = slices.DeleteFunc(flow.Unpaid, func(id string) bool { return id == d.ID })
+	if _, err := m.tx.Exec(ctx, `UPDATE documents SET handed_at = now(), valid_until = coalesce(valid_until, $2) WHERE id = $1`, d.ID, res.result.until()); err != nil {
+		return err
+	}
+	return m.g.note(ctx, m.tx, m.by, &m.a.ID, m.a.service.Key, "result given", map[string]any{"document": res.Document, "number": *d.Number})
 }
 
 // verify says whether a certificate is real, to whoever has its code. It says
@@ -291,7 +317,7 @@ func (g *registration) verify(ctx context.Context, code string) (map[string]any,
 // ---- GovStack's /documents ----
 
 func (g *registration) uploadLoose(r request) (any, error) {
-	f := incoming{Name: "document", Type: "application/octet-stream"}
+	f := incoming{Name: "document", Type: unknownType}
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch media {
 	case "application/json":
@@ -336,15 +362,20 @@ func (g *registration) uploadLoose(r request) (any, error) {
 	if len(f.Content) > maxFileMB<<20 || len(f.Name) > 255 {
 		return nil, problem{Status: http.StatusBadRequest, Code: "FILE_SIZE", Message: "a file is at most 10 MB"}
 	}
-	id, err := g.keep(r.Context(), g.DB(), nil, f, documentMeta{About: cut(r.URL.Query().Get("additionalMetadata"), 1000)}, false, false, r.By)
+	by, err := g.noted(r)
+	if err != nil {
+		return nil, err
+	}
+	id, err := g.keep(r.Context(), g.DB(), nil, f, documentMeta{About: cut(r.URL.Query().Get("additionalMetadata"), 1000)}, false, false, by)
 	return map[string]any{"code": 200, "type": f.Type, "message": "the document is kept until an application has it", "url": g.address() + "/documents/" + id}, err
 }
 
 func cut(s string, n int) string { return strings.ToValidUTF8(s[:min(len(s), n)], "") }
 
 // attach gives an application the documents that GovStack's API names by their
-// address. One that is not kept here stays an address.
-func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, urls []string, by who) error {
+// address. One that is not kept here stays an address. An applicant's are only
+// those that applicants are asked for, office is that the caller processes.
+func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, urls []string, office bool, by who) error {
 	if len(urls) > 100 {
 		return invalid("an application has at most 100 documents")
 	}
@@ -355,11 +386,11 @@ func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, ur
 			a.Links = append(a.Links, cut(u, 2000))
 			continue
 		}
-		var id string
+		var id, media string
 		var sealed []byte
 		var has *string
-		err := tx.QueryRow(ctx, `SELECT id, meta, application_id FROM documents WHERE id::text = $1 AND (application_id = $2 OR application_id IS NULL AND client = $3) FOR UPDATE`,
-			u[at+len("/documents/"):], a.ID, by.Actor).Scan(&id, &sealed, &has)
+		err := tx.QueryRow(ctx, `SELECT id, meta, type, application_id FROM documents WHERE id::text = $1 AND (application_id = $2 OR application_id IS NULL AND client = $3) FOR UPDATE`,
+			u[at+len("/documents/"):], a.ID, by.Actor).Scan(&id, &sealed, &media, &has)
 		if none(err) {
 			return invalid("there is no document " + cut(u, 200))
 		}
@@ -374,12 +405,39 @@ func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, ur
 			return err
 		}
 		kind := ""
-		if a.service.document(m.About) != nil {
+		if a.service.document(m.About) != nil && (office || a.service.asksFor(m.About)) {
 			kind = m.About
+			if media, err = g.takes(ctx, tx, a.service.document(kind), id, m.Name, media); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE documents SET application_id = $2, document = $3 WHERE id = $1`, id, a.ID, kind); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE documents SET application_id = $2, document = $3, type = $4 WHERE id = $1`, id, a.ID, kind, media); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// takes holds a file that is kept already to what the service takes for a
+// document, and says its type. One that was sent without a type is looked at.
+func (g *registration) takes(ctx context.Context, tx pgx.Tx, kind *Document, id, name, media string) (string, error) {
+	var sealed []byte
+	if err := tx.QueryRow(ctx, `SELECT body FROM documents WHERE id = $1`, id).Scan(&sealed); err != nil {
+		return "", err
+	}
+	body, err := g.Open(sealed, bodyAbout(id))
+	if err != nil {
+		return "", err
+	}
+	f := incoming{Name: name, Type: media, Content: body}
+	if media == unknownType {
+		f.Type = http.DetectContentType(body)
+		// Of others than the usual ones it cannot be seen which they are.
+		other := slices.IndexFunc(kind.Accept, func(t string) bool { return !slices.Contains(usualTypes, t) })
+		if other >= 0 && (f.Type == unknownType || f.Type == "application/zip") {
+			f.Type = kind.Accept[other]
+		}
+	}
+	err = f.fits(kind)
+	return f.Type, err
 }

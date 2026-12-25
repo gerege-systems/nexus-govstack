@@ -523,7 +523,7 @@
                   },
                   "pseudonym": {
                     "type": "string",
-                    "description": "4 to 40 Latin letters, digits, dots, hyphens and underscores. One is made without it"
+                    "description": "4 to 40 Latin letters, digits, dots, hyphens and underscores, that nobody else has or had. One is made without it"
                   },
                   "pseodonym": {
                     "type": "string",

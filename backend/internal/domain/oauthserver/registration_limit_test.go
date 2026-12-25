@@ -16,7 +16,8 @@ import (
 )
 
 // Registration is open and writes a row per call, so it stands behind a budget
-// of its own rather than the token endpoint's. Needs no database: each budget
+// of its own rather than the token endpoint's; a posted sign-out has a
+// browser's. Needs no database: each budget
 // here answers before the handler is reached.
 func TestRegistrationStandsBehindItsOwnBudget(t *testing.T) {
 	t.Setenv("SSO_ISSUER", "http://registration-limit.test")
@@ -29,13 +30,14 @@ func TestRegistrationStandsBehindItsOwnBudget(t *testing.T) {
 		}
 	}
 	router := chi.NewRouter()
-	NewSSOProvider(nil).ProtocolRoutes(router, budget("token"), budget("introspect"), budget("register"))
+	NewSSOProvider(nil).ProtocolRoutes(router, budget("token"), budget("introspect"), budget("register"), budget("form"))
 
 	for path, want := range map[string]string{
 		"/oauth2/register":   "register",
 		"/oauth2/token":      "token",
 		"/oauth2/revoke":     "token",
 		"/oauth2/introspect": "introspect",
+		"/oauth2/logout":     "form",
 	} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))

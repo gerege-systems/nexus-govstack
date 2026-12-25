@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
 	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
 )
@@ -31,11 +30,8 @@ import (
 // answer.
 func linkEIDFromProfile(t *testing.T, f *linkFixture) *httptest.ResponseRecorder {
 	t.Helper()
-	asUser := func(r *http.Request) *http.Request {
-		return r.WithContext(auth.WithUserContext(r.Context(), auth.UserClaims{UserID: f.userID}))
-	}
 	rec := httptest.NewRecorder()
-	f.server.HandleLinkEIDStart(rec, asUser(httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/eid/start", nil)))
+	f.server.HandleLinkEIDStart(rec, f.asUser(httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/eid/start", nil)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("the link start returned %d: %s", rec.Code, rec.Body.String())
 	}
@@ -49,7 +45,7 @@ func linkEIDFromProfile(t *testing.T, f *linkFixture) *httptest.ResponseRecorder
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		rec = httptest.NewRecorder()
-		f.server.HandleLinkEID(rec, asUser(httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/eid",
+		f.server.HandleLinkEID(rec, f.asUser(httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/eid",
 			strings.NewReader(`{"session_id":"`+started.SessionID+`","flow_token":"`+started.FlowToken+`"}`))))
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"RUNNING"`) {
 			return rec

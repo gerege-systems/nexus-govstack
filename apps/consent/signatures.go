@@ -183,9 +183,14 @@ func (c *consent) keepSignature(ctx context.Context, tx pgx.Tx, record string, s
 		return id, err
 	}
 	var id int64
+	hash := c.Fingerprint([]byte(s.Payload))
 	err = tx.QueryRow(ctx, `INSERT INTO signatures (record_id, sealed, signed, payload_hash) VALUES ($1, $2, $3, $4)
-		ON CONFLICT DO NOTHING RETURNING id`, record, sealed, s.Signature != "", c.Fingerprint([]byte(s.Payload))).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
+		ON CONFLICT DO NOTHING RETURNING id`, record, sealed, s.Signature != "", hash).Scan(&id)
+	forgotten := false
+	if err == nil { // looked up after it, for the insert waits for whoever forgets the same one
+		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM forgotten_payloads WHERE payload_hash = $1)`, hash).Scan(&forgotten)
+	}
+	if forgotten || errors.Is(err, pgx.ErrNoRows) {
 		return 0, conflict("SIGNATURE_USED", "this signature was given before; a new consent needs a new one")
 	}
 	s.ID = strconv.FormatInt(id, 10)

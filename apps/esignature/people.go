@@ -209,9 +209,12 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
+// takenByOther counts the pseudonyms that others gave up, too: whoever still
+// knows one of them means the person who had it.
 func (e *esignature) takenByOther(ctx context.Context, db querier, pseudonym, individual string) (bool, error) {
 	var taken bool
-	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM people WHERE pseudonym = $1 AND national_print <> $2)`, pseudonym, e.print(individual)).Scan(&taken)
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT FROM people WHERE pseudonym = $1 AND national_print <> $2)
+		OR EXISTS (SELECT FROM given_up g JOIN people p ON p.id = g.person_id WHERE g.pseudonym = $1 AND p.national_print <> $2)`, pseudonym, e.print(individual)).Scan(&taken)
 	return taken, err
 }
 
@@ -231,9 +234,23 @@ func (e *esignature) keepCertificate(ctx context.Context, q *request, h holder) 
 			person, e.print(q.order.Individual), e.Seal([]byte(q.order.Individual), "person:"+person), first(pseudonym, made)); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `UPDATE people SET pseudonym = coalesce(nullif($2, ''), pseudonym) WHERE national_print = $1 RETURNING id::text`,
-			e.print(q.order.Individual), pseudonym).Scan(&person); err != nil {
+		var before string
+		if err := tx.QueryRow(ctx, `SELECT id::text, pseudonym FROM people WHERE national_print = $1 FOR UPDATE`, e.print(q.order.Individual)).Scan(&person, &before); err != nil {
 			return err
+		}
+		if pseudonym != "" && pseudonym != before {
+			if _, err := tx.Exec(ctx, `UPDATE people SET pseudonym = $2 WHERE id = $1`, person, pseudonym); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO given_up (pseudonym, person_id) VALUES ($1, $2) ON CONFLICT (pseudonym) DO NOTHING`, before, person); err != nil {
+				return err
+			}
+		}
+		// Now that the name is held, nobody can give it up meanwhile.
+		if taken, err := e.takenByOther(ctx, tx, pseudonym, q.order.Individual); err != nil {
+			return err
+		} else if taken {
+			return errTaken
 		}
 		if q.order.Contact != nil {
 			sealed, err := e.sealJSON(q.order.Contact, "contact:"+person)
@@ -256,7 +273,7 @@ func (e *esignature) keepCertificate(ctx context.Context, q *request, h holder) 
 			var status string
 			err = tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE person_id = $1 AND print = $2`, person, print[:]).Scan(&id, &status)
 			if err == nil && status != "ACTIVE" {
-				return e.endIn(ctx, tx, q, "failed", "this certificate was "+strings.ToLower(status)+" here", nil, nil)
+				return e.endIn(ctx, tx, q, "failed", ended(status), nil, nil)
 			}
 		}
 		if err != nil {
@@ -266,7 +283,7 @@ func (e *esignature) keepCertificate(ctx context.Context, q *request, h holder) 
 		return e.endIn(ctx, tx, q, "signed", "", &result{Certificate: h.Certificate, At: time.Now().UTC()}, nil)
 	})
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.ConstraintName == "people_pseudonym_key" {
+	if errors.Is(err, errTaken) || errors.As(err, &pg) && pg.ConstraintName == "people_pseudonym_key" {
 		return e.end(ctx, q, "failed", errTaken.Error(), nil, nil)
 	}
 	return err
@@ -278,6 +295,21 @@ func first(a, b string) string {
 	}
 	return b
 }
+
+// endedHere says why a certificate may not sign, when the person suspended or
+// revoked it in this block. One that was never registered here may.
+func (e *esignature) endedHere(ctx context.Context, q *request, h *holder) (string, error) {
+	print := sha256.Sum256(h.Certificate)
+	var status string
+	err := e.DB().QueryRow(ctx, `SELECT c.status FROM certificates c JOIN people p ON p.id = c.person_id WHERE p.national_print = $1 AND c.print = $2`,
+		e.print(q.order.Individual), print[:]).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && status == "ACTIVE" {
+		return "", nil
+	}
+	return ended(status), err
+}
+
+func ended(status string) string { return "this certificate was " + strings.ToLower(status) + " here" }
 
 type kept struct {
 	id, status, reason string

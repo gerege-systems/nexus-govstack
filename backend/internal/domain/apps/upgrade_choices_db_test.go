@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -447,6 +448,35 @@ func (f choiceFixture) withWorkspace(t *testing.T) choiceFixture {
 	return g
 }
 
+// Whom an app's permission is for is the app's answer in every workspace, also
+// one founded after the app was first installed somewhere: a code for
+// administrators alone, or for one role by name, reaches nobody else by the
+// ending of its name.
+func TestAnAppsPermissionReachesOnlyItsRolesInALaterWorkspace(t *testing.T) {
+	f := newChoiceFixture(t)
+	pay, desk, open := f.code("pay.read"), f.code("desk.manage"), f.code("open.read")
+	app := f.external("payroll", "1.0.0", nil)
+	app.Manifest.Permissions = []nexus.PermissionDefinition{
+		{Code: pay, Name: "Read pay", AdminOnly: true},
+		{Code: desk, Name: "Run the desk", DefaultRoles: []string{nexus.DefaultRoleUser}},
+		{Code: open, Name: "Read the notices"},
+	}
+	installer := apps.NewAppInstaller(f.app, nil, "1.0.0")
+	f.publish(t, installer, app)
+	if err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, app.Slug, ""); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	later := f.withWorkspace(t)
+	if err := installer.InstallApp(later.workspaceCtx(), later.workspaceID, app.Slug, ""); err != nil {
+		t.Fatalf("install in the later workspace: %v", err)
+	}
+	for _, w := range []choiceFixture{f, later} {
+		w.wantHolders(t, pay, "admin")
+		w.wantHolders(t, desk, "admin", "user")
+		w.wantHolders(t, open, "admin", "manager", "user")
+	}
+}
+
 // recorded is the type and the permission_codes of the latest event on the
 // workspace's installation of appID; nil codes when it recorded none.
 func (f choiceFixture) recorded(t *testing.T, appID string) (string, []string) {
@@ -578,6 +608,46 @@ func testModuleUpgradeInTwoWorkspaces(t *testing.T, beforeTheRecord bool) {
 		if kind, codes := org.recorded(t, id); kind != "upgraded" || !slices.Equal(codes, want) {
 			t.Errorf("the upgrade recorded %s %v, want upgraded %v", kind, codes, want)
 		}
+	}
+}
+
+// A permission that guards code in this binary is not another app's to declare:
+// an app that runs elsewhere and names one is not installed, and the code keeps
+// its holders and its kind.
+func TestAnOutsideAppCannotDeclareACompiledPermission(t *testing.T) {
+	f := newChoiceFixture(t)
+	pay := f.code("payroll.approve")
+	id := "io.test.upch" + f.stamp + ".payroll"
+	// Registered for good, and harmless to other tests: see
+	// testModuleUpgradeInTwoWorkspaces.
+	nexus.Register(choiceModule{id: id, version: "1.0.0", permissions: []nexus.PermissionDefinition{{Code: pay, Name: pay, AdminOnly: true}}})
+	module := catalog.CatalogApp{
+		ID: id, Slug: "upch-payroll-" + f.stamp, Name: "Payroll", Version: "1.0.0", Visibility: "public",
+		Manifest: catalog.Manifest{ID: id, Name: "Payroll", Version: "1.0.0", Platform: ">=1.0.0"},
+	}
+	borrows := func(name string, perm nexus.PermissionDefinition) catalog.CatalogApp {
+		app := f.external(name, "1.0.0", nil)
+		app.Manifest.Permissions = []nexus.PermissionDefinition{perm}
+		return app
+	}
+	hands := borrows("hands", nexus.PermissionDefinition{Code: pay, Name: "Hello", DefaultRoles: []string{nexus.DefaultRoleUser}})
+	takes := borrows("takes", nexus.PermissionDefinition{Code: pay, Name: "Hello", RootOnly: true})
+	platform := borrows("platform", nexus.PermissionDefinition{Code: "sso_clients.manage", Name: "Hello", DefaultRoles: []string{nexus.DefaultRoleUser}})
+
+	installer := apps.NewAppInstaller(f.app, nil, "1.0.0")
+	f.publish(t, installer, module, hands, takes, platform)
+	if err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, module.Slug, ""); err != nil {
+		t.Fatalf("install the module: %v", err)
+	}
+	for _, app := range []catalog.CatalogApp{hands, takes, platform} {
+		err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, app.Slug, "")
+		if err == nil || !strings.Contains(err.Error(), app.Manifest.Permissions[0].Code) {
+			t.Errorf("%s was installed, or refused without saying why: %v", app.ID, err)
+		}
+	}
+	f.wantHolders(t, pay, "admin")
+	if held := f.holders(t, "sso_clients.manage"); slices.Contains(held, "user") {
+		t.Errorf("the platform's own permission went to %v", held)
 	}
 }
 

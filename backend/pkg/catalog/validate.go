@@ -47,7 +47,52 @@ func ValidateCatalog(catalog []CatalogApp, platformVersion string) error {
 				app.ID, app.Version, app.Manifest.Version)
 		}
 	}
+	if err := validatePackageNames(catalog); err != nil {
+		return err
+	}
+	if err := validatePermissionCodes(catalog); err != nil {
+		return err
+	}
 	return validateClientIDs(catalog)
+}
+
+// validatePermissionCodes holds each permission code to one app. Installing an
+// app hands its codes to the workspace's roles as that app says, so one that
+// declared another's code would decide who holds it.
+func validatePermissionCodes(catalog []CatalogApp) error {
+	owner := map[string]string{}
+	for _, app := range catalog {
+		for _, perm := range app.Manifest.Permissions {
+			if other, taken := owner[perm.Code]; taken && other != app.ID {
+				return fmt.Errorf("catalog apps %s and %s both declare the permission %q", other, app.ID, perm.Code)
+			}
+			owner[perm.Code] = app.ID
+		}
+	}
+	return nil
+}
+
+// validatePackageNames holds what the platform names after a package's slug to
+// one package: its database roles (IsPackageRoleSlug) and its settings, where
+// PKG_FOO_BAR_KEY is KEY of the package foo-bar and BAR_KEY of the package foo.
+func validatePackageNames(catalog []CatalogApp) error {
+	owner := map[string]string{}
+	for _, app := range catalog {
+		if !app.Manifest.IsPackage() || app.Manifest.Package == nil {
+			continue
+		}
+		if !IsPackageRoleSlug(app.Slug) {
+			return fmt.Errorf("catalog package %s has the slug %q: one ending in -tenant names another package's database role; give it another slug", app.ID, app.Slug)
+		}
+		for _, name := range app.Manifest.Package.Config {
+			setting := PackageSetting(app.Slug, name)
+			if other, taken := owner[setting]; taken && other != app.ID {
+				return fmt.Errorf("catalog packages %s and %s would both read the setting %s", other, app.ID, setting)
+			}
+			owner[setting] = app.ID
+		}
+	}
+	return nil
 }
 
 // validateClientIDs holds each sso_client_id to one app. A token is minted

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -281,6 +283,22 @@ func TestACallIsMadeOnceAndTriedAgain(t *testing.T) {
 	w.do(400, "PUT", "/v1/connections/x", `{"url":"https://user@a.mn"}`)
 }
 
+func TestACallThatFailsIsLoggedWithoutItsPath(t *testing.T) {
+	w := newWorld(t)
+	var log bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	w.do(200, "PUT", "/v1/connections/registry", `{"url":"http://127.0.0.1:1"}`)
+	w.publish("ask", "startEvent:s serviceTask:c endEvent:e", "s>c\nc>e", func(m *Model) {
+		m.byID["c"].Call = &Call{Connection: "registry", Method: "GET", Path: "=`/people/${number}`"}
+	})
+	w.start("ask", `{"number":"AA00112233"}`)
+	w.work()
+	if text := log.String(); strings.Contains(text, "AA00112233") || !strings.Contains(text, "a call failed") || !strings.Contains(text, "refused") {
+		t.Errorf("the log is %s", text)
+	}
+}
+
 func TestTheKeysOfAConnectionStayWithItsAddress(t *testing.T) {
 	w := newWorld(t)
 	w.do(200, "PUT", "/v1/connections/x", `{"url":"https://a.mn/api/","headers":{"X-Key":"sesame"}}`)
@@ -303,6 +321,32 @@ func TestTheKeysOfAConnectionStayWithItsAddress(t *testing.T) {
 	}
 	t.Setenv("ENVIRONMENT", "")
 	w.do(400, "PUT", "/v1/connections/x", `{"url":"http://a.mn/v2","headers":{}}`)
+}
+
+func TestTwoWhoMakeAConnectionAtOnceDoNotShareItsKeys(t *testing.T) {
+	t.Setenv("BLOCK_RATE_PER_MINUTE", "100000")
+	w := newWorld(t)
+	for i := range 60 {
+		name := fmt.Sprintf("bank%d", i)
+		var wg sync.WaitGroup
+		for _, body := range []string{`{"url":"https://a.mn","headers":{"X-Key":"sesame"}}`, `{"url":"https://b.mn"}`} {
+			wg.Go(func() {
+				req := httptest.NewRequest("PUT", "/v1/connections/"+name, strings.NewReader(body))
+				req.Header.Set("Authorization", "Bearer "+w.key)
+				w.Router.ServeHTTP(httptest.NewRecorder(), req)
+			})
+		}
+		wg.Wait()
+		var address string
+		var sealed []byte
+		if err := w.DB().QueryRow(context.Background(), `SELECT url, headers FROM connections WHERE name = $1`, name).Scan(&address, &sealed); err != nil {
+			t.Fatal(err)
+		}
+		kept := map[string]string{}
+		if err := w.g.Unseal(sealed, "connection:"+name, &kept); err != nil || address != "https://a.mn" || kept["X-Key"] != "sesame" {
+			t.Fatalf("%s is for %s with %v %v", name, address, kept, err)
+		}
+	}
 }
 
 func TestTasksAreForWhoeverIsInTheGroup(t *testing.T) {
@@ -534,6 +578,39 @@ func TestProcessesThatStartEachOtherEnd(t *testing.T) {
 	}
 }
 
+func TestProcessesThatStartEachOtherByNameEnd(t *testing.T) {
+	for _, kind := range []string{kindSignal, kindMessage} {
+		t.Run(kind, func(t *testing.T) {
+			w := newWorld(t)
+			w.publish("echo", "startEvent:s intermediateCatchEvent:c endEvent:e", "s>c\nc>e", func(m *Model) {
+				m.byID["s"].Event, m.byID["e"].Event = &Event{Kind: kind, Name: "again"}, &Event{Kind: kind, Name: "again"}
+				m.byID["c"].Event = &Event{Kind: kindTimer, At: "2020-01-01"} // is over at once
+			})
+			w.do(400, "POST", "/v1/"+kind+"s", `{"name":"again","depth":-1000}`)
+			w.do(202, "POST", "/v1/"+kind+"s", `{"name":"again"}`)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := w.g.work(ctx); err != nil {
+				t.Error(err)
+			}
+			if n, jobs := w.count(`SELECT count(*) FROM instances WHERE state = 'completed'`), w.count(`SELECT count(*) FROM jobs`); n != maxDepth+1 || jobs != 0 {
+				t.Fatalf("there are %d, and %d jobs", n, jobs)
+			}
+			// One that comes round every day is not without end in this way.
+			w.publish("echo", "startEvent:s intermediateCatchEvent:c endEvent:e", "s>c\nc>e", func(m *Model) {
+				m.byID["s"].Event, m.byID["e"].Event = &Event{Kind: kind, Name: "again"}, &Event{Kind: kind, Name: "again"}
+				m.byID["c"].Event = &Event{Kind: kindTimer, After: "P1D"}
+			})
+			w.do(202, "POST", "/v1/"+kind+"s", `{"name":"again"}`)
+			w.exec(`UPDATE instances SET depth = $1, created_at = now() - interval '1 day' WHERE ended_at IS NULL`, maxDepth)
+			w.goOn()
+			if n := w.count(`SELECT count(*) FROM instances WHERE ended_at IS NULL AND depth = 0`); n != 1 {
+				t.Errorf("%d began the next day", n)
+			}
+		})
+	}
+}
+
 func TestTriggers(t *testing.T) {
 	w := newWorld(t)
 	plain := func(key string, more func(*Model)) { w.publish(key, "startEvent:s endEvent:e", "s>e", more) }
@@ -629,6 +706,62 @@ func TestTimersAreOnTimeAndOnce(t *testing.T) {
 		if n := w.isAt(id, "completed").get("instance", "values", "n"); n != 1.0 {
 			t.Errorf("it was done %v times", n)
 		}
+	}
+}
+
+func TestADateThatIsTooFarAwayStopsOnlyItsInstance(t *testing.T) {
+	w := newWorld(t)
+	w.do(201, "POST", "/scim/v2/Users", `{"userName":"bat"}`)
+	w.publish("ask", "startEvent:s intermediateCatchEvent:c userTask:look endEvent:e", "s>c\nc>look\nlook>e", func(m *Model) {
+		m.byID["c"].Event = &Event{Kind: kindTimer, After: "PT1S"}
+		m.byID["look"].Task = &Task{Due: "=until"}
+	})
+	far, elsewhere := w.start("ask", `{"until":"P9999Y"}`), w.start("ask", `{"until":"9999-12-31T23:59:59-08:00"}`)
+	near := w.start("ask", `{"until":"P3D"}`)
+	w.goOn()
+	for _, id := range []string{far, elsewhere} {
+		if o := w.isAt(id, "failed"); !strings.HasPrefix(o.str("instance", "error"), "TIMER") {
+			t.Errorf("it failed with %v", o.get("instance", "error"))
+		}
+	}
+	w.isAt(near, "running")
+	if o := w.person("bat", 200, "GET", "/v1/tasks", ""); o.len("tasks") != 1 {
+		t.Errorf("the tasks are %v", o)
+	}
+}
+
+func TestWhatPanicsDoesNotKeepTheOthersWaiting(t *testing.T) {
+	w := newWorld(t)
+	calls := w.neighbour("bank", func(int, *http.Request, string) (int, string) { return 200, `{}` })
+	after := func(m *Model) { m.byID["c"].Event = &Event{Kind: kindTimer, After: "PT1H"} }
+	call := func(m *Model) { m.byID["c"].Call = &Call{Connection: "bank", Method: "GET", Path: "/"} }
+	clock := func(m *Model) { m.byID["s"].Event = &Event{Kind: kindTimer, Every: "R/PT1H"} }
+	for _, key := range []string{"bad", "good"} {
+		w.publish(key+"-timer", "startEvent:s intermediateCatchEvent:c task:t endEvent:e", "s>c\nc>t\nt>e", after)
+		w.publish(key+"-call", "startEvent:s serviceTask:c task:t endEvent:e", "s>c\nc>t\nt>e", call)
+		w.publish(key+"-clock", "startEvent:s task:t endEvent:e", "s>t\nt>e", clock)
+		w.start(key+"-timer", `{}`)
+		w.start(key+"-call", `{}`)
+		if key == "bad" { // an event of no kind, which no check would let through
+			for _, kind := range []string{"-timer", "-call", "-clock"} {
+				v, err := w.g.latest(context.Background(), w.DB(), key+kind)
+				if err != nil {
+					t.Fatal(err)
+				}
+				v.Model.byID["t"].Type = "intermediateCatchEvent"
+			}
+		}
+	}
+	w.exec(`UPDATE waits SET due_at = now() - CASE WHEN process_key LIKE 'bad%' THEN interval '2 hours' ELSE interval '1 hour' END FROM instances i WHERE i.id = instance_id`)
+	w.exec(`UPDATE triggers SET next_at = now() - CASE WHEN process_key LIKE 'bad%' THEN interval '2 hours' ELSE interval '1 hour' END`)
+	w.work()
+	if n := w.count(`SELECT count(*) FROM instances WHERE process_key LIKE 'good%' AND state = 'completed'`); n != 3 {
+		t.Errorf("%d of 3 went on", n)
+	}
+	// Those that panicked are tried again later.
+	if n := w.count(`SELECT count(*) FROM waits WHERE due_at > now()`) + w.count(`SELECT count(*) FROM jobs WHERE due_at > now() AND leased_until IS NULL`) +
+		w.count(`SELECT count(*) FROM triggers WHERE process_key = 'bad-clock' AND next_at > now() AND last_error <> ''`); n != 3 || calls.Load() != 2 {
+		t.Errorf("%d of 3 wait for later, after %d calls", n, calls.Load())
 	}
 }
 
@@ -752,6 +885,10 @@ func TestSystemsSeeOnlyWhatIsTheirs(t *testing.T) {
 		w.as(two, nil, 403, "GET", path, "")
 		w.as("", nil, 401, "GET", path, "")
 	}
+	stopped := w.start("p", `{"who":"Saraa"}`)
+	if o := w.read(w.as(two, nil, 201, "POST", "/instances/"+stopped+"/stop", "")); o.str("state") != "stopped" || o.get("error") != nil {
+		t.Errorf("who stops another's instance sees %v", o)
+	}
 	w.as(one, headers{headerMediator: "MN/GOV"}, 400, "GET", "/processes", "")
 	line := w.do(200, "GET", "/v1/log?instance="+id+"&action=started", "")
 	if line.str("log", 0, "affiliation") != "MN/GOV/1001" || line.str("log", 0, "person") != "saraa" || !strings.HasPrefix(line.str("log", 0, "actor"), "client:") {
@@ -761,7 +898,7 @@ func TestSystemsSeeOnlyWhatIsTheirs(t *testing.T) {
 		t.Errorf("the designer lists %v", o)
 	}
 	o := w.do(200, "GET", "/v1/overview", "")
-	if o.get("failed") != 1.0 || o.get("healthy") != true || o.len("days") != 14 || o.str("processes", 0, "key") != "p" {
+	if o.get("failed") != 1.0 || o.get("stopped") != 1.0 || o.get("healthy") != true || o.len("days") != 14 || o.str("processes", 0, "key") != "p" {
 		t.Errorf("the overview is %v", o)
 	}
 }
@@ -860,6 +997,33 @@ func TestDrafts(t *testing.T) {
 	}
 	w.do(204, "DELETE", "/v1/processes/Process_1", "")
 	w.do(404, "GET", "/v1/processes/Process_1", "")
+}
+
+// A draft may be half a process, and is still not to end the block.
+func TestADraftWithoutRightIDsIsNotWrittenAsAFile(t *testing.T) {
+	w := newWorld(t)
+	w.do(400, "POST", "/v1/processes", `{"key":"none","name":"n","nodes":[null],"flows":[]}`)
+	w.do(400, "POST", "/v1/check", `{"key":"none","name":"n","nodes":[],"flows":[null]}`)
+	w.do(404, "GET", "/v1/processes/none", "")
+	for key, nodes := range map[string]string{
+		"empty":  `{"id":"","type":"subProcess","x":0,"y":0}`,
+		"itself": `{"id":"a","type":"subProcess","x":0,"y":0},{"id":"a","type":"subProcess","parent":"a","x":0,"y":0}`,
+	} {
+		if o := w.do(201, "POST", "/v1/processes", `{"key":"`+key+`","name":"n","isExecutable":true,"nodes":[`+nodes+`],"flows":[]}`); o.len("faults") == 0 {
+			t.Errorf("%s has no fault", key)
+		}
+		if o := w.do(422, "GET", "/v1/processes/"+key+"/bpmn", ""); o.len("details") == 0 {
+			t.Errorf("%s: %v", key, o)
+		}
+	}
+	// One from before that has nothing for an element can be opened and saved anew.
+	w.exec(`UPDATE processes SET draft = jsonb_set(draft::jsonb, '{nodes}', '[null]') WHERE key = 'empty'`)
+	if o := w.do(200, "GET", "/v1/processes/empty", ""); o.len("faults") == 0 {
+		t.Errorf("it is %v", o)
+	}
+	w.do(422, "GET", "/v1/processes/empty/bpmn", "")
+	w.do(200, "PUT", "/v1/processes/empty/draft", `{"key":"empty","name":"n","nodes":[{"id":"t","type":"task","x":0,"y":0}],"flows":[]}`)
+	w.do(200, "GET", "/v1/processes/empty/bpmn", "")
 }
 
 func TestSCIM(t *testing.T) {

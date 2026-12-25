@@ -56,6 +56,11 @@ const (
 	maxAnswer = 1 << 20
 )
 
+// maxRound is how long one automation goes on while others wait. With an
+// address that takes its 20 seconds for the last record it is far below the
+// lease, after which another copy of the block would send the same records.
+var maxRound = time.Minute
+
 func headerAbout(database int64, name string) string {
 	return fmt.Sprintf("automation:%d:%s", database, name)
 }
@@ -210,12 +215,12 @@ func (g *registries) automate(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		failed := g.runAutomation(ctx, a)
+		more, failed := g.runAutomation(ctx, a)
 		said := ""
 		if failed != nil {
 			said = told(failed)
 		}
-		if _, err := g.DB().Exec(ctx, `UPDATE automations SET next_at = now() + make_interval(secs => every_seconds), last_at = now(), last_error = $2 WHERE id = $1`, a.id, said); err != nil {
+		if _, err := g.DB().Exec(ctx, `UPDATE automations SET next_at = now() + make_interval(secs => CASE WHEN $3 THEN 0 ELSE every_seconds END), last_at = now(), last_error = $2 WHERE id = $1`, a.id, said, more); err != nil {
 			return err
 		}
 	}
@@ -235,17 +240,28 @@ func told(err error) string {
 	return "it failed inside the block: " + strings.ToValidUTF8(err.Error()[:min(len(err.Error()), 300)], "")
 }
 
-func (g *registries) runAutomation(ctx context.Context, a due) error {
+// runAutomation sends what is there to send. When its time is over and there is
+// more, it says so, and goes on after the others that are due.
+func (g *registries) runAutomation(ctx context.Context, a due) (more bool, err error) {
+	started := time.Now()
 	d, err := g.load(ctx, g.DB(), "id", a.database, lockNone)
 	if err != nil || d == nil || d.latest() == nil {
-		return err
+		return false, err
 	}
 	r := background(ctx, "automation:"+d.Code+"/"+a.name, "Automation "+a.name)
 	if a.spec.By != "" {
 		as := r
 		as.admin, as.subject = false, a.spec.By
+		// The grants of a key stay when it is revoked.
+		var revoked bool
+		if err := g.DB().QueryRow(ctx, `SELECT EXISTS (SELECT FROM block_clients WHERE 'client:' || id::text = $1 AND revoked_at IS NOT NULL)`, a.spec.By).Scan(&revoked); err != nil {
+			return false, err
+		}
+		if revoked {
+			return false, forbidden("the key that saved the automation was revoked: somebody else has to save it again")
+		}
 		if err := g.manages(as, g.DB(), d); err != nil {
-			return forbidden("whoever saved the automation does not manage the database any more")
+			return false, forbidden("whoever saved the automation does not manage the database any more")
 		}
 	}
 	var q args
@@ -257,17 +273,20 @@ func (g *registries) runAutomation(ctx context.Context, a due) error {
 	rows, err := g.DB().Query(ctx, `SELECT `+recordColumns+` FROM records r LEFT JOIN automation_done x ON x.record_id = r.id AND x.automation_id = `+id+`
 		WHERE `+strings.Join(where, " AND ")+` AND (x.rev IS NULL OR x.rev < r.rev OR x.error <> '' AND x.retry_at <= now()) ORDER BY r.seq LIMIT `+fmt.Sprint(perRound), q...)
 	if err != nil {
-		return err
+		return false, err
 	}
 	all, err := pgx.CollectRows(rows, scanStored)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var last error
-	for _, s := range all {
+	for i, s := range all {
+		if i > 0 && time.Since(started) > maxRound {
+			return true, last
+		}
 		if err := g.sendOne(r, a, d, s); err != nil {
 			if ctx.Err() != nil {
-				return ctx.Err()
+				return false, ctx.Err()
 			}
 			last = err
 			if _, err := g.DB().Exec(ctx, `INSERT INTO automation_done (automation_id, record_id, rev, tries, error, retry_at) VALUES ($1, $2, $3, 1, $4, now() + interval '1 minute')
@@ -276,19 +295,19 @@ func (g *registries) runAutomation(ctx context.Context, a due) error {
 					retry_at = CASE WHEN automation_done.rev <> $3 THEN now() + interval '1 minute'
 						WHEN automation_done.tries + 1 < $5 THEN now() + interval '1 minute' * power(2, automation_done.tries) END`,
 				a.id, s.ID, s.Rev, told(err), maxTries); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
-	return last
+	return false, last
 }
 
 func background(ctx context.Context, actor, name string) request {
 	return request{Request: (&http.Request{Method: http.MethodPost, URL: &url.URL{}, Header: http.Header{}}).WithContext(ctx), caller: caller{admin: true, actor: actor, name: name}}
 }
 
-// mapped is what is sent of a record.
-func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
+// mapped is what is sent of a record: of its values, as much as a file may be.
+func (a *automationSpec) mapped(s *Schema, record stored) (map[string]any, error) {
 	field := func(name string) any {
 		if name == keyRecord {
 			return record.ID
@@ -298,7 +317,7 @@ func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
 			return nil
 		}
 		v := value(record.Data, at.ids)
-		if v == nil {
+		if v == nil || isSealed(v) { // the field became a secret since
 			return nil
 		}
 		shown, err := f.render(v, nil)
@@ -308,22 +327,31 @@ func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
 		return shown
 	}
 	out := map[string]any{}
+	left := maxFile
 	for to, from := range a.Map {
 		if m := token.FindStringSubmatch(from); m != nil && m[0] == from {
 			out[to] = field(m[1])
-			continue
+			left -= len(encode(out[to]))
+		} else {
+			made, _ := filled(from, left, func(name string) string { return text(field(name)) })
+			out[to] = made
+			left -= len(made)
 		}
-		out[to] = token.ReplaceAllStringFunc(from, func(t string) string { return text(field(t[1 : len(t)-1])) })
+		if left < 0 {
+			return nil, invalid("map: it is more than 10 MB that would be sent of the record")
+		}
 	}
-	return out
+	return out, nil
 }
 
 func (g *registries) sendOne(r request, a due, d *database, s stored) error {
-	out := a.spec.mapped(d.latest().Schema, s)
+	out, err := a.spec.mapped(d.latest().Schema, s)
+	if err != nil {
+		return err
+	}
 	var answer map[string]any
 	if a.spec.URL != "" {
 		// Outside of any transaction: it can take long.
-		var err error
 		if answer, err = g.post(r.Context(), a, s, out); err != nil {
 			return err
 		}
@@ -338,7 +366,11 @@ func (g *registries) sendOne(r request, a due, d *database, s stored) error {
 				return err
 			}
 		}
-		e := r.entry(d.ID, "send", map[string]any{"to": a.spec.Database + a.spec.URL})
+		to := a.spec.Database
+		if u, err := url.Parse(a.spec.URL); err == nil && u.Host != "" {
+			to = u.Scheme + "://" + u.Host // the rest can have a token in it, and an auditor reads this
+		}
+		e := r.entry(d.ID, "send", map[string]any{"to": to})
 		e.record, e.service = s.ID, a.name
 		if err := tx.QueryRow(r.Context(), `SELECT owners FROM records WHERE id = $1`, s.ID).Scan(&e.owners); errors.Is(err, pgx.ErrNoRows) {
 			return nil // it was deleted meanwhile

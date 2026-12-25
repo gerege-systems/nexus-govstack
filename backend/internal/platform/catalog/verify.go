@@ -12,9 +12,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"time"
 
 	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // signedCatalog is the registry's answer.
@@ -58,6 +61,17 @@ func (p *Provider) parseSigned(body []byte) ([]manifest.CatalogApp, time.Time, e
 	if err := json.Unmarshal(doc.Apps, &apps); err != nil {
 		return nil, time.Time{}, fmt.Errorf("unmarshal catalog apps: %w", err)
 	}
+	// A registry may still list a package published before its slug was refused
+	// (manifest.IsPackageRoleSlug). That one is left out, and said, rather than
+	// taking every other app of the registry with it.
+	apps = slices.DeleteFunc(apps, func(app manifest.CatalogApp) bool {
+		refused := app.Manifest.IsPackage() && !manifest.IsPackageRoleSlug(app.Slug)
+		if refused {
+			slog.Error("catalog: a package is left out: its slug ends in -tenant, which names another package's database role; "+
+				"its publisher has to give it another", "app_id", app.ID, "slug", app.Slug)
+		}
+		return refused
+	})
 	// Before validation, not after: a registry that has not republished since a
 	// platform app was renamed is signing a document that is correct about
 	// everything except the name, and validation is where the old name would
@@ -118,8 +132,9 @@ func (p *Provider) verifySigned(body []byte) (signedCatalog, time.Time, error) {
 // every external app with it. A compiled module cannot be updated by a
 // catalogue anyway — only by a new binary, which brings its own file.
 //
-// A registry entry that reuses a bundled slug under another id is dropped
-// rather than allowed to fail validation for the whole document.
+// A registry entry that reuses a bundled slug, or declares a bundled app's
+// permission, under another id is dropped rather than allowed to fail
+// validation for the whole document.
 func (p *Provider) overBundled(remote []manifest.CatalogApp) ([]manifest.CatalogApp, error) {
 	if p.cfg.FilePath == "" {
 		return remote, nil
@@ -129,14 +144,26 @@ func (p *Provider) overBundled(remote []manifest.CatalogApp) ([]manifest.Catalog
 		return nil, fmt.Errorf("bundled catalog: %w", err)
 	}
 	ids, slugs := make(map[string]bool, len(bundled)), make(map[string]bool, len(bundled))
+	codes := map[string]string{}
 	for _, app := range bundled {
 		ids[app.ID], slugs[app.Slug] = true, true
+		for _, perm := range app.Manifest.Permissions {
+			codes[perm.Code] = app.ID
+		}
 	}
 	merged := append([]manifest.CatalogApp(nil), bundled...)
 	for _, app := range remote {
-		if !ids[app.ID] && !slugs[app.Slug] {
-			merged = append(merged, app)
+		if ids[app.ID] || slugs[app.Slug] {
+			continue
 		}
+		taken := slices.IndexFunc(app.Manifest.Permissions, func(perm nexus.PermissionDefinition) bool { return codes[perm.Code] != "" })
+		if taken >= 0 {
+			code := app.Manifest.Permissions[taken].Code
+			slog.Error("catalog: an app of the registry is left out: it declares a permission of an app this deployment carries",
+				"app_id", app.ID, "permission", code, "owner", codes[code])
+			continue
+		}
+		merged = append(merged, app)
 	}
 	return merged, nil
 }

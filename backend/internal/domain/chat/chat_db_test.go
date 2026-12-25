@@ -195,6 +195,30 @@ type exchange struct {
 	Title    string        `json:"title"`
 }
 
+// A long conversation is sent without its oldest texts, but which tools its
+// answers used is never forgotten.
+func TestALongConversationRemembersItsTools(t *testing.T) {
+	f := newFixture(t)
+	c := decode[chat.Conversation](t, f.do(t, f.workspace, f.author, http.MethodPost, "/conversations", ""), http.StatusCreated)
+	path := "/conversations/" + c.ID + "/messages"
+	for range 22 {
+		f.do(t, f.workspace, f.author, http.MethodPost, path, `{"text":"next"}`)
+	}
+	history := f.assistant.asked[len(f.assistant.asked)-1].History
+	texts, tools := 0, 0
+	for _, step := range history {
+		if step.Text != "" {
+			texts++
+		}
+		if slices.Contains(step.Tools, "search") {
+			tools++
+		}
+	}
+	if texts != 40 || tools != 21 {
+		t.Errorf("the assistant was sent %d texts and the tools of %d answers; want the last 40 and all 21", texts, tools)
+	}
+}
+
 // A conversation is kept as it is had: named after its first question, each
 // answer following its question, and the assistant sent the path so far —
 // from the database, never from the browser.
@@ -214,6 +238,10 @@ func TestAConversationIsKeptAsItIsHad(t *testing.T) {
 	last := f.assistant.asked[len(f.assistant.asked)-1]
 	if len(last.History) != 2 || last.History[0].Text != "What is   RLS?" || last.History[1].Role != "assistant" {
 		t.Fatalf("the assistant was not sent the path so far: %+v", last.History)
+	}
+
+	if !slices.Equal(last.History[1].Tools, []string{"search"}) || last.History[0].Tools == nil || len(last.History[0].Tools) != 0 {
+		t.Fatalf("the assistant was not told which tools the path used: %+v", last.History)
 	}
 
 	// Editing the first question is a branch beside it; the old one stays.

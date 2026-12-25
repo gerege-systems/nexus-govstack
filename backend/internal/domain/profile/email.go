@@ -171,10 +171,13 @@ func (h *Handlers) addressVerified(ctx context.Context, email string) bool {
 }
 
 // linkedByAddress reports whether e-ID finds this account only by its invented
-// identity.invalid address: no Gerege number yet. Changing that address would
-// leave the citizen's next e-ID sign-in opening a second account.
+// eid+…@identity.invalid address: no Gerege number yet. Changing that address
+// would leave the citizen's next e-ID sign-in opening a second account. An
+// account an SSO provider opened (sso+…) is found by its subject, and proving an
+// address here is how its owner gets one when the provider verifies none.
 func (a emailAccount) linkedByAddress() bool {
-	return a.geID == nil && strings.HasSuffix(strings.ToLower(a.email), "@identity.invalid")
+	email := strings.ToLower(a.email)
+	return a.geID == nil && strings.HasPrefix(email, "eid+") && strings.HasSuffix(email, "@identity.invalid")
 }
 
 type pendingEmailChange struct {

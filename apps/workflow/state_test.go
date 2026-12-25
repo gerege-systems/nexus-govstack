@@ -372,10 +372,22 @@ func TestAProcessThatNeverWaitsIsStopped(t *testing.T) {
 	if x := begun(t, m, nil); x.at()[0] != "a/repair" && x.at()[0] != "x/repair" {
 		t.Errorf("it stands at %v", x.at())
 	}
-	for name, text := range map[string]string{"time": "for (;;) {}", "memory": "var a = []; for (;;) a.push(new Array(1000).join('x') + a.length)", "depth": "(function f() { f() })()"} {
+	for name, text := range map[string]string{"time": "for (;;) {}", "memory": "var a = []; for (;;) a.push(new Array(1000).join('x') + a.length)", "depth": "(function f() { f() })()",
+		// These run in one step, in which the interpreter does not stop.
+		"a pattern that backtracks": "/^(?!-)([A-Za-z]+[ -]?)+$/.test(vars.name)", "one that catches it": "for (;;) try { /^(?!-)([A-Za-z]+[ -]?)+$/.test(vars.name) } catch (e) {}",
+		"repeat": "'x'.repeat(5e6)", "padStart": "'x'.padStart(1e9, 'ab')", "padEnd": "'x'.padEnd(1e9)", "join": "Array(1e9).join('ab')",
+		"join of long ones": "var s = 'x'.repeat(4e6); [s, s].join()", "split": "var s = 'x'.repeat(4e6); (s + s).split('')"} {
 		began := time.Now()
-		if _, _, err := run(scriptOf(text), nil, nil); err == nil || time.Since(began) > 3*time.Second {
+		_, _, err := run(scriptOf(text), map[string]any{"name": strings.Repeat("a", 40) + "!"}, nil)
+		if err == nil || time.Since(began) > 3*time.Second || strings.Contains(err.Error(), "aaaa") {
 			t.Errorf("%s: %v after %v", name, err, time.Since(began))
+		}
+	}
+	// What is ordinary goes on as before.
+	for text, want := range map[string]any{"'ab'.repeat(2) + 'x'.padStart(3) + 'x'.padEnd(3, '-')": "abab  xx--", "[1, null, [2, 'x']].join()": "1,,2,x", "[1, 2].join('-')": "1-2", "[1, [2, 3]] + ''": "1,2,3",
+		"'a-b-c'.split('-', 2).length + 'a1b'.split(/\\d/)[1] + 'ab'.split().length": "2b1", "/^(?!-)[a-z]+$/.test('abc')": true, "Array.prototype.join.call({length: 2, 0: 'a', 1: 'b'}, '+')": "a+b"} {
+		if v, err := evaluate(text, nil, nil); err != nil || v != want {
+			t.Errorf("%s is %v %v", text, v, err)
 		}
 	}
 	for _, text := range []string{"require('fs')", "process.exit(1)", "fetch('http://localhost')"} {
@@ -393,7 +405,11 @@ func TestTimes(t *testing.T) {
 			t.Errorf("%s is %v %v, want %s", text, at, err, want)
 		}
 	}
-	for _, text := range []string{"", "P", "PT", "P1DT", "P1.5D", "tomorrow", "2026-13-01"} {
+	if at, err := moment("9999-12-31T23:59:59+14:00", now); err != nil { // as some write that there is no end
+		t.Errorf("the last day is %v %v", at, err)
+	}
+	// What is later, or is so elsewhere, cannot be written as JSON.
+	for _, text := range []string{"", "P", "PT", "P1DT", "P1.5D", "tomorrow", "2026-13-01", "P9999Y", "9999-12-31T23:59:59-08:00", "0000-01-01T00:00:00+08:00"} {
 		if at, err := moment(text, now); err == nil {
 			t.Errorf("%q is %v", text, at)
 		}
@@ -405,7 +421,7 @@ func TestTimes(t *testing.T) {
 			t.Errorf("%s is next at %v %v, want %s", text, at.UTC(), err, want)
 		}
 	}
-	for _, text := range []string{"", "R/PT1S", "R0/P1D", "* * *", "@every 1s", "TZ=UTC 0 9 * * *", "0 0 31 2 *"} {
+	for _, text := range []string{"", "R/PT1S", "R0/P1D", "R/P9999Y", "* * *", "@every 1s", "TZ=UTC 0 9 * * *", "0 0 31 2 *"} {
 		if at, _, err := cycle(text, now, -1); err == nil {
 			t.Errorf("%q is at %v", text, at)
 		}

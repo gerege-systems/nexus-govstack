@@ -299,6 +299,9 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 	if !ok || s.Deleted || !s.Visible && !r.admin {
 		return u, missing("service")
 	}
+	if a.Subject == subjectAnyone && writes(s.Kind) { // it was another one when it was granted
+		return u, forbidden("anyone can only read")
+	}
 	u.service = s
 	wanted := r.param("versionNumber")
 	if wanted == "" || r.admin && wanted == "draft" {
@@ -317,7 +320,7 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 	case d.RequireBasis && r.basis == "":
 		return u, invalid(headerBasis + " says by what right: this database requires it")
 	}
-	u.root = u.v.Schema.root()
+	u.root = d.marked(u.v.Schema.root())
 	u.view = a.of(s.of(u.root, false), false)
 	if a.Subject == subjectAnyone {
 		u.view = public(u.view)
@@ -1190,16 +1193,18 @@ func (g *registries) erase(r request, tx pgx.Tx, d *database, id string) error {
 }
 
 // expire erases archived records that were kept as long as their database says.
+// One that cannot be erased does not keep the others: it is left for the next
+// time, and the first error is returned.
 func (g *registries) expire(ctx context.Context) error {
+	var first error
+	failed := []string{}
 	for {
-		done := false
+		var id string
 		err := pgx.BeginFunc(ctx, g.DB(), func(tx pgx.Tx) error {
-			var id string
 			var of int64
 			err := tx.QueryRow(ctx, `SELECT r.id::text, r.database_id FROM records r JOIN databases d ON d.id = r.database_id
-				WHERE d.retention_days > 0 AND r.archived_at < now() - make_interval(days => d.retention_days) LIMIT 1 FOR UPDATE OF r SKIP LOCKED`).Scan(&id, &of)
+				WHERE d.retention_days > 0 AND r.archived_at < now() - make_interval(days => d.retention_days) AND NOT r.id = ANY ($1::uuid[]) LIMIT 1 FOR UPDATE OF r SKIP LOCKED`, failed).Scan(&id, &of)
 			if errors.Is(err, pgx.ErrNoRows) {
-				done = true
 				return nil
 			}
 			if err != nil {
@@ -1218,8 +1223,14 @@ func (g *registries) expire(ctx context.Context) error {
 			}
 			return err
 		})
-		if done || err != nil {
-			return err
+		if err != nil {
+			if first == nil {
+				first = fmt.Errorf("retention of record %q: %w", id, err)
+			}
+			failed = append(failed, id)
+		}
+		if id == "" || ctx.Err() != nil { // there is no other
+			return first
 		}
 	}
 }

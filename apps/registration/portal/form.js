@@ -1,7 +1,10 @@
 // Forms as their service draws them, and the steps of applying. The block
 // judges every change; the page shows what it says.
-import { base64, button, fill, h, inLang, money, newID } from './dom.js';
+import { base64, button, fill, h, inLang, money, newID, smaller } from './dom.js';
 import { words } from './words.js';
+
+// The block takes no more rows in a table.
+const mostRows = 500;
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -124,7 +127,7 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
           hidden: true,
           onchange: async () => {
             if (!file.files.length) return;
-            const text = await on.scan(await base64(file.files[0]));
+            const text = await on.scan(await base64(await smaller(file.files[0])));
             file.value = '';
             const v = e.type === 'number' ? asNumber(text) : text;
             c.set(v);
@@ -154,7 +157,8 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
         set(v);
         shownValue = v;
         const message = faults.get(where());
-        const show = !!message && (showAll || touched.has(where()));
+        // What comes from the sign-in is nothing that they still have to come to.
+        const show = !!message && (showAll || touched.has(where()) || (e.fixed && !!e.claim));
         wrong.hidden = !show;
         wrong.textContent = show ? message : '';
         (c.group ? el : c.el).setAttribute('aria-invalid', show ? 'true' : 'false');
@@ -204,13 +208,14 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
       };
       return row;
     };
+    const add = !off && button(w.addRow, () => tell([...value, {}]));
     const el = h(
       'section',
       { className: 'table' },
       h('h3', {}, inLang(e.label, lang), e.required && !off && h('span', { className: 'must' }, ' *')),
       e.hint && h('p', { className: 'hint' }, inLang(e.hint, lang)),
       body,
-      !off && button(w.addRow, () => tell([...value, {}])),
+      add,
       wrong,
       was,
     );
@@ -219,6 +224,7 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
       focus: () => (rows[0]?.cells[0][1].focus ?? (() => el.querySelector('button')?.focus()))(),
       update(v, columns) {
         value = Array.isArray(v) ? v : [];
+        if (add) add.hidden = value.length >= mostRows;
         if (rows.length !== value.length) {
           rows = value.map(() => null);
           for (let i = 0; i < rows.length; i++) rows[i] = make(i);
@@ -352,8 +358,9 @@ export function uploads(needs, kinds, files, { lang, save, remove, download, mar
 }
 
 // wizard goes through the screens of an application. call(method, path, body)
-// asks the block; path is from the application's own address.
-export function wizard(app, { lang, call, scan, download, pays, done, say }) {
+// asks the block; path is from the application's own address. signIn, where there
+// is one, begins the sign-in again.
+export function wizard(app, { lang, call, scan, download, pays, done, say, signIn }) {
   const w = words(lang);
   let judged = app;
   let at = 0;
@@ -367,10 +374,10 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
   // Changes go out one after the other, and those made meanwhile go together.
   let waiting = {};
   let sending = null;
-  function change(id, value) {
+  function change(id, value, acts) {
     waiting[id] = value;
     judged.answers = { ...judged.answers, [id]: value };
-    return flush();
+    return acts && value !== null ? act(id, false) : flush();
   }
   async function flush() {
     if (sending) return sending;
@@ -414,7 +421,20 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
     crumbs();
     current?.update(judged);
     side?.();
+    const lacks = signIn && judged.state.faults.find((f) => f.code === 'CLAIM' && f.screen === root.dataset.screen);
+    unshared.hidden = !lacks;
+    fill(
+      unshared,
+      lacks && [
+        h('p', {}, lacks.message),
+        button(w.signInAgain, async () => {
+          await flush();
+          signIn();
+        }),
+      ],
+    );
   }
+  const unshared = h('div', { className: 'marked', role: 'note', hidden: true });
 
   const nav = h('nav', { 'aria-label': w.where });
   let side = null;
@@ -465,8 +485,9 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
     await go(at + 1);
   }
 
-  async function act(id) {
-    document.activeElement?.blur();
+  // act does what a button is for, or what follows when a field has changed.
+  async function act(id, pressed = true) {
+    if (pressed) document.activeElement?.blur();
     await flush();
     const out = await call('POST', `/actions/${id}`, { values: {} });
     take(out);
@@ -714,6 +735,7 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
             marks.map((m) => h('li', {}, `${nameOf(m.field)}: ${m.note}`)),
           ),
         ),
+      unshared,
       current?.el,
       more,
       h(

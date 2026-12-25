@@ -59,7 +59,7 @@ func (g *registries) inside(r request, tx pgx.Tx, d *database, kind string) (*us
 	if d.archived && writes(kind) {
 		return nil, conflict("ARCHIVED", "the database is archived, and is only read")
 	}
-	u := &use{request: r, tx: tx, d: d, v: v, service: service{Name: kind, Kind: kind}, root: v.Schema.root()}
+	u := &use{request: r, tx: tx, d: d, v: v, service: service{Name: kind, Kind: kind}, root: d.marked(v.Schema.root())}
 	u.view = u.root
 	var err error
 	u.vault, err = g.vault(d.ID, d.sealed)
@@ -191,6 +191,7 @@ func (g *registries) put(u *use, content map[string]any, update bool) (s *stored
 // readTable is a file's records, by names, with values of the fields' types.
 func readTable(format string, content []byte, to []column) ([]map[string]any, error) {
 	var table [][]string
+	var used []int // the columns of a workbook that have a name
 	switch format {
 	case "json":
 		var all []map[string]any
@@ -220,7 +221,23 @@ func readTable(format string, content []byte, to []column) ([]map[string]any, er
 			if err != nil {
 				return nil, invalid("the workbook's first sheet cannot be read")
 			}
-			table = append(table, cells)
+			if len(table) == 0 {
+				for i, name := range cells {
+					if strings.TrimSpace(name) != "" {
+						used = append(used, i)
+					}
+				}
+			}
+			// Only those: a row can say that it is 16 384 cells wide, with one in it.
+			var line []string
+			for _, i := range used {
+				if i < len(cells) {
+					line = append(line, cells[i])
+				}
+			}
+			if table = append(table, line); len(used) > len(to)+1 {
+				break // than there are fields, and a record's number: one is wrong
+			}
 		}
 	default:
 		return nil, invalid("format is json, csv or xlsx")
@@ -238,6 +255,9 @@ func readTable(format string, content []byte, to []column) ([]map[string]any, er
 		default:
 			heading[i] = &to[at]
 		}
+	}
+	if len(used) > len(to)+1 {
+		return nil, invalid("a column is there twice")
 	}
 	var all []map[string]any
 	for n, cells := range table[1:] {

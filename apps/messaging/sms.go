@@ -21,7 +21,9 @@ type sms struct {
 }
 
 func newSMS(url, key string) *sms {
-	return &sms{url: url, key: key, client: &http.Client{Timeout: 15 * time.Second}}
+	return &sms{url: url, key: key, client: &http.Client{Timeout: 15 * time.Second,
+		// Following would take the key and the message to a host nobody set.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 // A Mongolian mobile number, with or without the country's code.
@@ -61,10 +63,11 @@ func (s *sms) send(ctx context.Context, l letter) error {
 	defer func() { _ = res.Body.Close() }()
 	switch {
 	case res.StatusCode >= 500, res.StatusCode == http.StatusTooManyRequests,
-		// The key is ours to put right, and the message waits for that.
-		res.StatusCode == http.StatusUnauthorized, res.StatusCode == http.StatusForbidden:
+		// The key and the address are ours to put right, and the message waits for that.
+		res.StatusCode == http.StatusUnauthorized, res.StatusCode == http.StatusForbidden,
+		res.StatusCode >= 300 && res.StatusCode < 400:
 		return fmt.Errorf("the SMS gateway answered %d", res.StatusCode)
-	case res.StatusCode >= 300:
+	case res.StatusCode >= 400:
 		return fmt.Errorf("%w: %d", errMessage, res.StatusCode)
 	}
 	var reply struct {

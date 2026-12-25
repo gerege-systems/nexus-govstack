@@ -19,7 +19,7 @@ import (
 func TestTheLegacyEIDLoginIsNotMounted(t *testing.T) {
 	r := chi.NewRouter()
 	pass := func(next http.Handler) http.Handler { return next }
-	(&Handlers{}).SignInRoutes(r, pass, pass, pass, pass)
+	(&Handlers{}).SignInRoutes(r, pass, pass, pass, pass, pass)
 	_ = chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		if route == "/auth/eid/login" {
 			t.Errorf("%s %s is still mounted", method, route)

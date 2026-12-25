@@ -247,6 +247,13 @@ func (f *linkFixture) sessionFor(userID, workspaceID string) (string, time.Time,
 	return f.server.sessions.Create(context.Background(), userID, workspaceID, "eid", "go-test", "127.0.0.1")
 }
 
+// asUser is r as the signed-in group hands it on: the person in the context and
+// their session in the cookie.
+func (f *linkFixture) asUser(r *http.Request) *http.Request {
+	r.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: f.session})
+	return r.WithContext(auth.WithUserContext(r.Context(), auth.UserClaims{UserID: f.userID}))
+}
+
 // press is the button. It returns where the browser is sent and the cookies it
 // was handed, because the flow lives in those cookies and the next step needs
 // them exactly as a browser would present them.
@@ -493,7 +500,7 @@ func TestUnlinkingGoogleLeavesTheEIDPinned(t *testing.T) {
 
 	body := strings.NewReader(`{"kind":"sso","issuer":"` + f.google.server.URL + `","subject":"` + f.google.subject + `"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/unlink", body)
-	req = req.WithContext(auth.WithUserContext(req.Context(), auth.UserClaims{UserID: f.userID}))
+	req = f.asUser(req)
 	rec := httptest.NewRecorder()
 	f.server.HandleUnlinkIdentity(rec, req)
 
@@ -511,7 +518,7 @@ func TestUnlinkingGoogleLeavesTheEIDPinned(t *testing.T) {
 	// And the server refuses even if the screen asks anyway.
 	body = strings.NewReader(`{"kind":"eid","subject":"` + identities[0].Subject + `"}`)
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/me/identities/unlink", body)
-	req = req.WithContext(auth.WithUserContext(req.Context(), auth.UserClaims{UserID: f.userID}))
+	req = f.asUser(req)
 	rec = httptest.NewRecorder()
 	f.server.HandleUnlinkIdentity(rec, req)
 	if rec.Code != http.StatusConflict {
