@@ -87,7 +87,11 @@ func (b *Block) CheckOpenAPI() error {
 			}
 		}
 	}
-	var wrong []string
+	var whole map[string]any
+	if err := json.Unmarshal(b.openapi, &whole); err != nil {
+		return err
+	}
+	wrong := danglingRefs(whole, whole)
 	if err := chi.Walk(b.Router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		name := method + " " + route
 		if !documented[name] && route != "/metrics" && !slices.Contains(undocumented, name) {
@@ -105,5 +109,34 @@ func (b *Block) CheckOpenAPI() error {
 		return nil
 	}
 	slices.Sort(wrong)
+	wrong = slices.Compact(wrong)
 	return errors.New(strings.Join(wrong, "\n"))
+}
+
+// danglingRefs lists the references inside the document that lead nowhere. A
+// property that is itself called $ref (SCIM has one) is not a reference: its
+// value is a schema, not a string.
+func danglingRefs(doc map[string]any, at any) []string {
+	var wrong []string
+	switch v := at.(type) {
+	case []any:
+		for _, item := range v {
+			wrong = append(wrong, danglingRefs(doc, item)...)
+		}
+	case map[string]any:
+		if ref, ok := v["$ref"].(string); ok && strings.HasPrefix(ref, "#/") {
+			var to any = doc
+			for _, part := range strings.Split(ref[2:], "/") {
+				within, _ := to.(map[string]any)
+				to = within[strings.NewReplacer("~1", "/", "~0", "~").Replace(part)]
+			}
+			if to == nil {
+				wrong = append(wrong, ref+" is referred to and is not in the document")
+			}
+		}
+		for _, item := range v {
+			wrong = append(wrong, danglingRefs(doc, item)...)
+		}
+	}
+	return wrong
 }

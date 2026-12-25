@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -366,6 +367,11 @@ func TestTheDocumentIsHeldToTheRoutes(t *testing.T) {
 	b.Router.Post("/things", func(http.ResponseWriter, *http.Request) {})
 	if err := b.CheckOpenAPI(); err == nil || !strings.Contains(err.Error(), "POST /things is not in the document") {
 		t.Errorf("an undocumented route: %v", err)
+	}
+	if wrong := danglingRefs(map[string]any{"a": map[string]any{"b": 1.0}}, []any{
+		map[string]any{"$ref": "#/a/b"}, map[string]any{"$ref": "#/a/c"},
+		map[string]any{"$ref": map[string]any{"type": "string"}}}); !slices.Equal(wrong, []string{"#/a/c is referred to and is not in the document"}) {
+		t.Errorf("references that lead nowhere: %q", wrong)
 	}
 	if _, err := mergeOpenAPI([]byte(`{"openapi":"3.1.0","info":{},"paths":{"/webhooks":{"get":{}}}}`)); err == nil {
 		t.Error("a path of the SDK's was replaced")
