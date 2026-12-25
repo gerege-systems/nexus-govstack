@@ -170,6 +170,11 @@ func (*eidMongolia) returned(state []byte, session, proof string) []byte {
 	return state
 }
 
+func (*eidMongolia) back(state []byte) bool {
+	var s eidState
+	return json.Unmarshal(state, &s) == nil && s.Verifier != ""
+}
+
 func (e *eidMongolia) result(ctx context.Context, state []byte) (outcome, *evidence, error) {
 	return e.poll(ctx, state, time.Second)
 }

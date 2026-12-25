@@ -222,16 +222,16 @@ func (i *identity) logout(w http.ResponseWriter, r *http.Request) {
 	// The session's cookie does not come with a form of another site.
 	pressed := r.Method == http.MethodPost && r.PostFormValue("leave") != ""
 	if s != nil && !pressed && (c == nil || sub == "" || sub != i.subject(s.person, c.owner, c.party)) {
-		i.render(w, r, http.StatusOK, view{Leaving: true, Query: r.Form})
+		i.render(w, r, http.StatusOK, view{Leaving: true, Query: r.Form, Back: to})
 		return
 	}
 	if err := i.forgetBrowser(w, r, s); err != nil {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	if to != "" && !pressed {
+	if to != "" {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
-	i.render(w, r, http.StatusOK, view{Left: true, Back: to})
+	i.render(w, r, http.StatusOK, view{Left: true})
 }

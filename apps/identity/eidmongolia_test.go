@@ -150,6 +150,9 @@ func TestAnApprovalOnTheSamePhoneNeedsItsProof(t *testing.T) {
 	if got, _, _ := e.result(ctx, e.returned(b.state, "s-1", strings.Repeat("x", 32))); got != refused {
 		t.Errorf("a made-up proof: %v", got)
 	}
+	if e.back(b.state) || !e.back(e.returned(b.state, "s-1", proof)) {
+		t.Error("it is not known whether the application came back")
+	}
 	if got, who, err := e.result(ctx, e.returned(b.state, "s-1", proof)); got != approved || err != nil || who.id != civil {
 		t.Errorf("with the proof: %v %v", got, err)
 	}

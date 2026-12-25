@@ -88,7 +88,7 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
   the first time only; the scopes `esignature` and `registries` are asked every time. `prompt=login`
   and `max_age` ask the phone again, and `prompt=none` says whether it can go without a question.
 - `/oidc/logout` ends that (`id_token_hint`, `post_logout_redirect_uri`). The address to go back to is
-  on the site of one of the service's `redirectUris`. Services that are open are signed out of one by one.
+  on the site of one of the service's `redirectUris`. Without `id_token_hint` it asks first. Services that are open are signed out of one by one.
 - `individual_id`, the civil number, is only for a service registered with a key that has
   `identity.introspect` too, and the person agrees to it. The platform itself signs people in here with
   it, to find the account they already have.

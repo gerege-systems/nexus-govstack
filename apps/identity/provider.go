@@ -37,6 +37,8 @@ type provider interface {
 	// returned is state with the proof the application came back with, or nil
 	// when it is another request's.
 	returned(state []byte, session, proof string) []byte
+	// back reports whether the application came back with its proof.
+	back(state []byte) bool
 	// result is what has become of a request.
 	result(ctx context.Context, state []byte) (outcome, *evidence, error)
 	// answer checks what a person typed into a wallet. A provider whose secrets
@@ -156,6 +158,7 @@ func (p testProvider) show(context.Context, string, string) (begun, error) {
 func (testProvider) link([]byte) (string, error)            { return "https://example.org/scan", nil }
 func (testProvider) app([]byte) string                      { return "" }
 func (testProvider) returned([]byte, string, string) []byte { return nil }
+func (testProvider) back([]byte) bool                       { return false }
 
 func (testProvider) result(_ context.Context, state []byte) (outcome, *evidence, error) {
 	var at, id string
