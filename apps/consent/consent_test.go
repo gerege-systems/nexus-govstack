@@ -442,6 +442,42 @@ func TestAPersonSignsWithTheirCertificate(t *testing.T) {
 	w.valid(true)
 }
 
+func TestAConsentSignedBeforeANoDoesNotComeAfterIt(t *testing.T) {
+	ca := newAuthority(t)
+	w := newWorld(t, ca.roots())
+	signed := func() string {
+		t.Helper()
+		draft := w.as(w.person, 200, "POST", "/service/individual/record/consent-record/draft/?dataAgreementId=1", "")
+		s := draft["signature"].(map[string]any)
+		s["verificationJwsHeader"], s["signature"] = ca.sign("AA00000000", s["payload"].(string))
+		return toJSON(t, draft)
+	}
+	send := func(status int, body string) object {
+		t.Helper()
+		return w.do(status, "POST", "/service/individual/record/consent-record/", body)
+	}
+	sent, unsent := signed(), signed()
+	id := send(200, sent).get("consentRecord", "id").(string)
+	w.as(w.person, 200, "PUT", "/service/individual/record/consent-record/"+id+"/", `{"consentRecord":{"optIn":false}}`)
+	if o := send(409, sent); o.get("code") != "SIGNATURE_USED" {
+		t.Errorf("the one that was used: %v", o)
+	}
+	if o := send(409, unsent); o.get("code") != "RECORD_CHANGED" {
+		t.Errorf("the one from before the no: %v", o)
+	}
+	// Being forgotten makes neither of them new.
+	w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+	if o := send(409, sent); o.get("code") != "SIGNATURE_USED" {
+		t.Errorf("the one that was used, after forgetting: %v", o)
+	}
+	if o := send(409, unsent); o.get("code") != "RECORD_CHANGED" {
+		t.Errorf("the one from before the no, after forgetting: %v", o)
+	}
+	if o := send(200, signed()); o.get("consentRecord", "state") != "signed" {
+		t.Errorf("a new one: %v", o)
+	}
+}
+
 func TestASignatureOnPaperIsAttested(t *testing.T) {
 	w := newWorld(t, nil)
 	id := w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/", "").get("consentRecord", "id").(string)

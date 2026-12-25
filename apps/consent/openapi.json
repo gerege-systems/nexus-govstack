@@ -1693,7 +1693,7 @@
         "tags": [
           "service"
         ],
-        "description": "Announces consent-record.changed. Permission: consent.record.",
+        "description": "409 when the individual answered, or was forgotten, after the draft was made, and when it was kept before. Announces consent-record.changed. Permission: consent.record.",
         "security": [
           {
             "key": []

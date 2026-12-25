@@ -215,6 +215,11 @@ func (c *consent) changeRecord(ctx context.Context, tx pgx.Tx, by caller, row re
 		if err != nil {
 			return err
 		}
+		if signature.SignedWithoutObjectReference {
+			if err := isNew(ctx, tx, row, *signature); err != nil {
+				return err
+			}
+		}
 		row.SignatureID = &id
 		data.State, data.Signature, data.SignatureHash = stateSigned, signature.ID, digest(signature.Payload+"\n"+signature.Signature)
 	}
@@ -239,6 +244,24 @@ func (c *consent) changeRecord(ctx context.Context, tx pgx.Tx, by caller, row re
 		return err
 	}
 	return c.Broadcast(ctx, tx, permVerify, eventRecord, recordEvent{row.ID, said.DataAgreement, row.Individual, row.OptIn, data.State, notify})
+}
+
+// isNew refuses a signature that refers to no record and is from before what the
+// person said last, or before they were forgotten: they may have said no since.
+func isNew(ctx context.Context, tx pgx.Tx, row recordRow, s Signature) error {
+	at, err := time.Parse(time.RFC3339Nano, s.Timestamp)
+	if err != nil {
+		return err
+	}
+	var old bool
+	if err := tx.QueryRow(ctx, `SELECT COALESCE($3 < GREATEST((SELECT at FROM revisions WHERE id = $2), (SELECT forgotten_at FROM individuals WHERE id = $1)), false)`,
+		row.Individual, row.Revision, at).Scan(&old); err != nil {
+		return err
+	}
+	if old {
+		return conflict("RECORD_CHANGED", "the record has changed since the signature was made; make a new one")
+	}
+	return nil
 }
 
 type recordEvent struct {
@@ -648,6 +671,12 @@ func (c *consent) forget(r request) (any, error) {
 		}
 		older, err := pgx.CollectRows(rows, pgx.RowToStructByPos[recordRow])
 		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `INSERT INTO forgotten_payloads SELECT payload_hash FROM signatures WHERE signed AND record_id = ANY ($1::uuid[]) ON CONFLICT DO NOTHING`, ids); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `UPDATE individuals SET forgotten_at = $2 WHERE id = $1`, individual, time.Now()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(r.Context(), `DELETE FROM records WHERE id = ANY ($1::uuid[])`, ids); err != nil {
