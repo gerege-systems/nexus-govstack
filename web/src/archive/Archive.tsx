@@ -26,16 +26,16 @@ export function Archive() {
   const list = data?.conversations ?? [];
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-8">
+      <div className="max-w-4xl space-y-4 p-4 md:p-8">
         <header>
-          <h1 className="text-2xl font-bold">{t('archive.title')}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('archive.title')}</h1>
           <p className="text-sm text-ink-muted">{t('archive.hint')}</p>
         </header>
         {isLoading && <Loading className="" />}
         {error && <p className="text-danger">{errorText(t, error)}</p>}
         {data && list.length === 0 && <p className="text-ink-subtle">{t('archive.empty')}</p>}
         {list.length > 0 && (
-          <ul className="divide-y divide-line rounded-3xl border border-line bg-card">
+          <ul className="divide-y divide-line rounded-card border border-line bg-card">
             {list.map((c) => (
               <li key={c.id} className="flex items-center gap-3 px-5 py-3">
                 <Link to={`/c/${c.id}`} className="min-w-0 flex-1 truncate hover:underline">

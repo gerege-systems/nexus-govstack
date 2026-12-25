@@ -22,7 +22,7 @@ import { Settings } from './settings/Settings';
 import { settingsPath } from './settings/path';
 import { safeNext } from './apps/protocol';
 import { apply, themeAtom } from './lib/theme';
-import { Icon } from './shell/icons';
+import { Header } from './shell/Header';
 import { Loading } from './ui';
 
 /** moved is where the pages that became parts of the settings went, for old links. */
@@ -70,9 +70,27 @@ export function App() {
   };
   return (
     <Routes>
-      <Route path="/admin" element={me.data.administers ? <Admin /> : <Navigate to="/" replace />} />
+      <Route
+        path="/admin"
+        element={
+          me.data.administers ? (
+            <Framed me={me.data} onSignOut={signOut}>
+              <Admin />
+            </Framed>
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
       <Route path="/oauth/consent" element={<Consent />} />
-      <Route path="/settings/:part?" element={<Settings me={me.data} />} />
+      <Route
+        path="/settings/:part?"
+        element={
+          <Framed me={me.data} onSignOut={signOut}>
+            <Settings me={me.data} />
+          </Framed>
+        }
+      />
       {Object.entries(moved).map(([from, part]) => (
         <Route key={from} path={from} element={<Navigate to={settingsPath(part)} replace />} />
       ))}
@@ -113,6 +131,16 @@ function Back({ to }: { to: string }) {
   return <Loading className="p-6" />;
 }
 
+/** Framed is a page with places of its own beside it, under the header. */
+function Framed({ me, onSignOut, children }: { me: Me; onSignOut: () => void; children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col bg-page">
+      <Header me={me} onSignOut={onSignOut} />
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
 function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; children?: ReactNode }) {
   const t = useT();
   const { id = null } = useParams();
@@ -125,26 +153,21 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
     navigate(next ? `/c/${next}` : '/');
   };
   return (
-    <div className="flex h-full bg-panel">
-      <aside
-        className={`fixed inset-y-0 left-0 z-20 w-72 bg-panel transition-transform md:static md:translate-x-0 ${
-          open ? 'translate-x-0 shadow-xl' : '-translate-x-full'
-        }`}
-      >
-        <Sidebar me={me} current={id} onOpen={go} onSignOut={onSignOut} />
-      </aside>
-      {open && <button type="button" aria-label={t('shell.menu')} className="fixed inset-0 z-10 bg-black/30 md:hidden" onClick={() => setOpen(false)} />}
-      <main className="flex min-w-0 flex-1 flex-col bg-page md:my-2 md:mr-2 md:rounded-2xl md:border md:border-line md:shadow-sm">
-        <header className="flex items-center gap-2 px-3 py-2 md:hidden">
-          <button type="button" aria-label={t('shell.menu')} className="rounded-lg p-1.5 hover:bg-muted" onClick={() => setOpen(true)}>
-            <Icon name="menu" />
-          </button>
-          <span className="truncate font-semibold">{t('app.name')}</span>
-        </header>
-        <div className="min-h-0 flex-1 overflow-hidden md:rounded-2xl">
+    <div className="flex h-full flex-col bg-page">
+      <Header me={me} onSignOut={onSignOut} onMenu={() => setOpen(true)} />
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className={`fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw] border-r border-line bg-card transition-transform md:static md:z-auto md:translate-x-0 ${
+            open ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+          } ${children ? 'md:hidden' : ''}`}
+        >
+          <Sidebar me={me} current={id} onOpen={go} />
+        </aside>
+        {open && <button type="button" aria-label={t('shell.menu')} className="fixed inset-0 z-35 bg-black/50 md:hidden" onClick={() => setOpen(false)} />}
+        <main className="min-w-0 flex-1 overflow-hidden">
           {children ?? <Chat id={id} onStarted={(started) => navigate(`/c/${started}`, { replace: true })} />}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

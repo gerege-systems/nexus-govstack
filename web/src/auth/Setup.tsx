@@ -3,6 +3,7 @@ import { useSetAtom } from 'jotai';
 import { QRCodeSVG } from 'qrcode.react';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import { request } from '../lib/api';
+import { Frame } from './Frame';
 
 /** What /auth/eid/start answers for a QR sign-in. */
 type Started = {
@@ -134,73 +135,71 @@ export function Setup() {
   const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent);
 
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-sm">
-        <div className="mb-5 flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-2xl font-bold">{t('setup.title')}</h1>
-            <p className="mt-1 text-ink-muted">{t('setup.lede')}</p>
-          </div>
-          <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
-            {t('common.lang')}
+    <Frame>
+      <div className="mb-5 flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('setup.title')}</h1>
+          <p className="mt-1 text-ink-muted">{t('setup.lede')}</p>
+        </div>
+        <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
+          {t('common.lang')}
+        </button>
+      </div>
+
+      {phase === 'checking' && <p className="text-ink-muted">{t('setup.checking')}</p>}
+
+      {phase === 'closed' && (
+        <div role="status" className="space-y-3">
+          <p>{t('setup.closed')}</p>
+          <a href="/" className="inline-block rounded-xl bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-strong">
+            {t('setup.home')}
+          </a>
+        </div>
+      )}
+
+      {phase === 'no_code' && <p role="alert">{t('setup.no_code')}</p>}
+
+      {phase === 'scan' && (
+        <div className="flex flex-col items-center text-center">
+          {frame ? (
+            <div className="rounded-xl bg-white p-3" data-testid="setup-qr">
+              <QRCodeSVG value={frame} size={232} level="M" marginSize={0} />
+            </div>
+          ) : (
+            <div className="grid size-[256px] place-items-center rounded-xl bg-muted text-ink-muted">{t('setup.checking')}</div>
+          )}
+          <p className="mt-4">{t('setup.scan')}</p>
+          {started && (
+            <p className="mt-2 text-ink-muted">
+              {t('setup.code_hint')} <span className="text-xl font-bold tracking-widest text-ink">{started.verification_code}</span>
+            </p>
+          )}
+          {phone && started?.device_link && (
+            <a href={started.device_link} className="mt-4 rounded-xl bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-strong">
+              {t('setup.open_app')}
+            </a>
+          )}
+        </div>
+      )}
+
+      {phase === 'claiming' && (
+        <p role="status" className="text-center">
+          {t('setup.claiming')}
+        </p>
+      )}
+
+      {(phase === 'expired' || phase === 'failed') && (
+        <div className="space-y-3">
+          <p role="alert" className="text-danger">
+            {phase === 'expired' ? t('setup.expired') : error}
+          </p>
+          <button type="button" onClick={() => void begin()} className="rounded-xl border border-line-strong px-4 py-2.5 font-semibold hover:bg-muted">
+            {t('setup.retry')}
           </button>
         </div>
+      )}
 
-        {phase === 'checking' && <p className="text-ink-muted">{t('setup.checking')}</p>}
-
-        {phase === 'closed' && (
-          <div role="status" className="space-y-3">
-            <p>{t('setup.closed')}</p>
-            <a href="/" className="inline-block rounded-xl bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-strong">
-              {t('setup.home')}
-            </a>
-          </div>
-        )}
-
-        {phase === 'no_code' && <p role="alert">{t('setup.no_code')}</p>}
-
-        {phase === 'scan' && (
-          <div className="flex flex-col items-center text-center">
-            {frame ? (
-              <div className="rounded-xl bg-white p-3" data-testid="setup-qr">
-                <QRCodeSVG value={frame} size={232} level="M" marginSize={0} />
-              </div>
-            ) : (
-              <div className="grid size-[256px] place-items-center rounded-xl bg-muted text-ink-muted">{t('setup.checking')}</div>
-            )}
-            <p className="mt-4">{t('setup.scan')}</p>
-            {started && (
-              <p className="mt-2 text-ink-muted">
-                {t('setup.code_hint')} <span className="text-xl font-bold tracking-widest text-ink">{started.verification_code}</span>
-              </p>
-            )}
-            {phone && started?.device_link && (
-              <a href={started.device_link} className="mt-4 rounded-xl bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-strong">
-                {t('setup.open_app')}
-              </a>
-            )}
-          </div>
-        )}
-
-        {phase === 'claiming' && (
-          <p role="status" className="text-center">
-            {t('setup.claiming')}
-          </p>
-        )}
-
-        {(phase === 'expired' || phase === 'failed') && (
-          <div className="space-y-3">
-            <p role="alert" className="text-danger">
-              {phase === 'expired' ? t('setup.expired') : error}
-            </p>
-            <button type="button" onClick={() => void begin()} className="rounded-xl border border-line-strong px-4 py-2.5 font-semibold hover:bg-muted">
-              {t('setup.retry')}
-            </button>
-          </div>
-        )}
-
-        <p className="mt-6 border-t border-line pt-4 text-sm text-ink-subtle">{t('setup.after')}</p>
-      </div>
-    </main>
+      <p className="mt-6 border-t border-line pt-4 text-sm text-ink-subtle">{t('setup.after')}</p>
+    </Frame>
   );
 }

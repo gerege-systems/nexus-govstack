@@ -57,13 +57,16 @@ export function Settings({ me }: { me: Me }) {
   const groups = [...new Set(shown.map((s) => s.group))];
   const Page = current?.Page;
   return (
-    <div className="flex h-full flex-col bg-panel md:flex-row">
-      <nav aria-label={t('settings.title')} className={`shrink-0 flex-col gap-1 overflow-y-auto p-2.5 md:flex md:w-72 ${current ? 'hidden' : 'flex'}`}>
-        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-card hover:text-ink">
+    <div className="flex h-full flex-col bg-page md:flex-row">
+      <nav
+        aria-label={t('settings.title')}
+        className={`shrink-0 flex-col gap-1 overflow-y-auto p-4 md:flex md:w-80 md:py-6 md:pr-0 md:pl-6 ${current ? 'hidden' : 'flex'}`}
+      >
+        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-muted hover:text-ink md:hidden">
           <Icon name="back" className="size-[18px]" />
           {t('admin.back')}
         </Link>
-        <label className="mx-1 mt-1 flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 focus-within:border-line-strong">
+        <label className="mt-1 flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-card px-3 focus-within:border-link">
           <Icon name="search" className="size-[18px] text-ink-subtle" />
           <input
             type="search"
@@ -75,7 +78,7 @@ export function Settings({ me }: { me: Me }) {
           />
         </label>
         <div className="flex items-center gap-3 px-3 py-4">
-          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-accent font-semibold text-link">
             {initials(me)}
           </span>
           <span className="min-w-0">
@@ -89,7 +92,7 @@ export function Settings({ me }: { me: Me }) {
         </div>
         {groups.map((g) => (
           <section key={g} className="mb-2">
-            {g !== '' && <h2 className="px-3 pt-2 pb-1 text-sm text-ink-subtle">{t(g)}</h2>}
+            {g !== '' && <h2 className="px-3 pt-2 pb-1 font-sans text-sm font-medium text-ink-subtle">{t(g)}</h2>}
             <ul>
               {shown
                 .filter((s) => s.group === g)
@@ -98,16 +101,16 @@ export function Settings({ me }: { me: Me }) {
                     <NavLink
                       to={settingsPath(s.id)}
                       className={({ isActive }) =>
-                        `flex w-full items-center gap-3 rounded-xl px-3 py-2 hover:bg-card ${isActive ? 'bg-card font-medium shadow-sm' : ''}`
+                        `flex w-full items-center gap-3 rounded-pin px-3 py-2.5 ${isActive ? 'bg-accent font-semibold text-link' : 'hover:bg-muted'}`
                       }
                     >
-                      <Icon name={s.icon} className="size-[18px] text-ink-muted" />
+                      <Icon name={s.icon} className="size-[18px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{t(s.label)}</span>
                         {s.id === 'connectors' && attention > 0 && <span className="block truncate text-xs text-warn">{t('connectors.needsSignIn')}</span>}
                       </span>
                       {s.id === 'connectors' && attention > 0 && (
-                        <span aria-hidden className="grid size-5 place-items-center rounded-full bg-warn text-xs font-bold text-page">
+                        <span aria-hidden className="grid size-5 place-items-center rounded-full bg-highlight text-xs font-bold text-[#17181c]">
                           !
                         </span>
                       )}
@@ -118,19 +121,19 @@ export function Settings({ me }: { me: Me }) {
           </section>
         ))}
         {me.administers && (
-          <Link to="/admin" className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-card">
+          <Link to="/admin" className="mt-auto flex items-center gap-3 rounded-pin px-3 py-2.5 hover:bg-muted">
             <Icon name="shield" className="size-[18px] text-ink-muted" />
             {t('shell.admin')}
           </Link>
         )}
       </nav>
       {Page ? (
-        <main className="flex min-h-0 flex-1 flex-col bg-page md:my-2 md:mr-2 md:rounded-2xl md:border md:border-line md:shadow-sm">
+        <main className="flex min-h-0 flex-1 flex-col bg-page">
           <Link to="/settings" className="flex items-center gap-2 px-3 py-2 text-ink-muted md:hidden">
             <Icon name="back" className="size-[18px]" />
             {t('settings.title')}
           </Link>
-          <div className="min-h-0 flex-1 overflow-hidden md:rounded-2xl">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <Page me={me} />
           </div>
         </main>
@@ -141,7 +144,7 @@ export function Settings({ me }: { me: Me }) {
   );
 }
 
-const select = 'rounded-xl border border-line bg-page px-3 py-2';
+const select = 'rounded-xl border border-line-strong bg-card px-3 py-2';
 
 /** General is who is signed in and how the screen looks. */
 function General({ me }: { me: Me }) {
@@ -206,7 +209,7 @@ function Notifications() {
               <span className="block truncate">{k.title || k.kind}</span>
               <span className="block truncate text-xs text-ink-subtle">{k.app}</span>
             </span>
-            <input type="checkbox" className="size-4 accent-primary" checked={!k.muted} disabled={mute.isPending} onChange={() => mute.mutate(k)} />
+            <input type="checkbox" className="size-5 accent-primary" checked={!k.muted} disabled={mute.isPending} onChange={() => mute.mutate(k)} />
           </label>
         ))}
       </section>
@@ -236,7 +239,7 @@ function Usage() {
               </div>
               {part !== null && (
                 <div
-                  className="h-1.5 overflow-hidden rounded-full bg-muted"
+                  className="h-2.5 overflow-hidden rounded-full bg-muted"
                   role="progressbar"
                   aria-label={metric(t, l.metric)}
                   aria-valuenow={part}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Attachment, Conversation, Message } from '../lib/types';
 import type { Model } from './models';
@@ -15,6 +16,7 @@ import { stamp } from '../lib/date';
 import { ModelPicker, RetryWith, label, useModels, usePicked } from './models';
 import { speak } from './speech';
 import { Icon } from '../shell/icons';
+import { Mark } from '../shell/Mark';
 import { Loading } from '../ui';
 
 type Pending = {
@@ -223,8 +225,8 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
             </p>
           )}
           {steps.length === 0 && !pending && (
-            <div className="space-y-4 pt-[20vh] text-center">
-              <p className="text-2xl font-semibold text-ink-muted">{t('chat.hello')}</p>
+            <div className="space-y-4 pt-[16vh] text-center">
+              <p className="font-head text-4xl font-extrabold tracking-tight">{t('chat.hello')}</p>
               {!current && (
                 <div className="space-y-2">
                   <button
@@ -232,7 +234,7 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
                     aria-pressed={temporary}
                     onClick={() => setTemporary((v) => !v)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm ${
-                      temporary ? 'border-ink bg-ink text-page' : 'border-line text-ink-muted hover:bg-muted'
+                      temporary ? 'border-primary bg-primary text-white' : 'border-line-strong bg-card hover:bg-muted'
                     }`}
                   >
                     <Icon name="clock" className="size-4" />
@@ -259,21 +261,21 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
                 <>
                   {message.files && current && <Attachments conversation={current} files={message.files} />}
                   {(message.content || !message.files?.length) && (
-                    <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-accent px-5 py-3">{message.content || '✓'}</div>
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-mine bg-accent px-5 py-3">{message.content || '✓'}</div>
                   )}
                 </>
               ) : (
-                <div className="rounded-3xl bg-bubble px-5 py-4 md:px-6">
-                  {message.tools.length > 0 && <p className="mb-1 text-xs text-ink-subtle">{t('chat.tool', { tool: message.tools.join(', ') })}</p>}
+                <Answer>
+                  {message.tools.length > 0 && <p className="mb-1 text-sm text-ink-subtle">{t('chat.tool', { tool: message.tools.join(', ') })}</p>}
                   <Markdown text={message.content} />
                   {message.widgets?.map((w) => (
                     <figure key={w.uri} className="my-3 overflow-hidden rounded-xl border border-line">
-                      <figcaption className="bg-muted px-3 py-1.5 text-xs text-ink-subtle">{t('chat.widget', { connector: w.connector })}</figcaption>
+                      <figcaption className="bg-muted px-3 py-1.5 text-sm text-ink-subtle">{t('chat.widget', { connector: w.connector })}</figcaption>
                       <Preview html={w.html} title={t('chat.widget', { connector: w.connector })} />
                     </figure>
                   ))}
-                  {message.degraded && <p className="mt-1 text-xs text-ink-subtle">{t('chat.degraded')}</p>}
-                </div>
+                  {message.degraded && <p className="mt-1 text-sm text-ink-subtle">{t('chat.degraded')}</p>}
+                </Answer>
               )}
               {editing !== message.id && (
                 <Controls
@@ -299,32 +301,38 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
             </article>
           ))}
           {pending && (
-            <article aria-live="polite" className="rounded-3xl bg-bubble px-5 py-4 md:px-6">
-              {pending.tools.length > 0 && <p className="mb-1 text-xs text-ink-subtle">{t('chat.tool', { tool: pending.tools.join(', ') })}</p>}
-              {pending.error ? (
-                <div role="alert" className="rounded-xl border border-danger/40 p-3 text-sm text-danger">
-                  {errorText(t, pending.error)}
-                  {pending.retry && (
-                    <button type="button" className="ml-2 underline" onClick={() => regenerate(pending.retry!)}>
-                      {t('chat.retry')}
-                    </button>
-                  )}
-                </div>
-              ) : pending.draft ? (
-                <Markdown text={pending.draft} />
-              ) : (
-                <p className="animate-pulse text-ink-subtle">{t('chat.writing')}</p>
-              )}
+            <article aria-live="polite">
+              <Answer>
+                {pending.tools.length > 0 && <p className="mb-1 text-sm text-ink-subtle">{t('chat.tool', { tool: pending.tools.join(', ') })}</p>}
+                {pending.error ? (
+                  <div role="alert" className="rounded-xl border border-danger/40 p-3 text-sm text-danger">
+                    {errorText(t, pending.error)}
+                    {pending.retry && (
+                      <button type="button" className="ml-2 underline" onClick={() => regenerate(pending.retry!)}>
+                        {t('chat.retry')}
+                      </button>
+                    )}
+                  </div>
+                ) : pending.draft ? (
+                  <Markdown text={pending.draft} />
+                ) : (
+                  <p className="animate-pulse text-ink-subtle">{t('chat.writing')}</p>
+                )}
+              </Answer>
             </article>
           )}
           {confirm && !busy && (
-            <div className="rounded-3xl border border-warn/30 bg-warn-soft p-5">
+            <div className="rounded-card border border-highlight bg-warn-soft p-5">
               <p>
                 {t('chat.confirm', {
                   tool: `${confirm.connector}: ${confirm.tool}`,
                 })}
               </p>
-              <button type="button" className="mt-3 rounded-full bg-ink px-5 py-2 font-semibold text-page" onClick={() => void send('', last?.id, { confirm })}>
+              <button
+                type="button"
+                className="mt-3 rounded-xl bg-primary px-5 py-2 font-semibold text-white hover:bg-primary-strong"
+                onClick={() => void send('', last?.id, { confirm })}
+              >
                 {t('chat.confirm_yes')}
               </button>
             </div>
@@ -346,10 +354,20 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
           />
           <div className="flex items-center justify-between gap-3 pt-2">
             <ModelPicker models={models} />
-            <p className="flex-1 text-center text-xs text-ink-subtle">{t('chat.disclaimer')}</p>
+            <p className="flex-1 text-center text-sm text-ink-subtle">{t('chat.disclaimer')}</p>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Answer is what the assistant wrote, beside its mark. */
+function Answer({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <Mark className="mt-0.5 size-8 text-base" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -370,7 +388,7 @@ function Controls(props: {
   const { message, index, count, busy } = props;
   const button = 'rounded px-1.5 py-0.5 hover:bg-muted hover:text-ink disabled:opacity-40';
   return (
-    <div className="mt-1 flex items-center gap-1 px-2 text-xs text-ink-subtle">
+    <div className={`mt-1 flex flex-wrap items-center gap-1 text-sm text-ink-subtle ${message.role === 'user' ? '' : 'pl-9'}`}>
       {count > 1 && (
         <>
           <button type="button" className={button} aria-label={t('chat.prev')} disabled={index === 0} onClick={() => props.onPick(-1)}>
@@ -461,7 +479,7 @@ function Rate({ conversation, message, className }: { conversation: string; mess
   return (
     <>
       <button type="button" className={className} aria-label={t('chat.good')} aria-pressed={message.rating === 1} onClick={() => void rate(1)}>
-        <Icon name="thumbUp" className={`size-4 ${message.rating === 1 ? 'text-primary' : ''}`} />
+        <Icon name="thumbUp" className={`size-4 ${message.rating === 1 ? 'text-link' : ''}`} />
       </button>
       <button type="button" className={className} aria-label={t('chat.bad')} aria-pressed={message.rating === -1} onClick={() => void rate(-1)}>
         <Icon name="thumbDown" className={`size-4 ${message.rating === -1 ? 'text-danger' : ''}`} />

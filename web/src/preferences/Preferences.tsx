@@ -49,7 +49,7 @@ function Editor({ path, title, hint, limit, editable }: { path: string; title: s
   return (
     <section className={card} aria-labelledby={`${id}-title`}>
       <div>
-        <h2 id={`${id}-title`} className="font-semibold">
+        <h2 id={`${id}-title`} className="text-lg font-extrabold tracking-tight">
           {title}
         </h2>
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -65,7 +65,7 @@ function Editor({ path, title, hint, limit, editable }: { path: string; title: s
           <textarea
             aria-labelledby={`${id}-title`}
             aria-describedby={`${id}-hint`}
-            className="min-h-36 w-full rounded-2xl border border-line bg-page p-3 text-sm focus:border-line-strong focus:outline-none"
+            className="min-h-36 w-full rounded-xl border border-line-strong bg-card p-3 text-sm focus:border-link focus:outline-none"
             maxLength={limit}
             value={text}
             onChange={(e) => setDraft(e.target.value)}

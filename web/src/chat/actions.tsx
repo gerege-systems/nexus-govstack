@@ -71,7 +71,7 @@ export function Actions({ conversation, title, messages }: { conversation: strin
                 aria-label={t('share.link')}
                 readOnly
                 value={link}
-                className="w-full rounded-xl border border-line bg-page px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
                 onFocus={(e) => e.target.select()}
               />
               <div className="flex justify-between gap-2">
@@ -80,7 +80,7 @@ export function Actions({ conversation, title, messages }: { conversation: strin
                 </button>
                 <button
                   type="button"
-                  className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-page"
+                  className="rounded-xl bg-primary px-4 py-1.5 text-sm font-semibold text-white hover:bg-primary-strong"
                   onClick={() => {
                     void navigator.clipboard?.writeText(link);
                     setCopied(true);
@@ -94,7 +94,7 @@ export function Actions({ conversation, title, messages }: { conversation: strin
           ) : (
             <button
               type="button"
-              className="w-full rounded-full bg-ink px-4 py-2 text-sm font-semibold text-page"
+              className="w-full rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong"
               disabled={!last}
               onClick={() => void share()}
             >

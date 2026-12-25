@@ -20,7 +20,7 @@ export function initials(me: Pick<Me, 'name' | 'email'>): string {
 }
 
 /**
- * Account is who is signed in, at the foot of the sidebar: a chip that opens
+ * Account is who is signed in, at the end of the header: a chip that opens
  * a short menu (the address, this month's use, the settings, signing out) and,
  * beside it, the way to the connectors, marked when one needs attention.
  * ⌘, (Ctrl+, elsewhere) opens the settings from anywhere.
@@ -65,9 +65,9 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted focus:bg-muted focus:outline-none';
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   return (
-    <div ref={box} className="relative flex items-center gap-1">
+    <div ref={box} className="relative flex shrink-0 items-center gap-1">
       {open && (
-        <div className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-line bg-card p-1.5 shadow-xl">
+        <div className="absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-card border border-line bg-card p-1.5 shadow-xl">
           <p className="truncate px-3 pt-1.5 pb-1 text-sm text-ink-subtle">{me.email}</p>
           <div role="menu" aria-label={t('shell.account')}>
             <Used onOpen={() => setOpen(false)} />
@@ -99,24 +99,25 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-card ${open ? 'bg-card' : ''}`}
+        aria-label={`${t('shell.account')}: ${me.name || me.email}, ${where}`}
+        className={`flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pr-1.5 pl-1.5 text-left hover:bg-muted lg:pr-3.5 ${open ? 'bg-muted' : ''}`}
       >
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-link">
           {initials(me)}
         </span>
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{me.name || me.email}</span>
-          <span className="text-ink-subtle"> · {where}</span>
+        <span className="hidden max-w-48 min-w-0 leading-tight lg:block">
+          <span className="block truncate font-semibold">{me.name || me.email}</span>
+          <span className="block truncate text-sm text-ink-subtle">{where}</span>
         </span>
       </button>
       <Link
         to={settingsPath('connectors')}
         aria-label={attention > 0 ? `${t('shell.connectors')}: ${t('connectors.needsSignIn')}` : t('shell.connectors')}
         title={t('shell.connectors')}
-        className="relative shrink-0 rounded-xl p-2 text-ink-muted hover:bg-card hover:text-ink"
+        className="relative order-first shrink-0 rounded-full p-2.5 text-ink-muted hover:bg-muted hover:text-ink"
       >
-        <Icon name="apps" className="size-5" />
-        {attention > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warn" />}
+        <Icon name="plug" className="size-5" />
+        {attention > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-card bg-highlight" />}
       </Link>
     </div>
   );

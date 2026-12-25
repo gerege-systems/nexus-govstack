@@ -25,8 +25,8 @@ export function Store() {
   const act = useAct(['admin-apps', 'apps']);
   const apps = list.data?.apps ?? [];
   return (
-    <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="admin-store">
-      <h2 id="admin-store" className="font-semibold">
+    <section className="rounded-card border border-line bg-card p-5" aria-labelledby="admin-store">
+      <h2 id="admin-store" className="text-lg font-extrabold tracking-tight">
         {t('admin.store')}
       </h2>
       <p className="text-sm text-ink-muted">{t('admin.storeHint')}</p>

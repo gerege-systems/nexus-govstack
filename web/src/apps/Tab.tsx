@@ -128,11 +128,11 @@ export function Tab() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-line px-4 py-2">
+      <div className="flex items-center gap-3 border-b border-line bg-card px-4 py-2.5 md:px-6">
         <Link to="/apps" className="text-sm text-ink-muted hover:text-ink">
           ← {t('apps.title')}
         </Link>
-        <span className="truncate font-semibold">{title || (current ? current.name : '')}</span>
+        <span className="truncate font-head text-lg font-extrabold">{title || (current ? current.name : '')}</span>
       </div>
       {state.kind === 'loading' && (
         <p role="status" className="p-6 text-ink-muted">
@@ -145,8 +145,8 @@ export function Tab() {
         </p>
       )}
       {state.kind === 'consent' && (
-        <div className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-line bg-card p-5">
-          <h2 className="text-lg font-semibold">{t('consent.ask', { name: state.name })}</h2>
+        <div className="mx-auto mt-8 w-full max-w-md rounded-card border border-line bg-card p-5">
+          <h2 className="text-xl font-extrabold tracking-tight">{t('consent.ask', { name: state.name })}</h2>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-muted">
             {state.scopes.map((s) => (
               <li key={s}>{s}</li>

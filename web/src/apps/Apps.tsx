@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import type { Grant, Me, StoreApp } from '../lib/types';
 import { errorText, langAtom, scopeTitle, useT } from '../lib/i18n';
-import { Failure, Loading, pill, useAct } from '../ui';
+import { Failure, Loading, pill, risky, useAct } from '../ui';
 import { request } from '../lib/api';
 
 type Entry = StoreApp & { store: 'me' | 'workspace' };
 
 const row = 'flex items-center gap-3 border-b border-line py-3 last:border-0';
+const grid = 'mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
+const tile = 'flex flex-wrap content-start items-start gap-3 rounded-card border border-line bg-card p-5';
 
 /**
  * Apps is where a person finds what the platform can do beside chat: the apps
@@ -53,51 +55,55 @@ export function Apps({ me }: { me: Me }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
-        <h1 className="text-2xl font-bold">{t('apps.title')}</h1>
+      <div className="mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+        <h1 className="text-3xl font-extrabold tracking-tight">{t('apps.title')}</h1>
         <Failure error={failed ?? act.error} />
 
-        <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="apps-have">
-          <h2 id="apps-have" className="font-semibold">
+        <section aria-labelledby="apps-have">
+          <h2 id="apps-have" className="text-xl font-extrabold tracking-tight">
             {t('apps.have')}
           </h2>
           {loading && <Loading className="py-3 text-sm" />}
           {!loading && have.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t('apps.haveEmpty')}</p>}
-          {have.map((a) => (
-            <div key={a.store + a.id} className={row}>
-              <Icon app={a} />
-              <Text app={a} />
-              <Open app={a} />
-              {a.store === 'workspace' && me.is_admin && a.manifest?.external?.sso_client_id && (
-                <ForEverybody client={a.manifest.external.sso_client_id} scopes={a.manifest.external.scopes ?? ['openid']} />
-              )}
-              {a.store === 'me' && !a.core && (
-                <button type="button" className={pill} disabled={act.isPending} onClick={() => remove(a)}>
-                  {t('apps.remove')}
-                </button>
-              )}
-            </div>
-          ))}
+          <div className={grid}>
+            {have.map((a) => (
+              <div key={a.store + a.id} className={tile}>
+                <Icon app={a} />
+                <Text app={a} />
+                <Open app={a} />
+                {a.store === 'workspace' && me.is_admin && a.manifest?.external?.sso_client_id && (
+                  <ForEverybody client={a.manifest.external.sso_client_id} scopes={a.manifest.external.scopes ?? ['openid']} />
+                )}
+                {a.store === 'me' && !a.core && (
+                  <button type="button" className={risky} disabled={act.isPending} onClick={() => remove(a)}>
+                    {t('apps.remove')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
 
-        <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby="apps-add">
-          <h2 id="apps-add" className="font-semibold">
+        <section aria-labelledby="apps-add">
+          <h2 id="apps-add" className="text-xl font-extrabold tracking-tight">
             {t('apps.add')}
           </h2>
           {!loading && add.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t('apps.addEmpty')}</p>}
-          {add.map((a) => (
-            <div key={a.store + a.id} className={row}>
-              <Icon app={a} />
-              <Text app={a} />
-              {a.store === 'me' || me.is_admin ? (
-                <button type="button" className={pill} disabled={act.isPending} onClick={() => install(a)}>
-                  {t('apps.install')}
-                </button>
-              ) : (
-                <span className="shrink-0 text-sm text-ink-subtle">{t('apps.askAdmin')}</span>
-              )}
-            </div>
-          ))}
+          <div className={grid}>
+            {add.map((a) => (
+              <div key={a.store + a.id} className={tile}>
+                <Icon app={a} />
+                <Text app={a} />
+                {a.store === 'me' || me.is_admin ? (
+                  <button type="button" className={pill} disabled={act.isPending} onClick={() => install(a)}>
+                    {t('apps.install')}
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-sm text-ink-subtle">{t('apps.askAdmin')}</span>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
 
         {team && me.is_admin && <Everybody />}
@@ -108,9 +114,9 @@ export function Apps({ me }: { me: Me }) {
 }
 
 function Icon({ app }: { app: StoreApp }) {
-  if (app.icon_url) return <img src={app.icon_url} alt="" className="size-10 shrink-0 rounded-xl" />;
+  if (app.icon_url) return <img src={app.icon_url} alt="" className="size-12 shrink-0 rounded-pin" />;
   return (
-    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent font-semibold text-primary">
+    <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-pin bg-accent font-head text-xl font-extrabold text-link">
       {app.name.slice(0, 1)}
     </span>
   );
@@ -119,9 +125,9 @@ function Icon({ app }: { app: StoreApp }) {
 function Text({ app }: { app: StoreApp }) {
   const t = useT();
   return (
-    <div className="min-w-0 flex-1">
-      <p className="truncate font-medium">{app.name}</p>
-      {app.description && <p className="line-clamp-2 text-sm text-ink-muted">{app.description}</p>}
+    <div className="min-w-0 flex-1 basis-3/5">
+      <p className="truncate font-head text-lg font-extrabold">{app.name}</p>
+      {app.description && <p className="mt-1 line-clamp-3 text-ink-muted">{app.description}</p>}
       {app.manifest?.external?.mcp_url && <p className="text-xs text-ink-subtle">{t('apps.tools')}</p>}
     </div>
   );
@@ -132,7 +138,7 @@ function Open({ app }: { app: StoreApp }) {
   const t = useT();
   const external = app.manifest?.external;
   if (!external?.launch_url) return null;
-  const cls = 'shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-page hover:opacity-90';
+  const cls = 'shrink-0 rounded-xl bg-primary px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-primary-strong';
   if (external.embed === 'iframe') {
     return (
       <Link to={`/apps/${encodeURIComponent(app.slug)}`} className={cls}>
@@ -198,8 +204,8 @@ function Revocable({ id, query, path, field }: { id: keyof typeof texts; query: 
   const items = list.data?.[field] ?? [];
   const text = texts[id];
   return (
-    <section className="rounded-3xl border border-line bg-card p-5" aria-labelledby={`apps-${id}`}>
-      <h2 id={`apps-${id}`} className="font-semibold">
+    <section className="rounded-card border border-line bg-card p-5" aria-labelledby={`apps-${id}`}>
+      <h2 id={`apps-${id}`} className="text-lg font-extrabold tracking-tight">
         {t(text.title)}
       </h2>
       <p className="text-sm text-ink-muted">{t(text.hint)}</p>
@@ -213,7 +219,7 @@ function Revocable({ id, query, path, field }: { id: keyof typeof texts; query: 
           </div>
           <button
             type="button"
-            className={pill}
+            className={risky}
             disabled={act.isPending}
             onClick={() =>
               window.confirm(t('apps.withdrawConfirm', { name: g.name })) &&

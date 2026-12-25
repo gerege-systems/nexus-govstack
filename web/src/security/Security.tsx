@@ -4,7 +4,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { ApiError, request } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { Failure, card, pill, primary } from '../ui';
+import { Failure, card, primary, risky } from '../ui';
 
 type Passkey = {
   id: string;
@@ -26,9 +26,9 @@ export function Security() {
   const t = useT();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+      <div className="max-w-4xl space-y-6 p-4 md:p-8">
         <header>
-          <h1 className="text-2xl font-bold">{t('security.title')}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('security.title')}</h1>
           <p className="text-sm text-ink-muted">{t('security.hint')}</p>
         </header>
         <Passkeys />
@@ -71,7 +71,7 @@ function Passkeys() {
   return (
     <section className={card} aria-labelledby="security-passkeys">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="security-passkeys" className="font-semibold">
+        <h2 id="security-passkeys" className="text-lg font-extrabold tracking-tight">
           {t('security.passkeys')}
         </h2>
         {!off(add.error) && (
@@ -89,7 +89,7 @@ function Passkeys() {
             <span className="min-w-0 flex-1 truncate">{p.name}</span>
             <button
               type="button"
-              className={pill}
+              className={risky}
               disabled={remove.isPending}
               onClick={() => window.confirm(t('security.passkeyRemoveConfirm', { name: p.name })) && remove.mutate(p.id)}
             >
@@ -140,12 +140,12 @@ function Authenticator() {
       placeholder={t('security.code')}
       value={code}
       onChange={(e) => setCode(e.target.value)}
-      className="w-40 rounded-xl border border-line bg-card px-3 py-2"
+      className="w-40 rounded-xl border border-line-strong bg-card px-3 py-2"
     />
   );
   return (
     <section className={card} aria-labelledby="security-totp">
-      <h2 id="security-totp" className="font-semibold">
+      <h2 id="security-totp" className="text-lg font-extrabold tracking-tight">
         {t('security.totp')}
       </h2>
       <p className="text-sm text-ink-muted">{t('security.totpHint')}</p>
@@ -160,7 +160,7 @@ function Authenticator() {
       )}
       {off(setup.error) ? <p className="text-sm text-ink-subtle">{t('security.off')}</p> : <Failure error={failed} />}
       {codes && (
-        <div className="rounded-2xl border border-warn/30 bg-warn-soft p-4">
+        <div className="rounded-2xl border border-highlight bg-warn-soft p-4">
           <p className="text-sm">{t('security.recovery')}</p>
           <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-sm">
             {codes.map((c) => (
@@ -184,7 +184,7 @@ function Authenticator() {
         >
           <p className="text-sm">{t('security.totpScan')}</p>
           <p className="font-mono text-sm break-all select-all rounded-xl bg-muted px-3 py-2">{setup.data.secret}</p>
-          <a href={setup.data.otpauth_uri} className="text-sm text-primary underline">
+          <a href={setup.data.otpauth_uri} className="text-sm text-link underline">
             {t('security.totpOpen')}
           </a>
           <div className="flex flex-wrap gap-2">
@@ -204,7 +204,7 @@ function Authenticator() {
           }}
         >
           {input}
-          <button type="submit" className={pill} disabled={code.trim().length < 6 || disable.isPending}>
+          <button type="submit" className={risky} disabled={code.trim().length < 6 || disable.isPending}>
             {t('security.totpDisable')}
           </button>
         </form>

@@ -138,7 +138,7 @@ export function Preview({ html, title }: { html: string; title?: string }) {
   }, [html]);
   if (left) {
     return (
-      <p role="alert" className="rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-sm">
+      <p role="alert" className="rounded-xl border border-highlight bg-warn-soft px-3 py-2 text-sm">
         {t('chat.previewLeft')}
       </p>
     );

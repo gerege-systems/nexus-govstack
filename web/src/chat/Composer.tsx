@@ -61,7 +61,7 @@ export function Composer(props: {
   };
   return (
     <form
-      className="relative flex w-full flex-wrap items-end gap-2 rounded-3xl border border-line bg-card p-2 pl-3 shadow-sm focus-within:border-line-strong focus-within:shadow-md"
+      className="relative flex w-full flex-wrap items-end gap-2 rounded-card border border-line-strong bg-card p-2 pl-3 focus-within:border-link focus-within:ring-1 focus-within:ring-link"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -110,7 +110,7 @@ export function Composer(props: {
           id="composer-prompts"
           role="listbox"
           aria-label={t('prompts.title')}
-          className="absolute right-2 bottom-full left-2 z-10 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-line bg-card p-1.5 shadow-xl"
+          className="absolute right-2 bottom-full left-2 z-10 mb-2 max-h-72 overflow-y-auto rounded-pin border border-line bg-card p-1.5 shadow-xl"
         >
           {offered.map((p, i) => (
             <li
@@ -180,7 +180,7 @@ export function Composer(props: {
           onClick={() => (dictation.state === 'recording' ? dictation.stop() : void dictation.start())}
           className={`grid size-10 shrink-0 place-items-center rounded-full ${
             dictation.state === 'recording'
-              ? 'animate-pulse bg-danger text-white'
+              ? 'animate-pulse bg-danger text-card'
               : dictation.error
                 ? 'text-danger hover:bg-muted'
                 : 'text-ink-muted hover:bg-muted'
@@ -199,7 +199,7 @@ export function Composer(props: {
           type="button"
           aria-label={t('chat.stop')}
           title={t('chat.stop')}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-page"
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-white hover:bg-primary-strong"
           onClick={props.onStop}
         >
           <Icon name="stop" className="size-4" />
@@ -210,7 +210,7 @@ export function Composer(props: {
           aria-label={props.label}
           title={props.label}
           disabled={!text.trim() && files.length === 0}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white hover:bg-primary-strong disabled:opacity-30"
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-white hover:bg-primary-strong disabled:bg-muted disabled:text-ink-muted"
         >
           <Icon name="send" />
         </button>

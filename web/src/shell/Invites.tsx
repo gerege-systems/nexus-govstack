@@ -24,7 +24,7 @@ export function Invites({ onJoined }: { onJoined: (workspaceID: string) => Promi
   return (
     <section aria-label={t('members.pending')} className="space-y-2 px-1 pb-2">
       {offers.map((offer) => (
-        <div key={offer.id} className="space-y-2 rounded-2xl border border-line bg-card p-3 text-sm">
+        <div key={offer.id} className="space-y-2 rounded-xl border border-line-strong bg-card p-3 text-sm">
           <p>{t('invites.offer', { name: offer.invited_by || '—', team: offer.workspace, role: t(roleKey[offer.role]) })}</p>
           <div className="flex gap-2">
             <button type="button" className={primary} disabled={answer.isPending} onClick={() => answer.mutate({ offer, accept: true })}>

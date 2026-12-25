@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Invitation, Me, Member, Role, Workspace } from '../lib/types';
 import type { Key } from '../lib/i18n';
-import { Failure, Loading, Page, card, pill, primary, row, useAct } from '../ui';
+import { Failure, Loading, Page, card, pill, primary, risky, row, useAct } from '../ui';
 import { request } from '../lib/api';
 import { stamp } from '../lib/date';
 import { useT } from '../lib/i18n';
@@ -10,7 +10,7 @@ import { useT } from '../lib/i18n';
 /** roleKey is a role's name. */
 export const roleKey: Record<Role, Key> = { owner: 'members.owner', admin: 'members.admin', member: 'members.member' };
 
-const field = 'rounded-xl border border-line bg-page px-3 py-2';
+const field = 'rounded-xl border border-line-strong bg-card px-3 py-2';
 const day = (iso: string) => stamp(iso).slice(0, 10);
 
 /**
@@ -91,7 +91,7 @@ export function Members({ me }: { me: Me }) {
                     </select>
                     <button
                       type="button"
-                      className={pill}
+                      className={risky}
                       disabled={act.isPending}
                       onClick={() => {
                         if (window.confirm(t('members.removeConfirm', { name: m.name || m.email }))) {
@@ -110,7 +110,7 @@ export function Members({ me }: { me: Me }) {
       </section>
       {invitations.length > 0 && (
         <section className={card} aria-labelledby="pending-title">
-          <h2 id="pending-title" className="font-semibold">
+          <h2 id="pending-title" className="text-lg font-extrabold tracking-tight">
             {t('members.pending')}
           </h2>
           <ul>
@@ -122,7 +122,7 @@ export function Members({ me }: { me: Me }) {
                     {t(roleKey[i.role])} · {t('members.expires', { date: day(i.expires_at) })}
                   </span>
                 </span>
-                <button type="button" className={pill} disabled={act.isPending} onClick={() => act.mutate({ method: 'DELETE', path: `/invitations/${i.id}` })}>
+                <button type="button" className={risky} disabled={act.isPending} onClick={() => act.mutate({ method: 'DELETE', path: `/invitations/${i.id}` })}>
                   {t('members.revoke')}
                 </button>
               </li>
@@ -157,7 +157,7 @@ function Rename({ current }: { current: string }) {
         act.mutate({ method: 'PUT', path: '/workspace', body: { name: next } });
       }}
     >
-      <h2 id="team-name-title" className="font-semibold">
+      <h2 id="team-name-title" className="text-lg font-extrabold tracking-tight">
         {t('shell.teamName')}
       </h2>
       <div className="flex flex-wrap gap-2">
@@ -193,7 +193,7 @@ function Invite() {
         act.mutate({ method: 'POST', path: '/invitations', body: { email: email.trim(), role } }, { onSuccess: () => setEmail('') });
       }}
     >
-      <h2 id="invite-title" className="font-semibold">
+      <h2 id="invite-title" className="text-lg font-extrabold tracking-tight">
         {t('members.inviteTitle')}
       </h2>
       <div className="flex flex-wrap gap-2">

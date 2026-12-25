@@ -5,6 +5,7 @@ import { useT } from '../lib/i18n';
 import { Markdown } from '../chat/Markdown';
 import { stamp } from '../lib/date';
 import { Failure, Loading } from '../ui';
+import { Mark } from '../shell/Mark';
 import { takeShareToken } from './token';
 
 type Shared = { title: string; created_at: string; messages: { role: 'user' | 'assistant'; content: string }[] };
@@ -28,17 +29,20 @@ export function Shared() {
         {data && (
           <>
             <header>
-              <h1 className="text-2xl font-bold">{data.title || t('shell.new')}</h1>
+              <h1 className="text-3xl font-extrabold tracking-tight">{data.title || t('shell.new')}</h1>
               <p className="text-sm text-ink-muted">{t('share.snapshot', { date: stamp(data.created_at) })}</p>
             </header>
             {data.messages.map((m, i) =>
               m.role === 'user' ? (
                 <article key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-accent px-5 py-3">{m.content}</div>
+                  <div className="max-w-[85%] whitespace-pre-wrap rounded-mine bg-accent px-5 py-3">{m.content}</div>
                 </article>
               ) : (
-                <article key={i} className="rounded-3xl bg-bubble px-5 py-4 md:px-6">
-                  <Markdown text={m.content} />
+                <article key={i} className="flex gap-3">
+                  <Mark className="mt-0.5 size-8 text-base" />
+                  <div className="min-w-0 flex-1">
+                    <Markdown text={m.content} />
+                  </div>
                 </article>
               ),
             )}

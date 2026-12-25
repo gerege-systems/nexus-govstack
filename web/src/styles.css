@@ -1,62 +1,103 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource/fira-sans/400.css';
+@import '@fontsource/fira-sans/500.css';
+@import '@fontsource/fira-sans/600.css';
 
-/* Nexus brand (nexus frontends/modern globals.css): primary and the neutrals
-   it is drawn on. Status colors are the only additions. */
+/* One blue, one yellow for the one thing that waits, neutral words. The blocks
+   have the same values in backend/pkg/blocksdk/look/look.css. */
 @theme {
-  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --color-primary: #2f4fe0;
-  --color-primary-strong: #2440c4;
-  --color-accent: #eef3ff;
-  --color-page: #f5f7fc;
-  --color-muted: #f1f4fa;
+  --font-sans: 'Fira Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-head: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Blue as a surface, under white, and blue as a word. */
+  --color-primary: #0a43e0;
+  --color-primary-strong: #0838bd;
+  --color-link: #0a43e0;
+  --color-brand: #0a43e0;
+  --color-highlight: #ffc21a;
+  --color-accent: #e8efff;
+  --color-page: #f6f7f9;
+  --color-muted: #eceef1;
   --color-card: #ffffff;
-  --color-ink: #0f1a4a;
-  --color-ink-muted: #4a5272;
-  --color-ink-subtle: #5f6989;
-  --color-line: #e8ecf5;
-  --color-line-strong: #d3d9eb;
-  --color-danger: #d4442f;
-  --color-success: #0f9e8a;
-  /* Surfaces of the shell: the sidebar panel, a message card, a needs-attention banner. */
-  --color-panel: #eef1f8;
-  --color-bubble: #eef1f8;
-  --color-warn: #9a5b00;
-  --color-warn-soft: #fbf1dc;
+  --color-ink: #17181c;
+  --color-ink-muted: #585c66;
+  --color-ink-subtle: #585c66;
+  --color-line: #dee0e5;
+  /* The edge of what is filled in, which has to be seen. */
+  --color-line-strong: #868b95;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fce9e7;
+  --color-success: #0a6b4a;
+  --color-success-soft: #dff3ea;
+  --color-warn: #7a5200;
+  --color-warn-soft: #fff4d6;
+}
+
+/* One corner is square, as on a map pin; a person's own words have it on their side. */
+@utility rounded-card {
+  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
+}
+@utility rounded-pin {
+  border-radius: 0.875rem 0.875rem 0.875rem 0.1875rem;
+}
+@utility rounded-mine {
+  border-radius: 1.25rem 1.25rem 0.25rem;
 }
 
 /* Dark follows the system unless the person chose (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --color-accent: #1c2552;
-    --color-page: #0d1330;
-    --color-muted: #161e45;
-    --color-card: #151d44;
-    --color-ink: #eef1fb;
-    --color-ink-muted: #c3c9e0;
-    --color-ink-subtle: #8f97b5;
-    --color-line: #232d5c;
-    --color-line-strong: #2e3a70;
-    --color-panel: #111a3d;
-    --color-bubble: #1a2350;
-    --color-warn: #f0b75a;
-    --color-warn-soft: #3a2e14;
+    --color-link: #8fb0ff;
+    --color-primary: #2f62f5;
+    --color-primary-strong: #2857e0;
+    --color-accent: #1e2a4a;
+    --color-page: #111214;
+    --color-muted: #2a2c32;
+    --color-card: #1b1c20;
+    --color-ink: #f2f3f5;
+    --color-ink-muted: #a9adb8;
+    --color-ink-subtle: #a9adb8;
+    --color-line: #303238;
+    --color-line-strong: #7c818c;
+    --color-danger: #ff9a90;
+    --color-danger-soft: #45201c;
+    --color-success: #6fd6ac;
+    --color-success-soft: #12362a;
+    --color-warn: #ffd35c;
+    --color-warn-soft: #3a2f12;
   }
 }
 :root[data-theme='dark'] {
-  --color-accent: #1c2552;
-  --color-page: #0d1330;
-  --color-muted: #161e45;
-  --color-card: #151d44;
-  --color-ink: #eef1fb;
-  --color-ink-muted: #c3c9e0;
-  --color-ink-subtle: #8f97b5;
-  --color-line: #232d5c;
-  --color-line-strong: #2e3a70;
-  --color-panel: #111a3d;
-  --color-bubble: #1a2350;
-  --color-warn: #f0b75a;
-  --color-warn-soft: #3a2e14;
+  --color-link: #8fb0ff;
+  --color-primary: #2f62f5;
+  --color-primary-strong: #2857e0;
+  --color-accent: #1e2a4a;
+  --color-page: #111214;
+  --color-muted: #2a2c32;
+  --color-card: #1b1c20;
+  --color-ink: #f2f3f5;
+  --color-ink-muted: #a9adb8;
+  --color-ink-subtle: #a9adb8;
+  --color-line: #303238;
+  --color-line-strong: #7c818c;
+  --color-danger: #ff9a90;
+  --color-danger-soft: #45201c;
+  --color-success: #6fd6ac;
+  --color-success-soft: #12362a;
+  --color-warn: #ffd35c;
+  --color-warn-soft: #3a2f12;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-head);
+  }
+  :where(a, button, summary, [tabindex], input[type='checkbox'], input[type='radio']):focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
 }
 
 html,
@@ -96,7 +137,7 @@ body {
   @apply font-mono text-[0.9em];
 }
 .prose-chat a {
-  @apply text-primary underline;
+  @apply text-link underline;
 }
 .prose-chat table {
   @apply my-2 block overflow-x-auto text-sm;
@@ -110,7 +151,7 @@ body {
 .prose-chat .hljs-keyword,
 .prose-chat .hljs-selector-tag,
 .prose-chat .hljs-built_in {
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 .prose-chat .hljs-string,
 .prose-chat .hljs-attr,

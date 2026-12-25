@@ -5,6 +5,7 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import { request } from '../lib/api';
+import { Mark } from '../shell/Mark';
 import { EIDButton } from './EIDButton';
 
 /** Which ways in this deployment offers: /auth/sso/config, the switches in /admin. */
@@ -82,14 +83,21 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
     });
   };
 
-  const field = 'w-full rounded-xl border border-line bg-card px-3 py-2.5 outline-none focus:border-primary';
+  const field = 'w-full rounded-xl border border-line-strong bg-card px-3.5 py-3 outline-none focus:border-link focus:ring-1 focus:ring-link';
 
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-sm">
+    <main className="flex min-h-full flex-col bg-card lg:grid lg:grid-cols-2">
+      <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-right-bottom bg-no-repeat px-6 py-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:px-16 lg:py-14">
+        <p className="flex items-center gap-3 font-head text-xl font-extrabold">
+          <Mark light className="size-10 text-xl" />
+          {t('app.name')}
+        </p>
+        <p className="hidden max-w-xl pt-[14vh] font-head text-5xl/tight font-extrabold tracking-tight lg:block">{t('signin.about')}</p>
+      </div>
+      <div className="mx-auto w-full max-w-md px-6 py-10 lg:self-center">
         <div className="mb-6 flex items-start justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-bold">{t('signin.title')}</h1>
+            <h1 className="text-4xl font-extrabold tracking-tight">{t('signin.title')}</h1>
             <p className="mt-1 text-ink-muted">{t('signin.lede')}</p>
           </div>
           <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
@@ -159,7 +167,7 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-xl border border-line-strong px-4 py-2.5 font-semibold hover:bg-muted disabled:opacity-50"
+                className="w-full rounded-xl border-2 border-link px-4 py-3 font-semibold text-link hover:bg-accent disabled:opacity-50"
               >
                 {t('signin.submit')}
               </button>

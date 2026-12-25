@@ -30,7 +30,7 @@ export function Reason({ label, onSubmit }: { label: string; onSubmit: (reason: 
         placeholder={t('admin.reason')}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1 text-sm"
+        className="min-w-0 flex-1 rounded-xl border border-line-strong bg-card px-2 py-1 text-sm"
       />
       <button type="submit" className={pill} disabled={!reason.trim()}>
         {label}
