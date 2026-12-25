@@ -1,11 +1,15 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -727,6 +731,99 @@ func TestFiles(t *testing.T) {
 	w.do(200, "PUT", births+"/update", `{"query":{"content":{"$recordId":"`+id+`"}},"write":{"content":{"Paper":{"$documentId":`+other+`}}}}`)
 	if n := w.count(`SELECT count(*) FROM files WHERE id::text = $1`, pdf); n != 0 {
 		t.Error("the file that was replaced is still there")
+	}
+}
+
+func TestAWorkbookIsReadByItsColumns(t *testing.T) {
+	w := newWorld(t)
+	// workbook has a heading, and rows with the cells at these places.
+	workbook := func(heading map[string]string, rows int, cells map[string]string) string {
+		book := excelize.NewFile()
+		var plain bytes.Buffer
+		if err := book.Write(&plain); err != nil {
+			t.Fatal(err)
+		}
+		in, err := zip.NewReader(bytes.NewReader(plain.Bytes()), int64(plain.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file bytes.Buffer
+		out := zip.NewWriter(&file)
+		line := func(to io.Writer, n int, cells map[string]string) {
+			_, _ = fmt.Fprintf(to, `<row r="%d">`, n)
+			for _, column := range slices.SortedFunc(maps.Keys(cells), func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) }) {
+				_, _ = fmt.Fprintf(to, `<c r="%s%d" t="inlineStr"><is><t>%s</t></is></c>`, column, n, cells[column])
+			}
+			_, _ = fmt.Fprint(to, `</row>`)
+		}
+		for _, f := range in.File {
+			to, err := out.Create(f.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Name == "xl/worksheets/sheet1.xml" {
+				_, _ = fmt.Fprint(to, `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+				line(to, 1, heading)
+				for i := range rows {
+					line(to, i+2, cells)
+				}
+				_, _ = fmt.Fprint(to, `</sheetData></worksheet>`)
+				continue
+			}
+			from, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = io.Copy(to, from)
+		}
+		if err := out.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return base64.StdEncoding.EncodeToString(file.Bytes())
+	}
+	send := func(status int, content string) object {
+		t.Helper()
+		return w.do(status, "POST", "/v1/databases/births/import", `{"format":"xlsx","content":"`+content+`"}`)
+	}
+	// Columns without a name are left out, wherever they are.
+	if o := send(200, workbook(map[string]string{"B": "Name", "AZ": "Mother", "XFD": "Weight"}, 2, map[string]string{"A": "a note", "B": "Bat", "C": "?", "AZ": "AA00000001", "XFD": "3"})); o.get("created") != 2.0 {
+		t.Errorf("imported %v", o)
+	}
+	if o := w.do(200, "GET", births, ""); o.str("results", 1, "Name") != "Bat" || o.str("results", 1, "Mother") != "AA00000001" || o.get("results", 1, "Weight") != 3.0 {
+		t.Errorf("the records are %v", o)
+	}
+	if o := send(400, workbook(map[string]string{"A": "Name", "B": "Mother", "C": "Other"}, 1, map[string]string{"A": "Bat"})); !strings.Contains(o.str("error"), "Other") {
+		t.Errorf("a column that is no field: %v", o)
+	}
+	many := map[string]string{}
+	for i := range 40 {
+		column, err := excelize.ColumnNumberToName(i + 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		many[column] = "Name"
+	}
+	if o := send(400, workbook(many, 1, map[string]string{"A": "Bat"})); !strings.Contains(o.str("error"), "twice") {
+		t.Errorf("a column that is there forty times: %v", o)
+	}
+
+	// A row that has only its last cell is as wide as a sheet can be.
+	content, err := base64.StdEncoding.DecodeString(workbook(map[string]string{"A": "Name"}, 2000, map[string]string{"XFD": "1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	heap := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapSys >> 20
+	}
+	before := heap()
+	if rows, err := readTable("xlsx", content, []column{{name: "Name", path: []string{"Name"}, Field: &Field{Type: "string"}}}); err != nil || len(rows) != 0 {
+		t.Errorf("there are %d records: %v", len(rows), err)
+	}
+	if after := heap(); after > before+100 {
+		t.Errorf("a workbook of %d bytes took %d MB", len(content), after-before)
 	}
 }
 
