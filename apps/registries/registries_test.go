@@ -353,6 +353,27 @@ func TestACallerSeesOnlyWhatWasGranted(t *testing.T) {
 	w.as("", nil, 401, "GET", births, "")
 }
 
+func TestAllServicesAreNotTheDatabaseItself(t *testing.T) {
+	w := newWorld(t)
+	w.birth("Bat", "AA00000001", `,"District":"South","Weight":3`)
+	c, key := w.Key(permData, permManage, permAudit)
+	path := "/v1/databases/births/grants/client:" + c.ID
+	w.do(200, "PUT", path, `{"services":["*"],"fields":["ID","District"],"filter":{"field":"District","logic":"==","value":"North"}}`)
+	w.as(key, nil, 200, "GET", births, "")
+	// It does not take its limits off, or read around them.
+	w.as(key, nil, 404, "PUT", path, `{"services":["*","manage"]}`)
+	w.as(key, nil, 404, "PUT", "/v1/databases/births/key", `{}`)
+	w.as(key, nil, 404, "GET", "/v1/databases/births", "")
+	if o := w.read(w.as(key, nil, 200, "GET", "/v1/databases/births/log?action=create", "")); o.len("log") != 1 || o.get("log", 0, "changes") != nil {
+		t.Errorf("the log tells what was changed: %v", o)
+	}
+	w.do(200, "PUT", path, `{"services":["*","manage"]}`)
+	w.as(key, nil, 200, "GET", "/v1/databases/births", "")
+	// Whoever made a database manages it.
+	w.as(key, nil, 201, "POST", "/v1/databases", `{"code":"mine","name":"Mine","schema":{"type":"object","properties":{"A":{"type":"string"}}}}`)
+	w.as(key, nil, 200, "POST", "/v1/databases/mine/publish", `{}`)
+}
+
 func TestAPersonSeesTheirOwn(t *testing.T) {
 	w := newWorld(t)
 	w.birth("Bat", "AA00000001", "")

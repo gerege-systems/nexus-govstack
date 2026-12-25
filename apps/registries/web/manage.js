@@ -20,7 +20,7 @@ const services = {
   'data-upload': 'Файл илгээх',
   'data-download': 'Файл татах',
 };
-const serviceText = (name) => ({ '*': 'бүгд', manage: 'бүртгэлийг удирдах' })[name] || services[name] || name;
+const serviceText = (name) => ({ '*': 'бүх үйлчилгээ', manage: 'бүртгэлийг удирдах' })[name] || services[name] || name;
 
 const subjectText = (g) => ({ people: 'Иргэн өөрөө', anyone: 'Хүн бүр' })[g.subject] || g.name || g.subject;
 
@@ -69,7 +69,11 @@ export async function accessView(view, d, go) {
       g?.subject,
       { disabled: !!g },
     );
-    const which = many('Үйлчилгээ', [['*', 'Бүгд'], ...list.map((s) => [s.name, serviceText(s.name)]), ['manage', 'Бүртгэлийг удирдах']], g?.services || []);
+    const which = many(
+      'Үйлчилгээ',
+      [['*', 'Бүх үйлчилгээ'], ...list.map((s) => [s.name, serviceText(s.name)]), ['manage', 'Бүртгэлийг удирдах']],
+      g?.services || [],
+    );
     const own = check(g ? g.own : true);
     const part = limits(d, g);
     dialog('Хандах эрх', [labelled('Хэнд', who), which.el, labelled('Иргэнд зөвхөн өөрийнх нь бичлэг', own), part.el], async () => {

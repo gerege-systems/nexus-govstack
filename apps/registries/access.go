@@ -435,7 +435,8 @@ func scanGrant(row pgx.CollectableRow) (grant, error) {
 
 const (
 	grantColumns = `subject, services, own, fields, masked, filter`
-	// everyService in a grant is all there are, now and later.
+	// everyService in a grant is all there are, now and later, and not
+	// serviceManage.
 	everyService = "*"
 	// serviceManage lets a system change the database itself.
 	serviceManage = "manage"
@@ -447,8 +448,12 @@ func (g *registries) allowed(r request, db querier, d *database, name string) (*
 	if r.admin {
 		return &grant{}, nil
 	}
+	by := []string{name}
+	if name != serviceManage { // it is no service, and is granted by its name
+		by = append(by, everyService)
+	}
 	rows, err := db.Query(r.Context(), `SELECT `+grantColumns+` FROM grants WHERE database_id = $1 AND subject IN ($2, $3) AND services && $4
-		ORDER BY subject = $3`, d.ID, r.subject, subjectAnyone, []string{name, everyService})
+		ORDER BY subject = $3`, d.ID, r.subject, subjectAnyone, by)
 	if err != nil {
 		return nil, err
 	}

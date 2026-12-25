@@ -78,6 +78,8 @@ curl -X PUT "https://registries.example.mn/v1/databases/births/grants/client:$CL
 ```
 
 The clinic now finds births from 2026 on, three fields of them, and the mother as `••••01`.
+In `services`, `*` stands for all of them, now and later. The database itself (its rights, its
+key, its schema) is ruled by whoever was given `manage`, which is not in `*`.
 Besides `client:<id of a key>`, a grant can be for:
 
 - `people`: whoever signed in with Identity. With `"own": true`, only the records about themselves.
