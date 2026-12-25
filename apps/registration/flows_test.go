@@ -1197,3 +1197,98 @@ func TestAFileBeforeItsApplicationIsHeldToTheSameTypes(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+// atPortal signs somebody in at the block's own portal, with what they agree to
+// share, and gives what their browser sends from then on.
+func (w *world) atPortal(op *signer, claims map[string]any) headers {
+	w.t.Helper()
+	op.claims = claims
+	rec := w.as("", nil, 303, "GET", "/portal/signin", "")
+	to, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	op.nonce = to.Query().Get("nonce")
+	cookie, _, _ := strings.Cut(rec.Header().Get("Set-Cookie"), ";")
+	rec = w.as("", headers{"Cookie": cookie}, 303, "GET", "/portal/callback?code=good&state="+to.Query().Get("state"), "")
+	for _, c := range rec.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(c, "__Host-registration-session=") {
+			session, _, _ := strings.Cut(c, ";")
+			return headers{"Cookie": session, headerPortal: "1"}
+		}
+	}
+	w.t.Fatal("nobody is signed in")
+	return nil
+}
+
+func (w *world) provider() *signer {
+	w.t.Helper()
+	w.t.Setenv(envAddress, "https://register.example.mn")
+	op := newSigner(w.t)
+	set := w.do(200, "PUT", "/v1/settings", fmt.Sprintf(`{"logDays":365,"draftDays":90,"signIn":{"issuer":%q,"clientId":"client-1"}}`, op.URL))
+	op.client = &jose.JSONWebKey{}
+	if err := json.Unmarshal(encode(set.get("publicKey")), op.client); err != nil {
+		w.t.Fatal(err)
+	}
+	return op
+}
+
+func TestWhatTheSignInDoesNotSayIsNotTyped(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	op := w.provider()
+	w.publish(func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		s.Screens[0].Elements = append(s.Screens[0].Elements, &Element{ID: "about", Type: typeBlock, Elements: []*Element{
+			{ID: "born", Type: typeDate, Label: Text{"": "Born"}, Claim: "birthdate", Required: true, Rules: &Rules{OlderThan: new(18), Message: Text{"": "Too young"}}},
+			{ID: "called", Type: "text", Label: Text{"": "Name"}, Claim: "given_name"}}})
+	})
+	in := w.atPortal(op, map[string]any{"given_name": ""})
+	o := w.read(w.as("", in, 201, "POST", "/portal/api/applications", `{"service":"simple"}`))
+	id := o.str("application", "id")
+	mine := "/portal/api/applications/" + id
+	if o.get("form", "screens", 0, "elements", 2, "elements", 0, "fixed") != true || o.str("state", "faults", 0, "code") != "CLAIM" || !strings.Contains(o.str("state", "faults", 0, "message"), "Дахин нэвтэрч") {
+		t.Fatalf("they are told to share it: %v", o)
+	}
+	w.as("", in, 400, "PATCH", mine, `{"values":{"born":"1970-01-01"}}`)
+	w.as("", in, 400, "PATCH", mine, `{"values":{"called":"Somebody"}}`)
+	w.as("", in, 200, "PATCH", mine, `{"values":{"number_of":1}}`)
+
+	// A draft from before may have what was typed.
+	if err := w.g.InTx(context.Background(), func(tx pgx.Tx) error {
+		a, err := w.g.application(context.Background(), tx, id, forUpdate)
+		if err != nil {
+			return err
+		}
+		a.Values["born"] = "1970-01-01"
+		return w.g.save(context.Background(), tx, a)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.as("", in, 422, "POST", mine+"/send", `{"confirmed":true}`)
+
+	// They sign in again and share it, and go on with the same draft.
+	in = w.atPortal(op, map[string]any{"birthdate": "1990-05-17", "given_name": "Бат"})
+	if o = w.read(w.as("", in, 200, "GET", mine, "")); o.get("state", "ready") != true || o.str("state", "values", "born") != "1990-05-17" {
+		t.Fatalf("%v", o.get("state"))
+	}
+	w.as("", in, 400, "PATCH", mine, `{"values":{"born":"1970-01-01"}}`)
+	w.as("", in, 200, "POST", mine+"/send", `{"confirmed":true}`)
+	if o = w.person("front@example.mn", 200, "GET", "/v1/work/tasks/"+w.task("desk"), ""); o.str("values", "born") != "1990-05-17" || o.str("values", "called") != "Бат" {
+		t.Fatalf("%v", o.get("values"))
+	}
+
+	// Another portal answers for its people itself.
+	w.apply("b", `{"born":"1970-01-01"}`)
+}
+
+func TestTheExampleCanBeAppliedForWithoutAnEmailInTheSignIn(t *testing.T) {
+	w := newWorld(t)
+	op := w.provider()
+	w.publish(nil)
+	in := w.atPortal(op, map[string]any{"name": "Бат"})
+	id := w.read(w.as("", in, 201, "POST", "/portal/api/applications", `{"service":"business"}`)).str("application", "id")
+	if o := w.read(w.as("", in, 200, "PATCH", "/portal/api/applications/"+id, answered)); o.str("state", "values", "email") != "a@example.mn" {
+		t.Fatalf("%v", o.get("state"))
+	}
+}

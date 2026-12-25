@@ -245,7 +245,7 @@ func (g *registration) finishSignIn(r request) (any, error) {
 	claims, err := g.redeem(r.Context(), p, q.Get("code"), in)
 	var refused problem
 	if errors.As(err, &refused) {
-		_ = g.note(r.Context(), g.DB(), who{Actor: "portal"}, nil, "", "sign-in failed", map[string]any{"why": refused.Message})
+		_ = g.note(r.Context(), g.DB(), who{Actor: ownPortal}, nil, "", "sign-in failed", map[string]any{"why": refused.Message})
 		return back("?signin=failed")
 	}
 	if err != nil {
@@ -382,7 +382,7 @@ func (g *registration) session(r *http.Request) (map[string]any, error) {
 // open is for the portal's pages before anybody has signed in.
 func (g *registration) open(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		g.Answer(request{Request: r, W: w, By: who{Actor: "portal"}}, h)
+		g.Answer(request{Request: r, W: w, By: who{Actor: ownPortal}}, h)
 	}
 }
 
@@ -404,7 +404,7 @@ func (g *registration) own(h handler) http.HandlerFunc {
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), claimsKey{}, claims))
-		g.Answer(request{Request: r, W: w, By: who{Actor: "portal", Person: sub}}, h)
+		g.Answer(request{Request: r, W: w, By: who{Actor: ownPortal, Person: sub}}, h)
 	}
 }
 

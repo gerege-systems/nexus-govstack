@@ -9867,7 +9867,7 @@
           },
           "claim": {
             "type": "string",
-            "description": "Comes from the sign-in, and stays as it came"
+            "description": "Comes from the sign-in, and stays as it came. At the block's own portal nobody types it when it did not come"
           },
           "options": {
             "type": "array",

@@ -63,6 +63,9 @@ func (g *registration) mine(r request, db querier, lock string) (*application, a
 	if a.Trial != trial || a.Applicant != p.id || p.client != "" && a.Client != p.client {
 		return nil, p, missing("application")
 	}
+	if a.Client == ownPortal && a.open() {
+		a.signedIn(p.claims)
+	}
 	return a, p, nil
 }
 
@@ -174,6 +177,16 @@ func publicElements(all []*Element, catalogs map[string][]Option) []publicElemen
 		out = append(out, p)
 	}
 	return out
+}
+
+// fixClaims says of what comes from the sign-in that nobody fills it in.
+func fixClaims(all []publicElement) {
+	for i := range all {
+		all[i].Fixed = all[i].Fixed || all[i].Claim != ""
+		if all[i].Type == typeBlock {
+			fixClaims(all[i].Elements)
+		}
+	}
 }
 
 func (g *registration) myService(r request) (any, error) {
@@ -378,6 +391,11 @@ func (g *registration) whole(r request, a *application) (map[string]any, error) 
 	form, err := g.form(ctx, a.service)
 	if err != nil {
 		return nil, err
+	}
+	if a.Client == ownPortal {
+		for _, c := range form["screens"].([]map[string]any) {
+			fixClaims(c["elements"].([]publicElement))
+		}
 	}
 	out, err := g.judged(ctx, g.DB(), a, lang(r.Request))
 	if err != nil {

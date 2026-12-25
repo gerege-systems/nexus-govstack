@@ -216,7 +216,7 @@ func (g *registration) begin(ctx context.Context, tx pgx.Tx, by who, service, ve
 
 // situation gathers what an application is judged by.
 func (g *registration) situation(ctx context.Context, db querier, a *application, lang string) (*situation, error) {
-	in := &situation{service: a.service, lang: lang, today: today(), values: a.Values, chosen: a.Chosen, claims: a.claims(), application: a.facts(),
+	in := &situation{service: a.service, lang: lang, today: today(), values: a.Values, chosen: a.Chosen, claims: a.claims(), ownPortal: a.Client == ownPortal, application: a.facts(),
 		documents: map[string]bool{}, paid: map[string]float64{}, been: map[string]bool{}}
 	var err error
 	if in.catalogs, err = g.catalogs(ctx, db, a.service); err != nil {
@@ -326,6 +326,37 @@ func nextNumber(ctx context.Context, tx pgx.Tx, name string) (int64, error) {
 	return n, err
 }
 
+// ownPortal is the client of what was begun at the block's own portal. There the
+// block has seen the sign-in itself: what did not come from it is not known, and
+// nobody types it.
+const ownPortal = "portal"
+
+// signedIn takes from a later sign-in what did not come with the first, and
+// takes away what was typed in its place.
+func (a *application) signedIn(claims map[string]any) {
+	filled := map[string]bool{}
+	for _, act := range a.service.Actions {
+		for _, t := range act.Steps {
+			for _, p := range t.Save {
+				filled[p.Name] = true
+			}
+		}
+	}
+	each(a.service.screenElements(), func(e *Element) {
+		if e.Claim == "" || !isEmpty(a.Claims[e.Claim]) {
+			return
+		}
+		if v := claims[e.Claim]; !isEmpty(v) {
+			if a.Claims == nil {
+				a.Claims = map[string]any{}
+			}
+			a.Claims[e.Claim] = v
+		} else if _, corrected := a.Changed[e.ID]; !corrected && !filled[e.ID] {
+			delete(a.Values, e.ID)
+		}
+	})
+}
+
 // fillIn takes the answers that were sent. Those that are not sent stay, and
 // null takes one away. Only names that are the applicant's to fill in are
 // looked at when strict; GovStack's API keeps others as they came.
@@ -334,7 +365,7 @@ func (a *application) fillIn(values map[string]any, strict bool) error {
 	for _, c := range a.service.Screens {
 		each(c.Elements, func(e *Element) {
 			_, claimed := a.Claims[e.Claim]
-			may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed)
+			may[e.ID] = e.isField() && !e.ReadOnly && e.Formula == "" && (e.Claim == "" || !claimed && a.Client != ownPortal)
 		})
 	}
 	known := a.service.fields()

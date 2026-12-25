@@ -154,7 +154,8 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
         set(v);
         shownValue = v;
         const message = faults.get(where());
-        const show = !!message && (showAll || touched.has(where()));
+        // What comes from the sign-in is nothing that they still have to come to.
+        const show = !!message && (showAll || touched.has(where()) || (e.fixed && !!e.claim));
         wrong.hidden = !show;
         wrong.textContent = show ? message : '';
         (c.group ? el : c.el).setAttribute('aria-invalid', show ? 'true' : 'false');
@@ -352,8 +353,9 @@ export function uploads(needs, kinds, files, { lang, save, remove, download, mar
 }
 
 // wizard goes through the screens of an application. call(method, path, body)
-// asks the block; path is from the application's own address.
-export function wizard(app, { lang, call, scan, download, pays, done, say }) {
+// asks the block; path is from the application's own address. signIn, where there
+// is one, begins the sign-in again.
+export function wizard(app, { lang, call, scan, download, pays, done, say, signIn }) {
   const w = words(lang);
   let judged = app;
   let at = 0;
@@ -414,7 +416,20 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
     crumbs();
     current?.update(judged);
     side?.();
+    const lacks = signIn && judged.state.faults.find((f) => f.code === 'CLAIM' && f.screen === root.dataset.screen);
+    unshared.hidden = !lacks;
+    fill(
+      unshared,
+      lacks && [
+        h('p', {}, lacks.message),
+        button(w.signInAgain, async () => {
+          await flush();
+          signIn();
+        }),
+      ],
+    );
   }
+  const unshared = h('div', { className: 'marked', role: 'note', hidden: true });
 
   const nav = h('nav', { 'aria-label': w.where });
   let side = null;
@@ -714,6 +729,7 @@ export function wizard(app, { lang, call, scan, download, pays, done, say }) {
             marks.map((m) => h('li', {}, `${nameOf(m.field)}: ${m.note}`)),
           ),
         ),
+      unshared,
       current?.el,
       more,
       h(
