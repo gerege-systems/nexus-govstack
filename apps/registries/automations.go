@@ -298,7 +298,7 @@ func (a *automationSpec) mapped(s *Schema, record stored) map[string]any {
 			return nil
 		}
 		v := value(record.Data, at.ids)
-		if v == nil {
+		if v == nil || isSealed(v) { // the field became a secret since
 			return nil
 		}
 		shown, err := f.render(v, nil)

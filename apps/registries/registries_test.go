@@ -528,6 +528,62 @@ func TestASchemaGrows(t *testing.T) {
 	w.do(409, "POST", "/v1/databases/births/publish", `{"acceptBreaking":true}`)
 }
 
+func TestWhatBecamePersonalIsSoInEveryVersion(t *testing.T) {
+	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
+	w := newWorld(t)
+	w.do(201, "POST", "/v1/databases", `{"code":"shops","name":"Shops","classification":"open","schema":{"type":"object","properties":{"No":{"type":"string","primaryKey":true},"Owner":{"type":"string"},"Pin":{"type":"string"},
+		"Shop":{"type":"object","properties":{"Phone":{"type":"string"},"City":{"type":"string"}}},"Staff":{"type":"array","items":{"type":"object","properties":{"Name":{"type":"string"},"Job":{"type":"string"}}}}}}}`)
+	key := w.do(200, "PUT", "/v1/databases/shops/key", `{}`).str("key")
+	w.do(200, "POST", "/v1/databases/shops/publish", `{}`)
+	var sent []object
+	outside := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var body object
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		sent = append(sent, body)
+	}))
+	defer outside.Close()
+	w.do(200, "PUT", "/v1/databases/shops/automations/send", `{"enabled":true,"everySeconds":10,"url":"`+outside.URL+`","map":{"no":"{No}","pin":"{Pin}"}}`)
+	w.do(200, "PUT", "/v1/databases/shops/grants/anyone", `{"services":["data-list"]}`)
+	w.do(200, "PUT", "/v1/databases/shops/schema", `{"type":"object","properties":{"No":{"type":"string","primaryKey":true},"Owner":{"type":"string","personalDataId":true},"Pin":{"type":"string","secret":true},
+		"Shop":{"type":"object","properties":{"Phone":{"type":"string","personalData":true},"City":{"type":"string"}}},"Staff":{"type":"array","items":{"type":"object","properties":{"Name":{"type":"string","personalData":true},"Job":{"type":"string"}}}}}}`)
+	told := map[string]any{}
+	for _, c := range w.do(200, "GET", "/v1/databases/shops/changes", "").get("changes").([]any) {
+		told[c.(map[string]any)["field"].(string)] = c.(map[string]any)["change"]
+	}
+	if told["Owner"] != "now personal data" || told["Shop/Phone"] != "now personal data" || told["Pin"] != "now secret" {
+		t.Errorf("the changes are %v", told)
+	}
+	w.do(200, "POST", "/v1/databases/shops/publish", `{"acceptBreaking":true}`)
+	w.do(200, "POST", "/data/shops/2.0/create", `{"write":{"content":{"No":"1","Owner":"AA00000001","Pin":"1234","Shop":{"Phone":"99112233","City":"Khovd"},"Staff":[{"Name":"Bat","Job":"cook"}]}}}`)
+
+	for _, version := range []string{"1.0", "2.0"} {
+		at := "/data/shops/" + version
+		one := object(w.read(w.as("", nil, 200, "GET", at, "")).get("results", 0).(map[string]any))
+		if one.get("Owner") != nil || one.get("Pin") != nil || one.get("Shop", "Phone") != nil || one.get("Staff", 0, "Name") != nil ||
+			one.str("No") != "1" || one.str("Shop", "City") != "Khovd" || one.str("Staff", 0, "Job") != "cook" {
+			t.Errorf("anyone sees %v of %s", one, version)
+		}
+		w.as("", nil, 400, "GET", at+"?filter=Owner&search=AA.*", "")
+		// Who has a key sees the owner, the log says so, and the pin is for the key.
+		if o := w.do(200, "GET", at, ""); o.str("results", 0, "Owner") != "AA00000001" || o.get("results", 0, "Pin") != nil {
+			t.Errorf("a system sees %v of %s", o, version)
+		}
+		if o := w.do(200, "GET", "/v1/databases/shops/log?action=read&limit=1", ""); !slices.Contains(o.get("log", 0, "fields").([]any), any("Owner")) {
+			t.Errorf("the log of %s says %v", version, o)
+		}
+		if o := w.read(w.as(w.key, headers{headerKey: key}, 200, "GET", at, "")); o.str("results", 0, "Pin") != "1234" {
+			t.Errorf("with the key: %v of %s", o, version)
+		}
+	}
+	w.do(200, "PUT", "/data/shops/1.0/update", `{"query":{"content":{"No":"1"}},"write":{"content":{"Pin":"4321"}}}`)
+	if o := w.read(w.as(w.key, headers{headerKey: key}, 200, "GET", "/data/shops/2.0", "")); o.str("results", 0, "Pin") != "4321" {
+		t.Errorf("after a write by the old version: %v", o)
+	}
+	if err := w.g.automate(context.Background()); err != nil || len(sent) != 1 || sent[0].str("no") != "1" || sent[0].get("pin") != nil {
+		t.Errorf("sent %v: %v", sent, err)
+	}
+}
+
 func TestLinksHold(t *testing.T) {
 	w := newWorld(t)
 	w.do(201, "POST", "/v1/databases", `{"code":"shots","name":"Shots","schema":{"type":"object","properties":{

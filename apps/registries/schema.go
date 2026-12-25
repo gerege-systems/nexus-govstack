@@ -441,6 +441,9 @@ func compare(old, now *Schema) []change {
 		if n.Secret != o.Secret {
 			say(n, n.Secret, "%s", map[bool]string{true: "now secret", false: "no longer secret"}[n.Secret])
 		}
+		if was, is := o.PersonalData || o.PersonalDataID, n.PersonalData || n.PersonalDataID; was != is {
+			say(n, false, "%s", map[bool]string{true: "now personal data", false: "no longer personal data"}[is])
+		}
 		if n.ReadOnly && !o.ReadOnly {
 			say(n, true, "now read-only")
 		}

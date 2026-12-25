@@ -317,7 +317,7 @@ func (g *registries) using(r request, tx pgx.Tx, name string) (*use, error) {
 	case d.RequireBasis && r.basis == "":
 		return u, invalid(headerBasis + " says by what right: this database requires it")
 	}
-	u.root = u.v.Schema.root()
+	u.root = d.marked(u.v.Schema.root())
 	u.view = a.of(s.of(u.root, false), false)
 	if a.Subject == subjectAnyone {
 		u.view = public(u.view)

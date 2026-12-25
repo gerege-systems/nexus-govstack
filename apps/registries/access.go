@@ -345,6 +345,29 @@ func (s scope) of(group *Field, whole bool) *Field {
 	return &out
 }
 
+// marked is a group of a version with what is known of its fields by now: what
+// was found to be personal or a secret later is so in the older versions too.
+func (d *database) marked(group *Field) *Field {
+	out := *group
+	out.Properties = map[string]*Field{}
+	for name, f := range group.Properties {
+		one := *f
+		if f.isGroup() {
+			one = *d.marked(f)
+		}
+		if f.Items != nil && f.Items.isGroup() {
+			one.Items = d.marked(f.Items)
+		}
+		if now, ok := d.fields[f.ID]; ok {
+			one.PersonalData = f.PersonalData || now.PersonalData
+			one.PersonalDataID = f.PersonalDataID || now.PersonalDataID
+			one.Secret = f.Secret || now.Secret
+		}
+		out.Properties[name] = &one
+	}
+	return &out
+}
+
 // hidden is a masked field. What is in it is masked too, so that nobody
 // searches or orders by it.
 func (f *Field) hidden() *Field {

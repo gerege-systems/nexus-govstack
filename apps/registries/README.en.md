@@ -65,7 +65,8 @@ curl -X POST https://registries.example.mn/v1/databases/births/publish -H "Autho
 Publishing makes a version: 1.0, 1.1, and 2.0 when something would break for those who use it.
 `GET …/changes` says what breaks beforehand, and publishing then wants `"acceptBreaking": true`.
 A field keeps its id when it gets another name, so the same records are read and written
-through every version. A version can be switched off, or deleted with its services.
+through every version. A field that a newer version marks as personal or secret is so in the
+older ones too. A version can be switched off, or deleted with its services.
 
 ## Who may do what
 
