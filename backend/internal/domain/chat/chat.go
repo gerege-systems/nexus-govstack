@@ -63,6 +63,9 @@ const Root = "00000000-0000-0000-0000-000000000000"
 type Turn struct {
 	Role string // "user" or "assistant"
 	Text string
+	// Tools are the tools an answer was made with. A step too old for its text
+	// to be sent is still there for them, with no Text.
+	Tools []string
 }
 
 // Ask is what the assistant is asked: the new text, the path that led to it,
