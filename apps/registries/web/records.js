@@ -11,6 +11,7 @@ import {
   inOrder,
   input,
   labelled,
+  many,
   parsed,
   picture,
   save,
@@ -151,6 +152,26 @@ export async function recordsView(view, d, go, of) {
   const archived = check(false);
   const inPlace = check(false, { onchange: () => load(page) });
   const list = h('div', {});
+  let ticked = new Map();
+  const drop = h('span', {});
+  const count = () =>
+    drop.replaceChildren(
+      ticked.size
+        ? sure(`Сонгосон ${ticked.size}-г устгах`, async () => {
+            await api(`${base}/deleteEntries`, 'POST', { records: [...ticked.keys()] });
+            await load(page);
+          })
+        : '',
+    );
+  const tick = (r) =>
+    check(ticked.has(r.$recordId), {
+      'aria-label': 'Сонгох',
+      onchange: (event) => {
+        if (event.target.checked) ticked.set(r.$recordId, r);
+        else ticked.delete(r.$recordId);
+        count();
+      },
+    });
   const query = () => {
     const q = new URLSearchParams();
     // Of one field the block compares the whole value with a pattern: here it is a
@@ -171,12 +192,16 @@ export async function recordsView(view, d, go, of) {
     q.set('pageSize', 50);
     const found = await api(`${base}?${q}`);
     say('');
+    ticked = new Map(); // only what is on the page is deleted
+    count();
+    const several = d.state !== 'archived' && !archived.checked;
     list.replaceChildren(
       h('p', { className: 'hint' }, `${found.count} бичлэг`),
       table(
-        columns.map(([n, f]) => f.title || n),
+        [...(several ? [''] : []), ...columns.map(([n, f]) => f.title || n)],
         found.results.map((r) =>
           cells(
+            ...(several ? [tick(r)] : []),
             ...columns.map(([n, f], i) => {
               if (i === 0) return button(shown(f, r[n]) || '(хоосон)', () => detail(r), 'link');
               if (inPlace.checked && !f.readOnly) return cell(n, f, r);
@@ -240,11 +265,13 @@ export async function recordsView(view, d, go, of) {
     const id = record.$recordId;
     const f = form(base, schema, record);
     const history = h('div', {});
+    const around = h('div', {});
     const leave = (el) => (el.addEventListener('click', () => box.close()), el);
     const related = h(
       'div',
       { className: 'row' },
       linked(schema, record).flatMap((l) => l.values.map((v) => leave(button(`${l.title}: ${v}`, () => follow(l.link, v), 'link')))),
+      button('Харилцаа', async () => around.replaceChildren(...(await relations(id, leave)))),
       button('Энэ бичлэгтэй холбогдсон нь', async (event) => {
         const found = await pointing(record);
         event.target.replaceWith(...(found.length ? found.map(leave) : ['Холбогдсон бүртгэл алга.']));
@@ -265,6 +292,7 @@ export async function recordsView(view, d, go, of) {
           button(`Татах: ${record[n].originalName}`, () => save(record[n].url, record[n].originalName)),
         ]),
         related,
+        around,
         h(
           'div',
           { className: 'row' },
@@ -286,7 +314,32 @@ export async function recordsView(view, d, go, of) {
     );
   }
 
-  function share(id) {
+  // relations are the lines from a record, and what is said of each.
+  async function relations(id, leave) {
+    const { lines, more } = await api(`${base}/${id}/related`);
+    const end = (e) => (e.record === id ? String(e.value) : leave(button(String(e.value), () => follow(e, e.value), 'link')));
+    return [
+      table(
+        ['Харилцаа', 'Хэнээс', 'Хэн рүү', 'Тайлбар'],
+        lines.map((l) => {
+          const rest = Object.entries(l.content).filter(([k, v]) => k !== '$recordId' && v !== l.from.value && v !== l.to.value);
+          return cells(l.database, end(l.from), end(l.to), rest.map(([k, v]) => `${k}: ${shown(null, v)}`).join(', '));
+        }),
+        'Харилцаа',
+      ),
+      more ? h('p', { className: 'hint' }, 'Эхний 500-г харуулав.') : '',
+    ];
+  }
+
+  async function share(id) {
+    const { Resources: groups } = await api('/scim/v2/Groups?count=200');
+    const openers = many(
+      'Зөвхөн эдгээр бүлэг нээнэ',
+      groups.map((g) => [`group:${g.id}`, g.displayName]),
+      [],
+    );
+    const agreement = input('');
+    const consent = input('');
     const hours = select(
       [
         ['24', '1 өдөр'],
@@ -302,10 +355,18 @@ export async function recordsView(view, d, go, of) {
     dialog(
       'Холбоосоор үзүүлэх',
       [
-        h('p', { className: 'hint' }, 'Холбоостой хэн ч сонгосон талбаруудыг харна.'),
+        h('p', { className: 'hint' }, 'Доор хязгаарлахгүй бол холбоостой хэн ч сонгосон талбаруудыг харна.'),
         boxes.map(([, box, text]) => labelled(text, box)),
         labelled('Хугацаа', hours),
         labelled('Тэмдэглэл', note),
+        h(
+          'details',
+          {},
+          h('summary', {}, 'Хэн, ямар үед нээх'),
+          groups.length ? openers.el : '',
+          labelled('Consent блокийн гэрээний дугаар', agreement),
+          labelled('Зөвшөөрлийн дугаар', consent, 'Зөвшөөрлөө цуцалмагц холбоос ажиллахгүй болно.'),
+        ),
       ],
       async () => {
         const made = await api(`${manage}/shares`, 'POST', {
@@ -313,10 +374,18 @@ export async function recordsView(view, d, go, of) {
           fields: boxes.filter(([, b]) => b.checked).map(([n]) => n),
           hours: Number(hours.value),
           note: note.value,
+          openers: openers.value().length ? openers.value() : undefined,
+          agreement: agreement.value.trim() || undefined,
+          consent: consent.value.trim() || undefined,
         });
+        const code = document.importNode(new DOMParser().parseFromString(made.qr, 'image/svg+xml').documentElement, true);
+        code.setAttribute('class', 'qr');
+        code.setAttribute('role', 'img');
+        code.setAttribute('aria-label', 'Холбоосын QR код');
         dialog('Холбоосыг одоо хуулж авна уу', [
           h('p', {}, `${when(made.expiresAt)} хүртэл хүчинтэй. Дахин харагдахгүй.`),
           h('p', { className: 'key' }, made.url),
+          code,
         ]);
       },
       'Холбоос үүсгэх',
@@ -392,6 +461,7 @@ export async function recordsView(view, d, go, of) {
         q.set('format', format.value);
         return save(`${base}/export?${q}`, `${d.code}.${format.value}`);
       }),
+      drop,
     ),
     list,
   );
@@ -411,6 +481,7 @@ export const actionNames = {
   export: 'татсан',
   import: 'файлаас оруулсан',
   send: 'илгээсэн',
+  mandate: 'өмнөөс нь үйлдэх эрх өгсөн',
   'log.read': 'лог үзсэн',
   'database.create': 'бүртгэл үүсгэсэн',
   'database.publish': 'нийтэлсэн',
@@ -424,6 +495,8 @@ export const actionNames = {
   'grant.delete': 'эрх хассан',
   'service.save': 'үйлчилгээ өөрчилсөн',
   'service.delete': 'үйлчилгээ устгасан',
+  'mandate.add': 'өмнөөс нь үйлдэх эрх нэмсэн',
+  'mandate.delete': 'өмнөөс нь үйлдэх эрх хассан',
   'share.create': 'холбоос үүсгэсэн',
   'share.revoke': 'холбоос цуцалсан',
   'automation.save': 'автомат солилцоо өөрчилсөн',

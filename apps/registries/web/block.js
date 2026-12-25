@@ -5,6 +5,7 @@
 import { $, api, button, dialog, guard, h, input, labelled, many, parsed, area, say, select, sure, table, cells, useToken, when } from './ui.js';
 import { schemaView } from './schema.js';
 import { recordsView } from './records.js';
+import { peopleView } from './people.js';
 import { accessView, exchangeView, logView, statisticsView, apiView, settingsView } from './manage.js';
 
 let permissions = [];
@@ -142,6 +143,11 @@ function addKey() {
   );
 }
 
+async function people() {
+  await peopleView(show);
+  say('');
+}
+
 let oldest = 0;
 async function audit(before = 0) {
   const { entries } = await api(`/admin/audit${before ? `?before=${before}` : ''}`);
@@ -190,6 +196,7 @@ async function start() {
   $('top').append(
     button('Бүртгэлүүд', databases, 'link'),
     button('Түлхүүр', keys, 'link'),
+    button('Хүн, эрх', people, 'link'),
     button('Аудит', () => audit(), 'link'),
   );
   $('top').hidden = false;

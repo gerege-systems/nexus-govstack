@@ -204,6 +204,9 @@ export function schemaView(view, d, go) {
         if (name) all[all.findIndex(([n]) => n === name)] = [to, now];
         else all.push([to, now]);
         group.properties = Object.fromEntries(all);
+        if (group === draft && draft.relation) {
+          for (const end of ['from', 'to']) if (draft.relation[end] === name) draft.relation[end] = to;
+        }
         group.required = (group.required || []).filter((x) => x !== name && x !== to);
         if (c.required.checked) group.required.push(to);
         dirty = true;
@@ -240,6 +243,34 @@ export function schemaView(view, d, go) {
     );
   }
 
+  // relation makes every record a line between two others.
+  function relation() {
+    const ends = Object.entries(draft.properties).filter(([, f]) => f.link && f.type !== 'array');
+    const names = [['', 'Харилцаа биш'], ...ends.map(([n, f]) => [n, `${n}: ${f.link.database}`])];
+    const from = select(names, draft.relation?.from || '');
+    const to = select(names, draft.relation?.to || '');
+    dialog(
+      'Харилцаа',
+      [
+        h(
+          'p',
+          { className: 'hint' },
+          'Бичлэг бүр нь хоёр бичлэгийг холбоно: хэн аль тээврийн хэрэгсэлтэй гэх мэт. Хоёр талбар нь холбоостой, заавал бөглөх байна.',
+        ),
+        labelled('Хэнээс', from),
+        labelled('Хэн рүү', to),
+      ],
+      () => {
+        if (!from.value !== !to.value) throw new Error('Хоёр талыг нь сонгоно уу.');
+        if (from.value) draft.relation = { from: from.value, to: to.value };
+        else delete draft.relation;
+        dirty = true;
+        draw();
+      },
+      'Болсон',
+    );
+  }
+
   function raw() {
     const json = area(JSON.stringify(draft, null, 2), { rows: 20 });
     dialog('Схем (JSON)', labelled('Схем', json), async () => {
@@ -265,10 +296,12 @@ export function schemaView(view, d, go) {
             'main',
           ),
         button('Нийтлэх', publish, 'main'),
+        button('Харилцаа', relation),
         button('JSON', raw),
         button('YAML татах', () => save(`/v1/databases/${d.code}/schema?format=yaml`, `${d.code}.yaml`)),
       ),
       dirty ? h('p', { className: 'failed' }, 'Хадгалаагүй өөрчлөлт байна.') : '',
+      draft.relation ? h('p', { className: 'hint' }, `Бичлэг бүр нь ${draft.relation.from}, ${draft.relation.to} хоёрын харилцаа.`) : '',
       table(['Нэр', 'Гарчиг', 'Төрөл', 'Онцлог', ''], lines(draft, 0), 'Ноорог схемийн талбарууд'),
       h('h3', {}, 'Хувилбарууд'),
       table(
