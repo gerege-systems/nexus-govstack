@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -11,12 +12,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -649,6 +652,98 @@ func TestWhoDoesNotSignIsNotAskedForEver(t *testing.T) {
 	w.work()
 	if n := w.count(`SELECT count(*) FROM requests WHERE status = 'waiting'`); n != 0 {
 		t.Errorf("%d requests wait after their time", n)
+	}
+}
+
+// ringing is a provider that takes its time to reach a phone.
+type ringing struct {
+	*testProvider
+	while func(context.Context) error // what happens meanwhile
+}
+
+func (p ringing) ask(ctx context.Context, h holder, digest []byte, hash crypto.Hash, text, title string) (begun, error) {
+	b, err := p.testProvider.ask(ctx, h, digest, hash, text, title)
+	return b, errors.Join(err, p.while(ctx))
+}
+
+// page is a world where bold has a pseudonym and the system an address to come
+// back to; post is what the page sends, from anybody's browser.
+func (w *world) page() (post func(ctx context.Context, nonce, pseudonym string) (int, pageStatus)) {
+	w.t.Helper()
+	w.register(bold, "bold", nil)
+	w.call(204, "POST", "/v1/callbacks", map[string]string{"url": callback}, nil)
+	return func(ctx context.Context, nonce, pseudonym string) (int, pageStatus) {
+		body, _ := json.Marshal(with(with(with(hashOf("a"), "nonce", nonce), "callbackUrl", callback), "pseudonym", pseudonym))
+		r := httptest.NewRequestWithContext(ctx, "POST", "/v1/sign/interactivePseudonym/start", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		w.Router.ServeHTTP(rec, r)
+		var s pageStatus
+		_ = json.Unmarshal(rec.Body.Bytes(), &s) // or an error, which has a status
+		return rec.Code, s
+	}
+}
+
+func TestAsksAtTheSameTimeAreCounted(t *testing.T) {
+	for name, nonce := range map[string]func(int) string{"with one nonce": func(int) string { return "n" }, "with others": strconv.Itoa} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			post := w.page()
+			w.provider.say(waiting)
+			w.e.provider = ringing{w.provider, func(context.Context) error { time.Sleep(100 * time.Millisecond); return nil }}
+			var all sync.WaitGroup
+			for n := range 3 * asksInTenMinutes {
+				all.Go(func() { post(context.Background(), nonce(n), "bold") })
+			}
+			all.Wait()
+			want := asksInTenMinutes
+			if nonce(1) == nonce(2) {
+				want = 1
+			}
+			if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash'`); len(w.provider.asked) != want || n != want {
+				t.Errorf("the phone rang %d times, and %d were counted", len(w.provider.asked), n)
+			}
+		})
+	}
+}
+
+func TestAnAskThatFailsLeavesNothing(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	w.provider.say(waiting)
+	w.e.provider = ringing{w.provider, func(context.Context) error {
+		if n := w.DB().Stat().AcquiredConns(); n != 0 {
+			t.Errorf("%d connections wait for the provider", n)
+		}
+		if err := w.e.follow(context.Background()); err != nil { // the job goes on meanwhile
+			t.Error(err)
+		}
+		return errors.New("eidmongolia.mn is down")
+	}}
+	for range asksInTenMinutes + 1 {
+		if code, _ := post(context.Background(), "n", "bold"); code != 500 {
+			t.Errorf("answered %d", code)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash'`) + w.count(`SELECT count(*) FROM block_audit WHERE action = 'hash.request'`); n != 0 {
+		t.Errorf("%d rows are left", n)
+	}
+	// Whoever goes away while the phone rings has rung it.
+	for n := range asksInTenMinutes + 1 {
+		ctx, leave := context.WithCancel(context.Background())
+		w.provider.asked = nil
+		w.e.provider = ringing{w.provider, func(ctx context.Context) error { leave(); return ctx.Err() }}
+		post(ctx, strconv.Itoa(n), "bold")
+		if rang := len(w.provider.asked); rang != 1 && n < asksInTenMinutes || rang != 0 && n == asksInTenMinutes {
+			t.Errorf("ask %d rang %d times", n, rang)
+		}
+	}
+	// The person can sign all the same.
+	w.e.provider = w.provider
+	w.provider.say(approved)
+	w.work()
+	if n := w.count(`SELECT count(*) FROM requests WHERE kind = 'hash' AND status = 'signed'`); n != asksInTenMinutes {
+		t.Errorf("%d were signed", n)
 	}
 }
 
