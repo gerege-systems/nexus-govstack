@@ -100,6 +100,7 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r := b.Router
 	r.Get("/.well-known/openid-configuration", i.discovery)
 	r.Get("/.well-known/jwks.json", i.jwks)
+	r.Get("/", i.front)
 	r.Get("/authorize", i.authorize)
 	r.Get("/authorize/{file}", i.pageFile)
 	r.Post("/authorize/start", i.startOnPage)

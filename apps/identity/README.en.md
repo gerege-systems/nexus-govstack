@@ -75,6 +75,7 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
   learn their national number from the token. With `registries` they let
   the [Registries block](../registries/README.en.md) learn it, to use their own records. The page
   says so, and the history keeps who learned it.
+- The block's bare address shows a page that says how signing in works, for somebody who typed it.
 - No sign-in is kept, so `prompt=none` always answers `login_required`.
 
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With
