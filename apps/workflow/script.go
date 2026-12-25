@@ -8,21 +8,77 @@ import (
 	"reflect"
 	"runtime/metrics"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/dlclark/regexp2/v2"
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
 )
 
 // Scripts and expressions are JavaScript, run inside the block by an interpreter
 // that has no files, network or modules. Whoever may publish a process may run
-// them, so a limit here is against a mistake and not against an enemy.
+// them, so a limit here is against a mistake and not against an enemy. The
+// interpreter looks at it between its steps: what can do much in one step with a
+// value from outside has a limit of its own.
 const (
 	scriptTime   = time.Second
 	scriptMemory = 256 << 20
 	maxText      = 100_000
 )
+
+// A pattern that looks ahead or back is tried in every way that there is, which
+// for some texts is without end.
+func init() { regexp2.DefaultMatchTimeout = scriptTime }
+
+// bound keeps the functions that make or take apart a text in one step to what
+// an instance could keep.
+func bound(vm *goja.Runtime) {
+	limit := func(object, name string, size func(this goja.Value, arg func(int) goja.Value) float64) {
+		proto := vm.Get(object).ToObject(vm).Get("prototype").ToObject(vm)
+		do, _ := goja.AssertFunction(proto.Get(name))
+		_ = proto.DefineDataProperty(name, vm.ToValue(func(call goja.FunctionCall) goja.Value {
+			if !goja.IsUndefined(call.This) && !goja.IsNull(call.This) && size(call.This, call.Argument) > maxData {
+				panic(vm.NewTypeError("a text is at most 4 MB here"))
+			}
+			v, err := do(call.This, call.Arguments...)
+			if err != nil {
+				panic(err)
+			}
+			return v
+		}), goja.FLAG_TRUE, goja.FLAG_FALSE, goja.FLAG_TRUE)
+	}
+	length := func(v goja.Value) float64 {
+		if s, is := v.(goja.String); is {
+			return float64(s.Length())
+		}
+		return float64(len(v.String()))
+	}
+	limit("String", "repeat", func(this goja.Value, arg func(int) goja.Value) float64 { return length(this) * arg(0).ToFloat() })
+	pad := func(_ goja.Value, arg func(int) goja.Value) float64 { return arg(0).ToFloat() }
+	limit("String", "padStart", pad)
+	limit("String", "padEnd", pad)
+	limit("String", "split", func(this goja.Value, _ func(int) goja.Value) float64 { return length(this) })
+	limit("Array", "join", func(this goja.Value, arg func(int) goja.Value) float64 {
+		list, between := this.ToObject(vm), 1.0
+		if !goja.IsUndefined(arg(0)) {
+			between = length(arg(0))
+		}
+		many := list.Get("length")
+		if many == nil {
+			return 0
+		}
+		all := many.ToFloat() * between
+		for i := 0; float64(i) < many.ToFloat() && all <= maxData; i++ {
+			// A list inside comes here by itself.
+			if s, is := list.Get(strconv.Itoa(i)).(goja.String); is {
+				all += float64(s.Length())
+			}
+		}
+		return all
+	})
+}
 
 // thrown is an error with a code, which a boundary event can catch.
 type thrown struct{ Code, Message string }
@@ -69,6 +125,7 @@ func run(source string, vars, more map[string]any) (any, map[string]any, error) 
 	}
 	vm := goja.New()
 	vm.SetMaxCallStackSize(1000)
+	bound(vm)
 	parse := func(v any) (goja.Value, error) {
 		raw, err := json.Marshal(v)
 		if err != nil {
@@ -173,7 +230,11 @@ func scriptError(vm *goja.Runtime, err error) error {
 				return thrown{cut(code.String(), 100), cut(message, 500)}
 			}
 		}
-		return thrown{"SCRIPT", cut(ex.Value().String(), 500)}
+		text := ex.Value().String()
+		if strings.Contains(text, "match timeout after") { // what follows is the text that it was tried on
+			text = "a regular expression took longer than a second"
+		}
+		return thrown{"SCRIPT", cut(text, 500)}
 	}
 	var stopped *goja.InterruptedError
 	if errors.As(err, &stopped) {
