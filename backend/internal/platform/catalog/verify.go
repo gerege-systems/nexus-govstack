@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"time"
 
 	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
@@ -58,6 +60,17 @@ func (p *Provider) parseSigned(body []byte) ([]manifest.CatalogApp, time.Time, e
 	if err := json.Unmarshal(doc.Apps, &apps); err != nil {
 		return nil, time.Time{}, fmt.Errorf("unmarshal catalog apps: %w", err)
 	}
+	// A registry may still list a package published before its slug was refused
+	// (manifest.IsPackageRoleSlug). That one is left out, and said, rather than
+	// taking every other app of the registry with it.
+	apps = slices.DeleteFunc(apps, func(app manifest.CatalogApp) bool {
+		refused := app.Manifest.IsPackage() && !manifest.IsPackageRoleSlug(app.Slug)
+		if refused {
+			slog.Error("catalog: a package is left out: its slug ends in -tenant, which names another package's database role; "+
+				"its publisher has to give it another", "app_id", app.ID, "slug", app.Slug)
+		}
+		return refused
+	})
 	// Before validation, not after: a registry that has not republished since a
 	// platform app was renamed is signing a document that is correct about
 	// everything except the name, and validation is where the old name would

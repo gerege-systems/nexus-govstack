@@ -378,6 +378,31 @@ func TestARoleThatIsMoreThanAPackagesIsRefused(t *testing.T) {
 	}
 }
 
+// A package's workspace role is its own: where another package already signs in
+// as it, nothing is granted to it and the package is given no address.
+func TestAWorkspaceRoleAnotherPackageSignsInAsIsRefused(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	clean := func() {
+		_, _ = db.Exec(ctx, `DROP SCHEMA IF EXISTS nexus_pkg_hello_test_tenant CASCADE`)
+		_, _ = db.Exec(ctx, `DROP ROLE IF EXISTS nexus_pkg_hello_test_tenant`)
+		_, _ = db.Exec(ctx, `DROP ROLE IF EXISTS nexus_pkg_hello_test_tenant_tenant`)
+	}
+	clean()
+	t.Cleanup(clean)
+	r := &Runner{DB: db, Secret: []byte("s")}
+	if _, err := r.provision(ctx, slug+"-tenant", "mn.example.other"); err != nil {
+		t.Fatalf("the package that was there first: %v", err)
+	}
+	if dsn, err := r.provision(ctx, slug, appID); err == nil || dsn != "" || !strings.Contains(err.Error(), slug+"-tenant") {
+		t.Errorf("a package whose workspace role another signs in as was provisioned (%v)", err)
+	}
+	clean()
+	if _, err := r.provision(ctx, slug, appID); err != nil {
+		t.Errorf("after the other package was removed: %v", err)
+	}
+}
+
 // What the runner refuses before it pulls, starts or writes as the database
 // owner, whatever reached platform.packages.
 func TestARowIsAdmittedOnlyWhenItIsWhatItSays(t *testing.T) {
@@ -393,6 +418,7 @@ func TestARowIsAdmittedOnlyWhenItIsWhatItSays(t *testing.T) {
 	for why, change := range map[string]func(*row){
 		"a slug that would be SQL":          func(p *row) { p.slug = "x'; DROP ROLE postgres; --" },
 		"an upper-case slug":                func(p *row) { p.slug = "Hello" },
+		"another package's workspace role":  func(p *row) { p.slug = "hello-tenant" },
 		"a version that is not a release":   func(p *row) { p.desiredVersion, p.manifest.Version = "1.0", "1.0" },
 		"a manifest for another app":        func(p *row) { p.manifest.ID = "mn.other.app" },
 		"a manifest for another version":    func(p *row) { p.manifest.Version = "1.0.1" },
