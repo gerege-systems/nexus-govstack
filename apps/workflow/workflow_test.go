@@ -676,6 +676,27 @@ func TestTimersAreOnTimeAndOnce(t *testing.T) {
 	}
 }
 
+func TestADateThatIsTooFarAwayStopsOnlyItsInstance(t *testing.T) {
+	w := newWorld(t)
+	w.do(201, "POST", "/scim/v2/Users", `{"userName":"bat"}`)
+	w.publish("ask", "startEvent:s intermediateCatchEvent:c userTask:look endEvent:e", "s>c\nc>look\nlook>e", func(m *Model) {
+		m.byID["c"].Event = &Event{Kind: kindTimer, After: "PT1S"}
+		m.byID["look"].Task = &Task{Due: "=until"}
+	})
+	far, elsewhere := w.start("ask", `{"until":"P9999Y"}`), w.start("ask", `{"until":"9999-12-31T23:59:59-08:00"}`)
+	near := w.start("ask", `{"until":"P3D"}`)
+	w.goOn()
+	for _, id := range []string{far, elsewhere} {
+		if o := w.isAt(id, "failed"); !strings.HasPrefix(o.str("instance", "error"), "TIMER") {
+			t.Errorf("it failed with %v", o.get("instance", "error"))
+		}
+	}
+	w.isAt(near, "running")
+	if o := w.person("bat", 200, "GET", "/v1/tasks", ""); o.len("tasks") != 1 {
+		t.Errorf("the tasks are %v", o)
+	}
+}
+
 func TestAnswersAtOnce(t *testing.T) {
 	w := newWorld(t)
 	w.publish("quick", "startEvent:s intermediateThrowEvent:x callActivity:c endEvent:e", "s>x\nx>c\nc>e", func(m *Model) {

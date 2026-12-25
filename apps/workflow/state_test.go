@@ -393,7 +393,11 @@ func TestTimes(t *testing.T) {
 			t.Errorf("%s is %v %v, want %s", text, at, err, want)
 		}
 	}
-	for _, text := range []string{"", "P", "PT", "P1DT", "P1.5D", "tomorrow", "2026-13-01"} {
+	if at, err := moment("9999-12-31T23:59:59+14:00", now); err != nil { // as some write that there is no end
+		t.Errorf("the last day is %v %v", at, err)
+	}
+	// What is later, or is so elsewhere, cannot be written as JSON.
+	for _, text := range []string{"", "P", "PT", "P1DT", "P1.5D", "tomorrow", "2026-13-01", "P9999Y", "9999-12-31T23:59:59-08:00", "0000-01-01T00:00:00+08:00"} {
 		if at, err := moment(text, now); err == nil {
 			t.Errorf("%q is %v", text, at)
 		}
@@ -405,7 +409,7 @@ func TestTimes(t *testing.T) {
 			t.Errorf("%s is next at %v %v, want %s", text, at.UTC(), err, want)
 		}
 	}
-	for _, text := range []string{"", "R/PT1S", "R0/P1D", "* * *", "@every 1s", "TZ=UTC 0 9 * * *", "0 0 31 2 *"} {
+	for _, text := range []string{"", "R/PT1S", "R0/P1D", "R/P9999Y", "* * *", "@every 1s", "TZ=UTC 0 9 * * *", "0 0 31 2 *"} {
 		if at, _, err := cycle(text, now, -1); err == nil {
 			t.Errorf("%q is at %v", text, at)
 		}
