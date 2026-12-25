@@ -447,6 +447,35 @@ func (f choiceFixture) withWorkspace(t *testing.T) choiceFixture {
 	return g
 }
 
+// Whom an app's permission is for is the app's answer in every workspace, also
+// one founded after the app was first installed somewhere: a code for
+// administrators alone, or for one role by name, reaches nobody else by the
+// ending of its name.
+func TestAnAppsPermissionReachesOnlyItsRolesInALaterWorkspace(t *testing.T) {
+	f := newChoiceFixture(t)
+	pay, desk, open := f.code("pay.read"), f.code("desk.manage"), f.code("open.read")
+	app := f.external("payroll", "1.0.0", nil)
+	app.Manifest.Permissions = []nexus.PermissionDefinition{
+		{Code: pay, Name: "Read pay", AdminOnly: true},
+		{Code: desk, Name: "Run the desk", DefaultRoles: []string{nexus.DefaultRoleUser}},
+		{Code: open, Name: "Read the notices"},
+	}
+	installer := apps.NewAppInstaller(f.app, nil, "1.0.0")
+	f.publish(t, installer, app)
+	if err := installer.InstallApp(f.workspaceCtx(), f.workspaceID, app.Slug, ""); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	later := f.withWorkspace(t)
+	if err := installer.InstallApp(later.workspaceCtx(), later.workspaceID, app.Slug, ""); err != nil {
+		t.Fatalf("install in the later workspace: %v", err)
+	}
+	for _, w := range []choiceFixture{f, later} {
+		w.wantHolders(t, pay, "admin")
+		w.wantHolders(t, desk, "admin", "user")
+		w.wantHolders(t, open, "admin", "manager", "user")
+	}
+}
+
 // recorded is the type and the permission_codes of the latest event on the
 // workspace's installation of appID; nil codes when it recorded none.
 func (f choiceFixture) recorded(t *testing.T, appID string) (string, []string) {

@@ -195,13 +195,13 @@ func (ai *AppInstaller) grantAppPermissions(ctx context.Context, tx pgx.Tx, work
 //     permission_codes, so the answer is used at most once per workspace
 //     and app.
 //
-// The third has one more edge, narrow: seed_tenant_access_roles (00197) hands
-// a workspace created after a code was registered — by any
+// The third has one more edge, narrow: seed_workspace_access_roles hands the
+// admin role of a workspace created after a code was registered — by any
 // workspace's install — every code in registry.permissions that is not
-// root-only, to admin and by suffix to manager and user, whether or not its
-// installed version has it. Such a code reads as held there, so an upgrade
-// that brings it does not grant it by the app's own answer (DefaultRoles,
-// AdminOnly): the workspace keeps what the seed gave.
+// root-only, whether or not its installed version has it; until migration
+// 00003 it handed them by suffix to manager and user as well. Such a code reads
+// as held there, so an upgrade that brings it does not grant it by the app's
+// own answer (DefaultRoles, AdminOnly): the workspace keeps what the seed gave.
 //
 // A root-only code is never in the before set, on any of the three paths
 // (permissionCodes, manifestPermissionCodes, heldPermissionCodes leave it

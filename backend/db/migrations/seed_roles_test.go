@@ -8,35 +8,31 @@ package migrations_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
-// What a brand-new workspace's manager and user can do on the day it is made.
+// What a brand-new workspace's manager and user can do on the day it is made:
+// use what the platform itself has.
 //
-// seed_tenant_access_roles() is a trigger, so this is not a migration's history
-// — it runs every time a workspace is created, and until 00074 it handed out four
-// gov.* permissions to managers and one to users by name. Those codes left with
-// gerege-gov and matched nothing, which is the only reason the list was
-// harmless.
-//
-// This is the compatibility assertion for removing them: the set a fresh workspace
-// gets must be exactly what it was, minus five codes that were never there.
-func TestANewWorkspacesDefaultGrantsAreUnchanged(t *testing.T) {
+// seed_workspace_access_roles() is a trigger, so this is not a migration's
+// history — it runs every time a workspace is created. A code an app registered
+// is not its to hand out: whether manager and user have it is the app's own
+// answer, given when the app is installed, and for an administrators-only code
+// that answer is no.
+func TestANewWorkspacesDefaultGrantsAreThePlatformsOwn(t *testing.T) {
 	ctx := context.Background()
 	pool := testutil.DB(t)
 
-	// Three probe permissions: one of each shape the grammar rule covers, and
-	// one of the departed codes. Named so they cannot collide with a real one.
-	probes := map[string]string{
-		"zz_probe.read":   "read",
-		"zz_probe.manage": "manage",
-		"gov.process":     "departed",
-	}
-	for code := range probes {
+	// Codes an app installed elsewhere left in the registry. Named so they
+	// cannot collide with a real one.
+	probes := []string{"zz_probe.read", "zz_probe.manage"}
+	for _, code := range probes {
 		if _, err := pool.Exec(ctx,
 			`INSERT INTO registry.permissions (id, code, name, description) VALUES ($1,$2,$3,$4)
 			 ON CONFLICT (code) DO NOTHING`, uuid.New().String(), code, code, code); err != nil {
@@ -44,9 +40,7 @@ func TestANewWorkspacesDefaultGrantsAreUnchanged(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() {
-		for code := range probes {
-			_, _ = pool.Exec(ctx, `DELETE FROM registry.permissions WHERE code = $1`, code)
-		}
+		_, _ = pool.Exec(ctx, `DELETE FROM registry.permissions WHERE code = ANY($1)`, probes)
 	})
 
 	workspaceID := uuid.New().String()
@@ -57,48 +51,33 @@ func TestANewWorkspacesDefaultGrantsAreUnchanged(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM registry.workspaces WHERE id = $1`, workspaceID) })
 
-	granted := func(role string) map[string]bool {
+	granted := func(role string, among ...string) []string {
 		rows, err := pool.Query(ctx, `
 			SELECT p.code FROM workspace.role_permissions rp
 			  JOIN workspace.roles r ON r.id = rp.role_id
 			  JOIN registry.permissions p ON p.id = rp.permission_id
-			 WHERE r.workspace_id = $1 AND r.code = $2 AND p.code = ANY($3)`,
-			workspaceID, role, []string{"zz_probe.read", "zz_probe.manage", "gov.process"})
+			 WHERE r.workspace_id = $1 AND r.code = $2 AND ($3::text[] IS NULL OR p.code = ANY($3))
+			 ORDER BY p.code`, workspaceID, role, among)
 		if err != nil {
 			t.Fatalf("read the %s grants: %v", role, err)
 		}
-		defer rows.Close()
-		out := map[string]bool{}
-		for rows.Next() {
-			var code string
-			if err := rows.Scan(&code); err != nil {
-				t.Fatal(err)
-			}
-			out[code] = true
+		codes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
 		}
-		return out
+		return codes
 	}
 
-	manager := granted("manager")
-	if !manager["zz_probe.read"] || !manager["zz_probe.manage"] {
-		t.Errorf("a new workspace's manager did not get the read and manage permissions: %v", manager)
+	if got, want := granted("manager"), []string{"ai.read", "workspace.manage", "workspace.read"}; !slices.Equal(got, want) {
+		t.Errorf("a new workspace's manager holds %v, want %v", got, want)
 	}
-	user := granted("user")
-	if !user["zz_probe.read"] {
-		t.Errorf("a new workspace's user did not get the read permission: %v", user)
+	if got, want := granted("user"), []string{"ai.read", "workspace.read"}; !slices.Equal(got, want) {
+		t.Errorf("a new workspace's user holds %v, want %v", got, want)
 	}
-	if user["zz_probe.manage"] {
-		t.Errorf("a new workspace's user was given a manage permission: %v", user)
-	}
-
-	for _, role := range []string{"manager", "user"} {
-		if granted(role)[gov] {
-			t.Errorf("a new workspace's %s was granted %s, which belongs to an app in another repository", role, gov)
-		}
+	if got := granted("admin", probes...); len(got) != len(probes) {
+		t.Errorf("a new workspace's administrator holds %v of the apps' codes, want them all", got)
 	}
 }
-
-const gov = "gov.process"
 
 // A home is seeded with one role, and it is the one its owner actually gets.
 //
@@ -113,8 +92,8 @@ const gov = "gov.process"
 // looks for the code 'user' and nothing else, so seeding 'admin' instead would
 // leave the owner with no permissions at all in their own home. The two
 // triggers are joined by that one string, and this test is what holds the joint
-// together: it asserts the home owner's permissions are exactly what an
-// workspace's ordinary member gets, which is what they were before.
+// together: it asserts the home owner's own platform permissions are exactly
+// what a workspace's ordinary member gets.
 func TestAHomeIsSeededWithTheRoleItsOwnerReceives(t *testing.T) {
 	ctx := context.Background()
 	pool := testutil.DB(t)
@@ -193,7 +172,9 @@ func TestAHomeIsSeededWithTheRoleItsOwnerReceives(t *testing.T) {
 			   FROM workspace.members m
 			   JOIN workspace.member_roles mr ON mr.member_id = m.id
 			   JOIN workspace.role_permissions rp ON rp.role_id = mr.role_id
-			  WHERE m.workspace_id = $1::uuid AND m.user_id = $2::uuid`,
+			   JOIN registry.permissions p ON p.id = rp.permission_id
+			  WHERE m.workspace_id = $1::uuid AND m.user_id = $2::uuid
+			    AND p.code IN ('ai.read', 'workspace.read', 'workspace.manage')`,
 			workspaceID, memberID).Scan(&count); err != nil {
 			t.Fatalf("count the permissions: %v", err)
 		}
