@@ -254,20 +254,7 @@ func (m *Model) check() []Fault {
 		say("", "a process has at most %d elements", maxElements)
 		return faults
 	}
-	seen := map[string]bool{}
-	for _, n := range m.Nodes {
-		if !elementID.MatchString(n.ID) || seen[n.ID] {
-			say(n.ID, "its id is not valid, or is another element's too")
-		}
-		seen[n.ID] = true
-	}
-	for _, f := range m.Flows {
-		if !elementID.MatchString(f.ID) || seen[f.ID] {
-			say(f.ID, "its id is not valid, or is another element's too")
-		}
-		seen[f.ID] = true
-	}
-	if len(faults) > 0 {
+	if faults = append(faults, m.checkIDs()...); len(faults) > 0 {
 		return faults
 	}
 	m.index()
@@ -281,6 +268,30 @@ func (m *Model) check() []Fault {
 		if !n.drawn() {
 			m.checkNode(n, say)
 		}
+	}
+	return faults
+}
+
+// checkIDs says which elements cannot be told apart by their ids.
+func (m *Model) checkIDs() []Fault {
+	faults, seen := []Fault{}, map[string]bool{}
+	check := func(id string) {
+		if !elementID.MatchString(id) || seen[id] {
+			faults = append(faults, Fault{id, "its id is not valid, or is another element's too"})
+		}
+		seen[id] = true
+	}
+	for _, n := range m.Nodes {
+		if n == nil {
+			n = &Node{}
+		}
+		check(n.ID)
+	}
+	for _, f := range m.Flows {
+		if f == nil {
+			f = &Flow{}
+		}
+		check(f.ID)
 	}
 	return faults
 }

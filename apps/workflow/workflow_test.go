@@ -962,6 +962,33 @@ func TestDrafts(t *testing.T) {
 	w.do(404, "GET", "/v1/processes/Process_1", "")
 }
 
+// A draft may be half a process, and is still not to end the block.
+func TestADraftWithoutRightIDsIsNotWrittenAsAFile(t *testing.T) {
+	w := newWorld(t)
+	w.do(400, "POST", "/v1/processes", `{"key":"none","name":"n","nodes":[null],"flows":[]}`)
+	w.do(400, "POST", "/v1/check", `{"key":"none","name":"n","nodes":[],"flows":[null]}`)
+	w.do(404, "GET", "/v1/processes/none", "")
+	for key, nodes := range map[string]string{
+		"empty":  `{"id":"","type":"subProcess","x":0,"y":0}`,
+		"itself": `{"id":"a","type":"subProcess","x":0,"y":0},{"id":"a","type":"subProcess","parent":"a","x":0,"y":0}`,
+	} {
+		if o := w.do(201, "POST", "/v1/processes", `{"key":"`+key+`","name":"n","isExecutable":true,"nodes":[`+nodes+`],"flows":[]}`); o.len("faults") == 0 {
+			t.Errorf("%s has no fault", key)
+		}
+		if o := w.do(422, "GET", "/v1/processes/"+key+"/bpmn", ""); o.len("details") == 0 {
+			t.Errorf("%s: %v", key, o)
+		}
+	}
+	// One from before that has nothing for an element can be opened and saved anew.
+	w.exec(`UPDATE processes SET draft = jsonb_set(draft::jsonb, '{nodes}', '[null]') WHERE key = 'empty'`)
+	if o := w.do(200, "GET", "/v1/processes/empty", ""); o.len("faults") == 0 {
+		t.Errorf("it is %v", o)
+	}
+	w.do(422, "GET", "/v1/processes/empty/bpmn", "")
+	w.do(200, "PUT", "/v1/processes/empty/draft", `{"key":"empty","name":"n","nodes":[{"id":"t","type":"task","x":0,"y":0}],"flows":[]}`)
+	w.do(200, "GET", "/v1/processes/empty/bpmn", "")
+}
+
 func TestSCIM(t *testing.T) {
 	w := newWorld(t)
 	rec := w.as(w.key, nil, 201, "POST", "/scim/v2/Users", `{"schemas":["`+"urn:ietf:params:scim:schemas:core:2.0:User"+`"],"userName":"bat","externalId":"x1","name":{"givenName":"Bat","familyName":"Dorj"},"emails":[{"value":"bat@example.mn","type":"work","primary":true}],"active":true,"title":"x"}`)

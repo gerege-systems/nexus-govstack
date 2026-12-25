@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -125,6 +126,9 @@ func modelOf(r request) (*Model, error) {
 	}
 	if m.Flows == nil {
 		m.Flows = []*Flow{}
+	}
+	if slices.Contains(m.Nodes, nil) || slices.Contains(m.Flows, nil) {
+		return nil, invalid("null is not an element")
 	}
 	return m, nil
 }
@@ -474,6 +478,9 @@ func (g *workflow) exportProcess(r request) (any, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if faults := m.checkIDs(); len(faults) > 0 { // what is inside what goes by them
+		return nil, problem{Status: http.StatusUnprocessableEntity, Code: "FAULTS", Message: "the process cannot be written as a file: " + faults[0].Message, Details: faults}
 	}
 	return blockapi.File("application/xml; charset=utf-8", name+".bpmn", m.writeBPMN()), nil
 }
