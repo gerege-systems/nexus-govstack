@@ -12538,7 +12538,8 @@
             "type": "string"
           },
           "operator": {
-            "type": "string"
+            "type": "string",
+            "description": "Who decided, for administrators of the workspace. For a key it is empty, and all of a role are counted together"
           },
           "done": {
             "type": "integer"

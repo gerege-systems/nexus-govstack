@@ -197,12 +197,15 @@ func (g *registration) statistics(r request) (any, error) {
 		SentBack int     `json:"sentBack"`
 		Hours    float64 `json:"hours"` // from getting it to deciding, on average
 	}
-	rows, err = read(`SELECT s.key, t.role_name, t.operator, count(*)::int, (count(*) FILTER (WHERE t.state = 'approved'))::int, (count(*) FILTER (WHERE t.state = 'rejected'))::int,
+	// Who decided is for administrators. For others all of a role are one.
+	args = append(args, r.Admin)
+	rows, err = read(`SELECT s.key, t.role_name, CASE WHEN $5 THEN t.operator ELSE '' END, count(*)::int, (count(*) FILTER (WHERE t.state = 'approved'))::int, (count(*) FILTER (WHERE t.state = 'rejected'))::int,
 			(count(*) FILTER (WHERE t.state = 'sentBack'))::int, (avg(extract(epoch FROM t.closed_at - t.created_at)) / 3600)::float8
 		FROM tasks t JOIN services s ON s.id = t.service_id WHERE NOT t.trial AND t.state IN ('approved', 'rejected', 'sentBack') AND (t.closed_at AT TIME ZONE $3)::date` + within + `GROUP BY 1, 2, 3 ORDER BY 1, 2, 4 DESC, 3 LIMIT 500`)
 	if err != nil {
 		return nil, err
 	}
+	args = args[:4]
 	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[atWork])
 	if err != nil {
 		return nil, err

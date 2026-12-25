@@ -1638,3 +1638,24 @@ func TestWhatWasRevokedStaysRevoked(t *testing.T) {
 		t.Fatalf("%v", c)
 	}
 }
+
+func TestFiguresNameOfficialsToAdministratorsOnly(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.do(200, "PATCH", "/scim/v2/Groups/"+w.do(200, "GET", `/scim/v2/Groups?filter=displayName%20eq%20%22front-desk%22`, "").str("Resources", 0, "id"),
+		`{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"add","path":"members","value":[{"value":"`+w.do(200, "GET", `/scim/v2/Users?filter=userName%20eq%20%22inspector@example.mn%22`, "").str("Resources", 0, "id")+`"}]}]}`)
+	w.publish(simple(human("desk", theEnd)))
+	for _, who := range []string{"front@example.mn", "inspector@example.mn"} {
+		w.apply("a", `{}`)
+		w.person(who, 200, "POST", "/v1/work/tasks/"+w.task("desk")+"/decision", `{"decision":"approved"}`)
+	}
+	_, key := w.Key(permStatistics)
+	rec := w.as(key, nil, 200, "GET", "/v1/statistics", "")
+	if o := w.read(rec); o.len("roles") != 1 || o.get("roles", 0, "done") != 2.0 || strings.Contains(rec.Body.String(), "example.mn") {
+		t.Fatalf("a key learns how many, and not whose: %v", o.get("roles"))
+	}
+	out, err := w.g.statistics(request{Request: httptest.NewRequest("GET", "/v1/statistics", nil), Admin: true})
+	if err != nil || strings.Count(string(encode(out)), `"operator":"Op `) != 2 {
+		t.Fatalf("%v %s", err, encode(out))
+	}
+}
