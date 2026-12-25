@@ -321,6 +321,37 @@ func TestAMessageWaitsForItsTimeAndRepeats(t *testing.T) {
 	}
 }
 
+// Such a repeat is refused now, but one from before may still be waiting.
+func TestARequestThatCannotBePreparedDoesNotKeepTheOthersWaiting(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend, permRead)
+	until := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	repeats := `,"type":"emergency","repeat":{"every_minutes":60,"until":"` + until + `"}`
+	zero := m.create(202, key, message("a step of nothing", "zero@example.mn", repeats))
+	long := m.create(202, key, message("a step without end", "long@example.mn", repeats))
+	broken := m.create(202, key, message("of another secret", "broken@example.mn", repeats))
+	good := m.create(202, key, message("good", "bat@example.mn", ""))
+	// In nanoseconds the first is 0 and the second is less.
+	m.sql(`UPDATE requests SET repeat_seconds = CASE id::text WHEN '` + zero + `' THEN 1::bigint << 55 WHEN '` + long + `' THEN 12000000000 ELSE repeat_seconds END,
+		sealed = CASE id::text WHEN '` + broken + `' THEN 'x'::bytea ELSE sealed END`)
+	m.work()
+	if s := m.stateOf(key, good); s.Delivered != 1 {
+		t.Errorf("the message behind them: %+v", s)
+	}
+	for _, id := range []string{zero, long} {
+		if s := m.stateOf(key, id); s.Delivered != 1 || s.NextAt != nil {
+			t.Errorf("a repeat with no second round before its end: %+v", s)
+		}
+	}
+	if s := m.stateOf(key, broken); s.Scheduled != 1 || s.NextAt == nil || !s.NextAt.After(time.Now()) {
+		t.Errorf("the one that cannot be read is to be tried later: %+v", s)
+	}
+	if n := len(relay.mail()); n != 3 {
+		t.Errorf("%d were sent, want 3", n)
+	}
+	m.Do(204, "POST", "/v1/messages/"+broken+"/cancel", key, "")
+}
+
 func TestWhatIsWrongIsRefusedBeforeItIsQueued(t *testing.T) {
 	m, _ := startEmail(t)
 	_, key := m.Key(permSend, permRead)
@@ -334,6 +365,7 @@ func TestWhatIsWrongIsRefusedBeforeItIsQueued(t *testing.T) {
 		"a channel unknown": strings.Replace(message("x", "bat@example.mn", ""), `"email"`, `"fax"`, 1),
 		"no text":           strings.Replace(message("x", "bat@example.mn", ""), "Шийдвэр гарлаа.", " ", 1),
 		"a repeat for ever": message("x", "bat@example.mn", `,"repeat":{"every_minutes":1}`),
+		"a repeat too long": message("x", "bat@example.mn", `,"repeat":{"every_minutes":200000000,"until":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}`),
 		"not JSON":          "hello",
 	} {
 		t.Run(name, func(*testing.T) { m.Do(400, "POST", "/v1/messages", key, body) })

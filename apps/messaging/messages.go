@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +20,9 @@ import (
 
 const (
 	maxRecipients = 5000
+	// maxAhead is how far away the last round may be, and so the longest that
+	// there can be between two.
+	maxAhead = 5 * 366 * 24 * time.Hour
 	// sameWithin is how soon the same request without a transaction id is
 	// taken for the first one, sent again because its answer was lost.
 	sameWithin = time.Minute
@@ -104,8 +108,8 @@ func (m *messaging) validate(o *order, now time.Time) error {
 		if o.SendAt != nil {
 			first = *o.SendAt
 		}
-		if r.EveryMinutes < 1 || !r.Until.After(first) || r.Until.After(now.Add(5*366*24*time.Hour)) {
-			return errInvalid("repeat needs every_minutes of at least 1, and until after the first round and within five years")
+		if r.EveryMinutes < 1 || r.EveryMinutes > int(maxAhead/time.Minute) || !r.Until.After(first) || r.Until.After(now.Add(maxAhead)) {
+			return errInvalid("repeat needs every_minutes of at least 1 and at most five years, and until after the first round and within five years")
 		}
 	}
 	return nil
@@ -194,9 +198,27 @@ func (m *messaging) prepareDue(ctx context.Context) error {
 	return nil
 }
 
+// prepareOne takes the first request that is due. One that cannot be prepared
+// must not keep the others from it, so it is put off.
 func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
+	id, done, err := m.prepareFirst(ctx)
+	if err == nil || id == "" || ctx.Err() != nil {
+		return done, err
+	}
+	slog.Error("a request could not be prepared", "request_id", id, "error", err)
+	_, err = m.DB().Exec(ctx, `UPDATE requests SET next_at = now() + interval '1 minute' WHERE id = $1 AND next_at <= now()`, id)
+	return false, err
+}
+
+func (m *messaging) prepareFirst(ctx context.Context) (id string, done bool, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.Error("preparing a request panicked", "request_id", id, "panic", p, "stack", string(debug.Stack()))
+			err = fmt.Errorf("panic: %v", p)
+		}
+	}()
 	err = pgx.BeginFunc(ctx, m.DB(), func(tx pgx.Tx) error {
-		var id, channel string
+		var channel string
 		var priority int
 		var sealed []byte
 		var at, now time.Time
@@ -237,7 +259,7 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 		// while the block was down are not made up for all at once. What is due
 		// goes by the database's clock, and so does this: by a clock behind it
 		// the round just made would be due again, over and over.
-		if every != nil {
+		if every != nil && *every <= int64(maxAhead/time.Second) {
 			step := time.Duration(*every) * time.Second
 			for !at.After(now) {
 				at = at.Add(step * (1 + max(0, now.Sub(at)/step-1)))
@@ -250,7 +272,7 @@ func (m *messaging) prepareOne(ctx context.Context) (done bool, err error) {
 		_, err = tx.Exec(ctx, `UPDATE requests SET next_at = NULL, sealed = NULL WHERE id = $1`, id)
 		return err
 	})
-	return done, err
+	return id, done, err
 }
 
 type claimed struct {

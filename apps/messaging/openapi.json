@@ -532,7 +532,9 @@
             "properties": {
               "every_minutes": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 2635200,
+                "description": "At most five years"
               },
               "until": {
                 "type": "string",
