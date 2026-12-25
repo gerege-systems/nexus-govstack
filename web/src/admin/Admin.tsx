@@ -17,6 +17,7 @@ type Workspace = {
   root: boolean;
   members: number;
   suspended_at: string | null;
+  suspension_reason: string;
   scheduled_for_deletion: boolean;
 };
 type Person = {
@@ -26,6 +27,10 @@ type Person = {
   active: boolean;
   is_admin: boolean;
 };
+
+// Closed by its founder's deletion alone, with the reason the platform writes
+// for that: an administrator may still suspend it, and has nothing to lift.
+const closedByFounder = (w: Workspace) => w.scheduled_for_deletion && ['', 'deleted by its founder'].includes(w.suspension_reason);
 
 const sections = [
   ['admins', 'shield', 'admin.admins', Admins],
@@ -185,11 +190,11 @@ function Workspaces() {
                 {w.suspended_at ? <span className="text-danger">{t('admin.suspended')}</span> : t('admin.active')}
               </span>
             </span>
-            {w.root ? null : w.suspended_at ? (
+            {w.root ? null : w.suspended_at && !closedByFounder(w) ? (
               <button
                 type="button"
                 className={pill}
-                disabled={w.scheduled_for_deletion || act.isPending}
+                disabled={act.isPending}
                 onClick={() =>
                   act.mutate({
                     method: 'DELETE',
