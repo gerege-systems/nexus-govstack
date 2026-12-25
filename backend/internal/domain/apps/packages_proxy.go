@@ -168,14 +168,17 @@ func cleanPath(p string) bool {
 const packageDocumentCSP = "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
 
 // isDocument reports whether a response of this type can be opened as a page
-// that runs script. No type at all counts: a browser may sniff one into it.
+// that runs script. No type at all counts, and so does one that says it is not
+// known: a browser may sniff either into it. A stream of parts counts too: each
+// has a type of its own.
 func isDocument(contentType string) bool {
 	media, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		return true
 	}
 	switch media {
-	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml":
+	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml", "text/xsl",
+		"multipart/x-mixed-replace", "unknown/unknown", "application/unknown", "*/*":
 		return true
 	}
 	return strings.HasSuffix(media, "+xml")
@@ -234,7 +237,7 @@ func (h *Handlers) forward(w http.ResponseWriter, r *http.Request, appID, path, 
 	// ponytail: 64 MB per request; a package that takes larger uploads says so in its manifest then.
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
 	proxy := &httputil.ReverseProxy{
-		Transport: packageTransport,
+		Transport: finalOnly{ctx},
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			pr.Out.URL.Path, pr.Out.URL.RawPath = path, ""
@@ -260,7 +263,16 @@ func (h *Handlers) forward(w http.ResponseWriter, r *http.Request, appID, path, 
 			// that reads storage or calls its own API without CORS stops
 			// working in an opaque origin.
 			res.Header.Del("Service-Worker-Allowed")
-			if isDocument(res.Header.Get("Content-Type")) {
+			// Nor say these a second time: they are the platform's
+			// (security.HeadersMiddleware), and of two lines a browser may
+			// follow the later. A second Content-Security-Policy only adds
+			// to the first, so the package's own stays.
+			for _, name := range []string{"Permissions-Policy", "X-Content-Type-Options", "X-Frame-Options", "Strict-Transport-Security"} {
+				res.Header.Del(name)
+			}
+			// Two types are a page if either could be: which one counts is
+			// the browser's choice.
+			if types := res.Header.Values("Content-Type"); len(types) != 1 || isDocument(types[0]) {
 				switch {
 				case enforce:
 					res.Header.Add("Content-Security-Policy", packageDocumentCSP)
@@ -291,4 +303,21 @@ var packageTransport = &http.Transport{
 	DialContext:           (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
 	ResponseHeaderTimeout: 60 * time.Second,
 	DisableKeepAlives:     true,
+}
+
+// finalOnly hands the proxy a package's final response and nothing around it.
+// ReverseProxy hears of a 1xx through the trace on the request's context,
+// passes it on past ModifyResponse and clears the platform's own headers after
+// it; and it passes on trailers, headers ModifyResponse never sees.
+type finalOnly struct{ ctx context.Context }
+
+func (f finalOnly) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := packageTransport.RoundTrip(r.WithContext(f.ctx))
+	if err != nil {
+		return nil, err
+	}
+	// A copy: the body fills in the trailers of the response it came with.
+	final := *res
+	final.Trailer = nil
+	return &final, nil
 }
