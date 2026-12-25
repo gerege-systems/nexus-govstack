@@ -11,6 +11,10 @@ const actions = {
   entered: 'орсон',
   left: 'гарсан',
   loop: 'давталт эхэлсэн',
+  decided: 'дүрмээр шийдсэн',
+  escalated: 'дээш мэдэгдсэн',
+  undone: 'буцаасан',
+  'condition failed': 'нөхцөлийг шалгаж чадаагүй',
   done: 'хүн гүйцэтгэсэн',
   claimed: 'хүн авсан',
   released: 'буцааж өгсөн',
@@ -44,6 +48,7 @@ const waitsFor = {
   call: 'систем дуудаж байна',
   child: 'өөр процесс хүлээж байна',
   scope: 'дотор нь явж байна',
+  undo: 'хийснийг буцааж байна',
   repair: 'гацсан',
 };
 
@@ -247,7 +252,12 @@ export async function instance(show, go, id) {
   );
 }
 
-const detail = (d) => d.code || d.names?.join(', ') || (d.rounds !== undefined ? `${d.rounds} удаа` : '') || (d.version ? `${d.version}-р хувилбар` : '');
+const detail = (d) =>
+  d.code ||
+  (d.rule && `${d.rule}-р дүрэм`) ||
+  d.names?.join(', ') ||
+  (d.rounds !== undefined ? `${d.rounds} удаа` : '') ||
+  (d.version ? `${d.version}-р хувилбар` : '');
 const logTable = (log, called) =>
   table(
     ['Хэзээ', 'Алхам', 'Юу болсон', 'Хэн', 'Нэмэлт'],

@@ -1120,3 +1120,77 @@ func TestSubscribersAreTold(t *testing.T) {
 		t.Errorf("%d tasks were taken back", n)
 	}
 }
+
+// An application is paid for, looked at, and can be withdrawn at any step: what
+// was paid is then given back.
+func TestAWithdrawnApplicationIsPaidBack(t *testing.T) {
+	w := newWorld(t)
+	var asked []string
+	w.neighbour("bank", func(n int, r *http.Request, body string) (int, string) {
+		asked = append(asked, r.Method+" "+r.URL.Path)
+		return 200, fmt.Sprintf(`{"id":"p%d"}`, n)
+	})
+	w.publish("permit", `startEvent:s businessRuleTask:fee serviceTask:take boundaryEvent:un serviceTask:give userTask:look endEvent:e
+		subProcess:back startEvent:back.s intermediateThrowEvent:back.undo endEvent:back.e
+		subProcess:note startEvent:note.s scriptTask:note.t endEvent:note.e
+		subProcess:big startEvent:big.s userTask:big.chief endEvent:big.e`, `
+		s>fee
+		fee>take
+		take>look
+		look>e
+		back.s>back.undo
+		back.undo>back.e
+		note.s>note.t
+		note.t>note.e
+		big.s>big.chief
+		big.chief>big.e`, func(m *Model) {
+		m.byID["fee"].Rules = []Rule{{When: "area < 100", Set: []Value{{"fee", "0"}}}, {Set: []Value{{"fee", "area * 10"}}}}
+		m.byID["take"].Call, m.byID["take"].Outputs = &Call{Connection: "bank", Method: "POST", Path: "/payments"}, []Value{{"payment", "response.body.id"}}
+		m.byID["give"].Call = &Call{Connection: "bank", Method: "DELETE", Path: "=`/payments/${payment}`"}
+		undone(m, "take", "un", "give")
+		for _, id := range []string{"back", "note", "big"} {
+			m.byID[id].ByEvent = true
+		}
+		m.byID["back.s"].Event, m.byID["back.undo"].Event = &Event{Kind: kindMessage, Name: "withdrawn", Key: "number"}, &Event{Kind: kindCompensate}
+		m.byID["note.s"].Event, m.byID["note.s"].KeepsRunning, m.byID["note.s"].Outputs = &Event{Kind: kindMessage, Name: "note", Key: "number"}, true, []Value{{"last", "message.text"}}
+		script(m, "note.t", "vars.notes = (vars.notes || '') + last")
+		m.byID["big.s"].Event, m.byID["big.s"].KeepsRunning = &Event{Kind: kindCondition, When: "fee > 5000"}, true
+	})
+	message := func(name, key, values string, status int) {
+		t.Helper()
+		w.do(status, "POST", "/v1/messages", `{"name":"`+name+`","key":"`+key+`","values":`+values+`,"keepSeconds":60}`)
+	}
+	message("note", "1", `{"text":"a"}`, 202) // both came before the application did
+	message("note", "1", `{"text":"b"}`, 202)
+	id := w.start("permit", `{"number":1,"area":200}`)
+	w.work()
+	message("note", "1", `{"text":"c"}`, 202)
+	o := w.isAt(id, "running")
+	if got := o.get("instance", "values", "notes"); got != "abc" || o.len("places") != 1 {
+		t.Errorf("the notes are %v, and it stands at %v", got, o.get("places"))
+	}
+	w.do(200, "PUT", "/v1/instances/"+id+"/values", `{"values":{"fee":9000}}`)
+	if o = w.isAt(id, "running"); o.len("places") != 3 {
+		t.Errorf("the chief is not asked: %v", o.get("places"))
+	}
+	message("withdrawn", "1", `{}`, 202)
+	if o = w.isAt(id, "running"); o.str("places", 1, "for") != "undo" || w.count(`SELECT count(*) FROM tasks WHERE closed_at IS NULL`) != 0 {
+		t.Errorf("it stands at %v", o.get("places"))
+	}
+	w.work()
+	w.isAt(id, "completed")
+	if want := []string{"POST /payments", "DELETE /payments/p1"}; !slices.Equal(asked, want) {
+		t.Errorf("the bank was asked %v", asked)
+	}
+	if w.count(`SELECT count(*) FROM waits`) != 0 || w.count(`SELECT count(*) FROM log WHERE action = 'decided' AND detail->>'rule' = '2'`) != 1 {
+		t.Error("something waits still, or the log does not say which rule it was")
+	}
+
+	// When it is over, a message about it is nobody's.
+	id = w.start("permit", `{"number":2,"area":50}`)
+	w.work()
+	w.do(201, "POST", "/scim/v2/Users", `{"userName":"bat"}`)
+	w.person("bat", 200, "POST", "/v1/tasks/"+w.onlyTask("permit")+"/complete", `{}`)
+	w.isAt(id, "completed")
+	w.do(404, "POST", "/v1/messages", `{"name":"withdrawn","key":"2"}`)
+}

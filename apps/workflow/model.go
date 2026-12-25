@@ -27,6 +27,7 @@ type Model struct {
 	out  map[string][]*Flow // sequence flows only
 	in   map[string][]*Flow
 	on   map[string][]*Node // boundary events of an activity
+	undo map[string]*Node   // what undoes an activity, by the activity's id
 }
 
 // Node is an element with a place in the diagram. Type is its name in BPMN.
@@ -42,7 +43,10 @@ type Node struct {
 
 	Event        *Event `json:"event,omitempty"`
 	AttachedTo   string `json:"attachedTo,omitempty"`
-	KeepsRunning bool   `json:"keepsRunning,omitempty"` // a boundary event that does not end its activity
+	KeepsRunning bool   `json:"keepsRunning,omitempty"` // a boundary event that does not end its activity, or a start that does not end what is around its event sub-process
+	ByEvent      bool   `json:"byEvent,omitempty"`      // a sub-process that an event starts, and no arrow
+	Transaction  bool   `json:"transaction,omitempty"`  // a sub-process that undoes what it did when it is cancelled
+	Undoes       bool   `json:"undoes,omitempty"`       // an activity that is there to undo another
 	Default      string `json:"default,omitempty"`      // the flow taken when no condition holds
 
 	Script  string  `json:"script,omitempty"`
@@ -53,18 +57,20 @@ type Node struct {
 	Calls   string  `json:"calls,omitempty"`  // the process of a call activity
 	Inputs  []Value `json:"inputs,omitempty"`
 	Outputs []Value `json:"outputs,omitempty"`
+	Rules   []Rule  `json:"rules,omitempty"` // of a business rule task
 	Loop    *Loop   `json:"loop,omitempty"`
 }
 
 // Event is what an event waits for or does.
 type Event struct {
-	Kind string `json:"kind"`           // timer, message, signal, error or terminate
-	Name string `json:"name,omitempty"` // of the message or the signal; an error's code, "" for any
+	Kind string `json:"kind"`           // one of those below
+	Name string `json:"name,omitempty"` // of the message, the signal or the link; the code of an error or an escalation, "" for any; the id of the activity to undo, "" for all
 	Key  string `json:"key,omitempty"`  // an expression that says which of several waiting instances
 	// One of these of a timer. A text that begins with = is an expression.
 	At    string `json:"at,omitempty"`    // a moment
 	After string `json:"after,omitempty"` // a duration, PT15M
 	Every string `json:"every,omitempty"` // R3/PT10M, or a cron line
+	When  string `json:"when,omitempty"`  // the expression that has to become true
 }
 
 // Call is an HTTP request to a connection.
@@ -104,7 +110,14 @@ type Value struct {
 	Value string `json:"value"`
 }
 
-// Loop runs an activity once for every item of a list.
+// Rule is a row of a decision table: the first one that holds gives its values.
+type Rule struct {
+	When string  `json:"when,omitempty"` // an expression; without one it always holds
+	Set  []Value `json:"set,omitempty"`
+}
+
+// Loop runs an activity once for every item of a list, or as long as a
+// condition holds.
 type Loop struct {
 	Over       string `json:"over"` // an expression: a list, or how many times
 	Item       string `json:"item,omitempty"`
@@ -112,7 +125,15 @@ type Loop struct {
 	Collect    string `json:"collect,omitempty"` // an expression, of each round
 	Into       string `json:"into,omitempty"`
 	Until      string `json:"until,omitempty"`
+	// Instead of a list: a condition, looked at after each round and with First
+	// before it too, and how many rounds there are at most.
+	While string `json:"while,omitempty"`
+	First bool   `json:"first,omitempty"`
+	Most  int    `json:"most,omitempty"`
 }
+
+// repeats reports whether the loop goes over no list.
+func (l *Loop) repeats() bool { return l.Over == "" && (l.While != "" || l.Most > 0) }
 
 // Flow is an arrow. Kind is "" for a sequence flow, association, or message
 // between pools.
@@ -127,11 +148,16 @@ type Flow struct {
 }
 
 const (
-	kindTimer     = "timer"
-	kindMessage   = "message"
-	kindSignal    = "signal"
-	kindError     = "error"
-	kindTerminate = "terminate"
+	kindTimer      = "timer"
+	kindMessage    = "message"
+	kindSignal     = "signal"
+	kindError      = "error"
+	kindTerminate  = "terminate"
+	kindLink       = "link"
+	kindCondition  = "conditional"
+	kindEscalation = "escalation"
+	kindCompensate = "compensate"
+	kindCancel     = "cancel"
 
 	flowAssociation = "association"
 	flowMessage     = "message"
@@ -139,7 +165,7 @@ const (
 
 // What the elements are. Those that are only drawn have no token.
 var (
-	activities = []string{"task", "manualTask", "userTask", "serviceTask", "scriptTask", "sendTask", "receiveTask", "subProcess", "callActivity"}
+	activities = []string{"task", "manualTask", "userTask", "serviceTask", "scriptTask", "businessRuleTask", "sendTask", "receiveTask", "subProcess", "callActivity"}
 	events     = []string{"startEvent", "endEvent", "intermediateCatchEvent", "intermediateThrowEvent", "boundaryEvent"}
 	gateways   = []string{"exclusiveGateway", "inclusiveGateway", "parallelGateway", "eventBasedGateway"}
 	drawings   = []string{"textAnnotation", "dataObjectReference", "dataStoreReference", "group", "lane", "participant"}
@@ -154,7 +180,28 @@ func (n *Node) event(kind string) bool { return n.Event != nil && n.Event.Kind =
 
 // receives reports whether a token stands in the element until something comes.
 func (n *Node) receives() bool {
-	return n.Type == "receiveTask" || n.Type == "intermediateCatchEvent"
+	return n.Type == "receiveTask" || n.Type == "intermediateCatchEvent" && !n.event(kindLink)
+}
+
+// leaps reports whether the element goes on at the link of its name, and not by
+// an arrow.
+func (n *Node) leaps() bool { return n.Type == "intermediateThrowEvent" && n.event(kindLink) }
+
+// landing is where a link goes on: the event that catches its name in the same
+// process or sub-process.
+func (m *Model) landing(from *Node) *Node {
+	for _, n := range m.Nodes {
+		if n.Type == "intermediateCatchEvent" && n.event(kindLink) && n.Parent == from.Parent && n.Event.Name == from.Event.Name {
+			return n
+		}
+	}
+	return nil
+}
+
+// outside reports whether what the event is about comes while something stands
+// and waits. The rest comes from inside of what the event is on.
+func (n *Node) outside() bool {
+	return n.event(kindTimer) || n.event(kindMessage) || n.event(kindSignal) || n.event(kindCondition)
 }
 
 // title is how people know the element.
@@ -166,7 +213,7 @@ func (n *Node) title() string {
 }
 
 func (m *Model) index() *Model {
-	m.byID, m.out, m.in, m.on = map[string]*Node{}, map[string][]*Flow{}, map[string][]*Flow{}, map[string][]*Node{}
+	m.byID, m.out, m.in, m.on, m.undo = map[string]*Node{}, map[string][]*Flow{}, map[string][]*Flow{}, map[string][]*Node{}, map[string]*Node{}
 	for _, n := range m.Nodes {
 		m.byID[n.ID] = n
 		if n.AttachedTo != "" {
@@ -179,7 +226,28 @@ func (m *Model) index() *Model {
 			m.in[f.To] = append(m.in[f.To], f)
 		}
 	}
+	for _, f := range m.Flows {
+		if event, by := m.undoes(f); event != nil {
+			m.undo[event.AttachedTo] = by
+		}
+	}
 	return m
+}
+
+// undoes is, of an association between them, the compensation event of an
+// activity and what undoes that. Other tools draw it either way round.
+func (m *Model) undoes(f *Flow) (event, by *Node) {
+	a, b := m.byID[f.From], m.byID[f.To]
+	if f.Kind != flowAssociation || a == nil || b == nil {
+		return nil, nil
+	}
+	if b.Type == "boundaryEvent" {
+		a, b = b, a
+	}
+	if a.Type == "boundaryEvent" && a.event(kindCompensate) && b.Undoes {
+		return a, b
+	}
+	return nil, nil
 }
 
 // starts are the start events of the process, or of a sub-process.
@@ -191,6 +259,24 @@ func (m *Model) starts(parent string) []*Node {
 		}
 	}
 	return out
+}
+
+// eventual are the start events of the event sub-processes in the process, or in
+// a sub-process.
+func (m *Model) eventual(parent string) []*Node {
+	var out []*Node
+	for _, n := range m.Nodes {
+		if n.ByEvent && n.Parent == parent {
+			out = append(out, m.starts(n.ID)...)
+		}
+	}
+	return out
+}
+
+// startsByEvent reports whether an element is the start of an event sub-process.
+func (m *Model) startsByEvent(n *Node) bool {
+	up := m.byID[n.Parent]
+	return n.Type == "startEvent" && up != nil && up.ByEvent
 }
 
 // plainStart is where the process begins when somebody asks for it.
@@ -230,7 +316,10 @@ var (
 	callMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 )
 
-const maxElements = 1000
+const (
+	maxElements = 1000
+	maxRules    = 100
+)
 
 // check says what is wrong with a model that is to be run.
 func (m *Model) check() []Fault {
@@ -310,12 +399,18 @@ func (m *Model) checkFlow(f *Flow, say sayer) {
 		return
 	case from.drawn() || to.drawn():
 		say(f.ID, "a sequence flow connects events, activities and gateways")
+	case from.ByEvent || to.ByEvent:
+		say(f.ID, "no arrow leads to an event sub-process, or out of one")
+	case from.Undoes || to.Undoes || from.Type == "boundaryEvent" && from.event(kindCompensate):
+		say(f.ID, "what undoes a step is connected with its compensation event by an association, and with nothing else")
 	case from.Parent != to.Parent:
 		say(f.ID, "a sequence flow does not cross the edge of a sub-process")
 	case to.Type == "startEvent" || to.Type == "boundaryEvent":
 		say(f.ID, "nothing leads to a start or a boundary event")
 	case from.Type == "endEvent":
 		say(f.ID, "nothing leads out of an end event")
+	case from.leaps() || to.Type == "intermediateCatchEvent" && to.event(kindLink):
+		say(f.ID, "a link stands in for an arrow: none leads out of where it is thrown, or to where it is caught")
 	}
 	if f.Condition != "" {
 		if err := compiles(f.Condition); err != nil {
@@ -373,11 +468,23 @@ func (m *Model) checkNode(n *Node, say sayer) {
 			return
 		}
 	}
-	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" {
+	caught := n.Type == "intermediateCatchEvent" && n.event(kindLink)
+	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught && !n.ByEvent && !n.Undoes {
 		bad("nothing leads to it")
 	}
-	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" || isGateway) {
+	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" && !n.event(kindCompensate) || isGateway || caught) {
 		bad("nothing leads out of it")
+	}
+	if n.Undoes {
+		used := 0
+		for _, f := range m.Flows {
+			if event, by := m.undoes(f); by == n && event.Parent == n.Parent {
+				used++
+			}
+		}
+		if !n.activity() || n.ByEvent || used != 1 {
+			bad("what undoes a step is an activity, connected with one compensation event beside it")
+		}
 	}
 	if n.Default != "" && !slices.ContainsFunc(out, func(f *Flow) bool { return f.ID == n.Default }) {
 		bad("the default flow is not one of its own")
@@ -428,6 +535,17 @@ func (m *Model) checkNode(n *Node, say sayer) {
 			}
 			expression("header "+h.Name, h.Value)
 		}
+	case "businessRuleTask":
+		if len(n.Rules) == 0 || len(n.Rules) > maxRules {
+			bad("it has 1 to %d rules", maxRules)
+		}
+		for i, r := range n.Rules {
+			expression(fmt.Sprintf("rule %d", i+1), r.When)
+			values(fmt.Sprintf("rule %d", i+1), r.Set)
+			if r.When == "" && i < len(n.Rules)-1 {
+				bad("rule %d always holds, so those after it never do", i+1)
+			}
+		}
 	case "callActivity":
 		if !processKey.MatchString(n.Calls) {
 			bad("it does not say which process it calls")
@@ -438,9 +556,21 @@ func (m *Model) checkNode(n *Node, say sayer) {
 			textOr("due", n.Task.Due, func(s string) error { _, err := moment(s, time.Now()); return err })
 		}
 	case "subProcess":
-		if s := m.starts(n.ID); len(s) != 1 || s[0].Event != nil {
+		s := m.starts(n.ID)
+		switch {
+		case !n.ByEvent && (len(s) != 1 || s[0].Event != nil):
 			bad("it has one start event, which waits for nothing")
+		case n.ByEvent && (len(s) != 1 || s[0].Event == nil):
+			bad("it has one start event, which says what starts it")
+		case n.ByEvent && (n.Loop != nil || len(m.on[n.ID]) > 0):
+			bad("an event sub-process has no loop and no boundary events")
 		}
+	}
+	if n.ByEvent && n.Type != "subProcess" {
+		bad("only a sub-process is started by an event")
+	}
+	if n.Transaction && (n.Type != "subProcess" || n.ByEvent) {
+		bad("only a sub-process that arrows lead to is a transaction")
 	}
 
 	names := []string{}
@@ -456,12 +586,19 @@ func (m *Model) checkNode(n *Node, say sayer) {
 		names = append(names, f.Name)
 	}
 	if l := n.Loop; l != nil {
-		if !n.activity() || l.Over == "" {
-			bad("a loop is for an activity, and says what it goes over")
+		if !n.activity() || l.Over == "" && !l.repeats() {
+			bad("a loop is for an activity, and says what it goes over, or as long as what it goes on")
+		}
+		if l.Over != "" && (l.While != "" || l.First || l.Most != 0) || l.repeats() && (l.Item != "" || l.Sequential || l.Until != "") {
+			bad("a loop goes over a list, or on as long as a condition holds, and not both")
+		}
+		if l.Most < 0 || l.Most > maxRounds {
+			bad("a loop has at most %d rounds", maxRounds)
 		}
 		expression("loop", l.Over)
 		expression("loop", l.Collect)
 		expression("loop", l.Until)
+		expression("loop", l.While)
 		if l.Item != "" && !valueName.MatchString(l.Item) || (l.Collect == "") != (l.Into == "") || l.Into != "" && !valueName.MatchString(l.Into) {
 			bad("a loop has a name for its item, and for what it collects")
 		}
@@ -474,13 +611,17 @@ func (m *Model) checkNode(n *Node, say sayer) {
 func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(string, string), textOr func(string, string, func(string) error)) {
 	allowed := map[string][]string{
 		"startEvent":             {"", kindTimer, kindMessage, kindSignal},
-		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate},
-		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal},
-		"intermediateThrowEvent": {"", kindMessage, kindSignal},
-		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindError},
+		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate, kindEscalation, kindCompensate, kindCancel},
+		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindCondition, kindLink},
+		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink, kindEscalation, kindCompensate},
+		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation, kindCompensate, kindCancel},
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
 	}[n.Type]
+	inside := m.startsByEvent(n)
+	if inside {
+		allowed = []string{kindTimer, kindMessage, kindSignal, kindCondition, kindError, kindEscalation}
+	}
 	e := n.Event
 	if e == nil {
 		e = &Event{}
@@ -497,9 +638,15 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		if to := m.byID[n.AttachedTo]; to == nil || !to.activity() || to.Parent != n.Parent {
 			bad("it is on the edge of an activity")
 		}
-		if n.KeepsRunning && e.Kind == kindError {
-			bad("an error always ends its activity")
+		if n.KeepsRunning && (e.Kind == kindError || e.Kind == kindCancel || e.Kind == kindCompensate) {
+			bad("only a timer, a message, a signal, a condition or an escalation can leave its activity running")
 		}
+		if to := m.byID[n.AttachedTo]; e.Kind == kindEscalation && to != nil && to.Type != "subProcess" {
+			bad("an escalation comes from inside a sub-process")
+		}
+	}
+	if inside && n.KeepsRunning && e.Kind == kindError {
+		bad("an error always ends what is around it")
 	}
 	expression("key", e.Key)
 	switch e.Kind {
@@ -507,9 +654,36 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		if e.Name == "" {
 			bad("the %s has no name", e.Kind)
 		}
-	case kindError:
-		if n.Type == "endEvent" && e.Name == "" {
-			bad("the error has no code")
+	case kindCondition:
+		if e.When == "" {
+			bad("it does not say which condition it waits for")
+		}
+		expression("condition", e.When)
+	case kindLink:
+		switch to := m.landing(n); {
+		case e.Name == "":
+			bad("the link has no name")
+		case to == nil:
+			bad("no link %s is caught here", e.Name)
+		case n.Type == "intermediateCatchEvent" && to != n:
+			bad("the link %s is caught in two places", e.Name)
+		}
+	case kindCompensate:
+		m.checkCompensation(n, bad)
+	case kindCancel:
+		if n.Type == "endEvent" {
+			up := m.byID[n.Parent]
+			if up == nil || !up.Transaction {
+				bad("only a transaction is cancelled")
+			} else if !slices.ContainsFunc(m.on[up.ID], func(b *Node) bool { return b.event(kindCancel) }) {
+				bad("%s has no cancel event on its edge, where it goes on", up.title())
+			}
+		} else if to := m.byID[n.AttachedTo]; to != nil && !to.Transaction {
+			bad("only a transaction is cancelled")
+		}
+	case kindError, kindEscalation:
+		if (n.Type == "endEvent" || n.Type == "intermediateThrowEvent") && e.Name == "" {
+			bad("the %s has no code", e.Kind)
 		}
 	case kindTimer:
 		given := 0
@@ -525,16 +699,56 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		textOr("moment", e.At, func(s string) error { _, err := moment(s, time.Now()); return err })
 		textOr("duration", e.After, func(s string) error { _, err := duration(s); return err })
 		textOr("cycle", e.Every, func(s string) error { _, _, err := cycle(s, time.Now(), -1); return err })
-		if e.Every != "" && (n.Type == "intermediateCatchEvent" || n.Type == "boundaryEvent" && !n.KeepsRunning) {
-			bad("a cycle is for a start event, or for a boundary event that does not end its activity")
+		if e.Every != "" && (n.Type == "intermediateCatchEvent" || (n.Type == "boundaryEvent" || inside) && !n.KeepsRunning) {
+			bad("a cycle is for the start of a process, or for an event that ends nothing")
 		}
-		if n.Type == "startEvent" && (strings.HasPrefix(e.At, "=") || strings.HasPrefix(e.Every, "=") || e.After != "") {
+		if n.Type == "startEvent" && !inside && (strings.HasPrefix(e.At, "=") || strings.HasPrefix(e.Every, "=") || e.After != "") {
 			bad("a process is started at a moment or in a cycle, as a text")
 		}
 	}
 	if n.Send != nil && n.Send.Connection != "" && !strings.HasPrefix(n.Send.Path, "/") {
 		bad("the path of the connection begins with /")
 	}
+}
+
+func (m *Model) checkCompensation(n *Node, bad func(string, ...any)) {
+	if n.Type == "boundaryEvent" {
+		used := 0
+		for _, f := range m.Flows {
+			if event, _ := m.undoes(f); event == n {
+				used++
+			}
+		}
+		if used != 1 {
+			bad("it is connected with the one activity that undoes the step")
+		}
+		others := 0
+		for _, b := range m.on[n.AttachedTo] {
+			if b.event(kindCompensate) {
+				others++
+			}
+		}
+		if others > 1 {
+			bad("a step is undone in one way")
+		}
+		return
+	}
+	if n.Event.Name == "" {
+		return
+	}
+	// What it undoes is beside it, or beside the event sub-process that it is in.
+	what := m.byID[n.Event.Name]
+	for parent := n.Parent; what != nil; {
+		if what.Parent == parent && (m.undo[what.ID] != nil || what.Type == "subProcess" && !what.ByEvent) {
+			return
+		}
+		up := m.byID[parent]
+		if up == nil || !up.ByEvent {
+			break
+		}
+		parent = up.Parent
+	}
+	bad("%s is not a step here that can be undone", n.Event.Name)
 }
 
 var isoDuration = regexp.MustCompile(`^P(?:(\d{1,4})Y)?(?:(\d{1,4})M)?(?:(\d{1,4})W)?(?:(\d{1,5})D)?(?:T(?:(\d{1,6})H)?(?:(\d{1,6})M)?(?:(\d{1,8})S)?)?$`)

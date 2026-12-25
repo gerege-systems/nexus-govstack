@@ -7,6 +7,9 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- Workflow runs more of BPMN: business rule tasks, event sub-processes, transactions, compensation,
+  loops by a condition, and the events conditional, link and escalation.
+
 Faults that a review of the platform and every block found, put right. Please
 read this before upgrading; the lines marked **check** need something from the
 people who run it.

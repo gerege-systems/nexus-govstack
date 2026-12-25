@@ -275,7 +275,7 @@ CI-д ажилладаггүй.
 | --- | --- | --- |
 | 6.1 Процессыг хуудсанд зурах, зургаас BPMN гаргах | Хангасан | `TestAModelComesBackFromBPMN`. Блокийн хуудас |
 | 6.1 Алхам, баримт, сум, эгнээ, тайлбар | Хангасан | `TestAModelComesBackFromBPMN`, `TestOtherToolsFiles`. Баримт, эгнээ, мессежийн сум, тайлбар нь BPMN-ийн адил зөвхөн зурагдана |
-| 6.1 Өргөтгөсөн элементүүд (зөвлөмж) | Хэсэгчлэн | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestWhatCannotBeRunIsRefused`. Доор үзнэ үү |
+| 6.1 Өргөтгөсөн элементүүд (зөвлөмж) | Хэсэгчлэн | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestALoopGoesOnAsLongAsItsConditionHolds`, `TestTheFirstRuleThatHoldsDecides`, `TestAnEventSubProcessEndsWhatIsAroundIt`, `TestAConditionComesWhenAValueMakesItTrue`, `TestAnEscalationTellsWhatIsAround`, `TestWhatWasDoneIsUndoneBackwards`, `TestATransactionThatIsCancelledUndoesWhatItDid`, `TestALinkGoesOnWhereItIsCaught`, `TestAWithdrawnApplicationIsPaidBack`, `TestWhatCannotBeRunIsRefused`. Доор үзнэ үү |
 | 6.1 Салаа: аль нэг, түрүүлсэн үйл явдал, хэд хэдэн, зэрэг (зөвлөмж) | Хангасан | `TestGateways`, `TestAnInclusiveJoinWaitsForWhatCanStillCome`, `TestAnEventGatewayTakesTheFirst` |
 | 6.1 Ямар ч програмыг алхам болгох, скрипт | Хангасан | `TestACallIsMadeOnceAndTriedAgain`, `TestAProcessThatNeverWaitsIsStopped`. Програмыг HTTPS-ээр дуудна, скрипт нь JavaScript |
 | 6.1 Эцгийнхээ утгыг хардаг дэд процесс | Хангасан | `TestSubProcessesSeeTheirParent` |
@@ -293,9 +293,15 @@ CI-д ажилладаггүй.
 | 5.1.2 Цаг, хэрэглэгч, байгууллагатай лог | Хангасан | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
 | 5.1.4 Хэд хэдэн хуулбар нэг зүйлийг хоёр хийхгүй | Хангасан | `TestTimersAreOnTimeAndOnce`, `TestAStartThatIsRepeatedStartsOnce`. Дуудлагын дунд хуулбар унтарвал ижил `Idempotency-Key`-тэй давтагдаж болно |
 
-Хангаагүй: BPMN-ийн өргөтгөсөн элементүүдээс business rule task, event sub-process, ad-hoc
-sub-process, transaction, compensation, complex gateway, standard loop, мөн conditional, link, escalation
-үйл явдал. Бүгд зөвлөмж. Ийм элементтэй файлыг нэрийг нь хэлээд авахгүй.
+Хангаагүй: BPMN-ийн өргөтгөсөн элементүүдээс ad-hoc sub-process, complex gateway, хэд хэдэн төрөлтэй
+үйл явдал, мөн процессыг нөхцөлөөр эхлүүлэх. Бүгд зөвлөмж. Эхний гурвын аль нэгтэй файлыг нэрийг нь
+хэлээд авахгүй, сүүлийнхтэй процесс нийтлэгдэхгүй. Escalation дуудсан процесст хүрэхгүй, compensation-ыг
+үргэлж хүлээнэ, дуудсан өөр процесс зөвхөн дуудсан алхамд нь холбосон ажлаар буцаагдана. Дүрмийн хүснэгт
+нь блокийн өөрийнх, DMN биш.
+
+Business rule task, event sub-process, transaction, compensation, standard loop, conditional, link,
+escalation-ыг хуудсыг хөтөч дээр туршсаны дараа нэмсэн. Хуудсан дээр эдгээрийг товчийг нь дардаг
+скриптээр, хөтөчгүйгээр (jsdom) туршсан, хөтөч дээр хараахан туршаагүй.
 
 GovStack-ийн 18 тестээс 12 нь юу хариулснаас үл хамааран давах боломжгүй:
 

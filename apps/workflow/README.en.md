@@ -87,13 +87,13 @@ What runs:
 
 | | |
 | --- | --- |
-| Activities | user, service, script, send, receive, manual and plain tasks, embedded sub-process, call activity, and multi-instance loops of any of them |
+| Activities | user, service, script, business rule, send, receive, manual and plain tasks, embedded sub-process, event sub-process, transaction, call activity, and loops of any task or sub-process: over a list, or as long as a condition holds |
 | Gateways | exclusive, inclusive, parallel, event-based |
-| Events | start, end, intermediate and boundary (also those that do not interrupt), for timers, messages, signals, errors and terminate |
+| Events | start, end, intermediate and boundary (also those that do not interrupt), for timers, messages, signals, conditions, errors, escalation, compensation, cancel, links and terminate |
 | Only drawn | pools, lanes, data objects and stores, groups, annotations, message flows |
 
-A file with anything else, such as a business rule task, an event sub-process, compensation or
-a complex gateway, is refused with the name of what the engine does not run. So is a draft with a
+A file with anything else, such as an ad-hoc sub-process, a complex gateway or an event of
+several kinds, is refused with the name of what the engine does not run. So is a draft with a
 mistake in it: `POST /v1/check` lists them without saving anything.
 
 Conditions, scripts and values are JavaScript. A process's values are there by their names,
@@ -107,6 +107,33 @@ stopped: it holds up its worker, or ends the copy of the block when the memory i
 So give `workflow.design` only to those who are trusted with the block, and its container a limit of memory.
 
 A published version does not change. Instances finish by the version that they began with.
+
+What the rarer elements do here:
+
+- **Business rule task.** A table of rules, such as of fees or of who is entitled. The first one
+  that holds gives its values, and the log says which it was. When none does, it is the error
+  `NO_RULE`. In BPMN a rule is
+  `<nexus:rule when="area &lt; 100"><nexus:set name="fee" value="0"/></nexus:rule>`. Decision tables
+  in DMN files are not read.
+- **Event sub-process.** For what can happen at any step: an application is withdrawn, or everything
+  is late. It ends the rest of what it is in, or with `isInterrupting="false"` goes on beside
+  it, as often as its event comes. It starts by a timer, message, signal, condition, error or
+  escalation. The key of a message is worked out when the process or sub-process around it begins.
+- **Condition.** It is looked at each time that a value changes, and comes when it becomes true.
+  Time alone does not make it come: that is what timers are for. One that names a value which is not
+  there yet does not hold, and one that goes past a limit of scripts is not looked at again until
+  somebody changes the values by hand. A process cannot start by a condition.
+- **Escalation.** Tells whoever is responsible without ending the work. It is caught within one
+  process, by the edge of a sub-process or an event sub-process, and nobody has to.
+- **Compensation.** An association leads from the compensation event of a step to what undoes it, such as
+  a refund. A compensation event in the process then undoes one step, or all that are over, the
+  last one first, and waits for that. A round of a loop is undone with its own values. A process that
+  was called is not undone by itself: give the call activity something that undoes it.
+- **Transaction.** A sub-process that undoes what it did when it ends in a cancel event, and
+  goes on from the cancel event on its edge. It holds no lock in any other system.
+- **Loop by a condition.** `loopCondition` is looked at after each round, or with
+  `testBefore="true"` before the first one too, and `loopMaximum` says how many there are at most.
+- **Link.** Goes on where the same name is caught in the same process or sub-process.
 
 ## Run a process
 

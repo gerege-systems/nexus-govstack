@@ -51,8 +51,67 @@ func everything(t *testing.T) *Model {
 	return m
 }
 
+// extended has one of each of BPMN's extended elements that run here.
+func extended(t *testing.T) *Model {
+	t.Helper()
+	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e
+		boundaryEvent:rich intermediateCatchEvent:ready endEvent:e2 subProcess:sub startEvent:sub.s intermediateThrowEvent:sub.tell endEvent:sub.e boundaryEvent:told endEvent:e3
+		subProcess:pay startEvent:pay.s serviceTask:pay.take boundaryEvent:pay.un serviceTask:pay.give exclusiveGateway:pay.x endEvent:pay.e endEvent:pay.no intermediateThrowEvent:pay.back
+		boundaryEvent:off_pay endEvent:e4 subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
+		s>again
+		again>off
+		on>fee
+		fee>e
+		back.s>back.e
+		nag.s>nag.e
+		ready>sub
+		sub.s>sub.tell
+		sub.tell>sub.e
+		sub>pay
+		pay.s>pay.take
+		pay.take>pay.x
+		pay.x>pay.back again
+		pay.x>pay.no !paid
+		pay.x>pay.e
+		pay.back>pay.e
+		off_pay>e4
+		told>e3
+		rich>ready
+		pay>e2`, func(m *Model) {
+		at := m.byID
+		at["back"].ByEvent, at["back"].Inputs, at["back.s"].Event = true, []Value{{"mine", "1"}}, &Event{Kind: kindMessage, Name: "withdrawn", Key: "id"}
+		at["nag"].ByEvent, at["nag.s"].KeepsRunning, at["nag.s"].Event = true, true, &Event{Kind: kindTimer, Every: "R/P1D"}
+		at["rich"].AttachedTo, at["rich"].KeepsRunning, at["rich"].Event = "fee", true, &Event{Kind: kindCondition, When: "fee > 100 && why !== \"\""}
+		at["ready"].Event = &Event{Kind: kindCondition, When: "paid"}
+		at["sub.tell"].Event, at["sub.tell"].Inputs = &Event{Kind: kindEscalation, Name: "LATE"}, []Value{{"days", "3"}}
+		at["sub.e"].Event = &Event{Kind: kindEscalation, Name: "VERY_LATE"}
+		at["told"].AttachedTo, at["told"].KeepsRunning, at["told"].Event = "sub", true, &Event{Kind: kindEscalation}
+		at["pay"].Transaction, at["pay.x"].Default = true, "PAID"
+		for _, f := range m.Flows {
+			if f.From == "pay.x" && f.Condition == "" {
+				f.ID = "PAID"
+			}
+		}
+		at["pay.take"].Call, at["pay.give"].Call = &Call{Connection: "bank", Method: "POST", Path: "/"}, &Call{Connection: "bank", Method: "DELETE", Path: "/"}
+		at["pay.un"].AttachedTo, at["pay.un"].Event, at["pay.give"].Undoes = "pay.take", &Event{Kind: kindCompensate}, true
+		at["pay.back"].Event, at["pay.no"].Event = &Event{Kind: kindCompensate, Name: "pay.take"}, &Event{Kind: kindCancel}
+		at["off_pay"].AttachedTo, at["off_pay"].Event = "pay", &Event{Kind: kindCancel}
+		m.Flows = append(m.Flows, &Flow{ID: "u1", Kind: flowAssociation, From: "pay.un", To: "pay.give"})
+		m.Description, m.Type, m.Closed = "Rarer", "Public", true
+		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
+		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
+		at["fee"].Rules = []Rule{{When: "area < 100 && kind === \"home\"", Set: []Value{{"fee", "0"}, {"why", "'small'"}}}, {When: "area < 500"}, {Set: []Value{{"fee", "area * 10"}}}}
+	})
+}
+
 func TestAModelComesBackFromBPMN(t *testing.T) {
-	m := everything(t)
+	for _, m := range []*Model{everything(t), extended(t)} {
+		comesBack(t, m)
+	}
+}
+
+func comesBack(t *testing.T, m *Model) {
+	t.Helper()
 	file := m.writeBPMN()
 	back, err := readBPMN(bytes.NewReader(file))
 	if err != nil {
@@ -94,20 +153,20 @@ func TestWhatCannotBeRunIsRefused(t *testing.T) {
 		t.Errorf("a file without any names or places: %v %v", err, m.check())
 	}
 	for inner, want := range map[string]string{
-		`<businessRuleTask id="a"/>`:                               "businessRuleTask",
-		`<complexGateway id="a"/>`:                                 "complexGateway",
-		`<adHocSubProcess id="a"/>`:                                "adHocSubProcess",
-		`<transaction id="a"/>`:                                    "transaction",
-		`<somethingElse id="a"/>`:                                  "somethingElse",
-		`<choreographyTask id="a"/>`:                               "choreographyTask",
-		`<eventSubProcess id="a"/>`:                                "eventSubProcess",
-		`<complexBehaviour id="a"/>`:                               "complexBehaviour",
-		`<ioSpecificationX id="a"/>`:                               "ioSpecificationX",
-		`<subProcess id="a" triggeredByEvent="true"/>`:             "event sub-process",
-		`<endEvent id="a"><compensateEventDefinition/></endEvent>`: "compensateEventDefinition",
+
+		`<complexGateway id="a"/>`:               "complexGateway",
+		`<adHocSubProcess id="a"/>`:              "adHocSubProcess",
+		`<transaction id="a" method="##Store"/>`: "##Store",
+		`<somethingElse id="a"/>`:                "somethingElse",
+		`<choreographyTask id="a"/>`:             "choreographyTask",
+		`<eventSubProcess id="a"/>`:              "eventSubProcess",
+		`<complexBehaviour id="a"/>`:             "complexBehaviour",
+		`<ioSpecificationX id="a"/>`:             "ioSpecificationX",
+
+		`<endEvent id="a"><compensateEventDefinition waitForCompletion="false"/></endEvent>`:              "not waited for",
 		`<endEvent id="a"><messageEventDefinition messageRef="m"/><terminateEventDefinition/></endEvent>`: "several kinds",
-		`<task id="a"><standardLoopCharacteristics/></task>`:                                              "standardLoop",
-		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`:                        "groovy",
+
+		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`: "groovy",
 		`<task id="a">`: "XML",
 	} {
 		if _, err := read(inner); err == nil || !strings.Contains(err.Error(), want) {
@@ -149,6 +208,60 @@ func TestFaultsAreNamed(t *testing.T) {
 		"started at a moment or in": func(m *Model) { m.byID["due"].Event = &Event{Kind: kindTimer, After: "PT1M"} },
 	} {
 		m := everything(t)
+		change(m)
+		found := false
+		for _, f := range m.check() {
+			found = found || strings.Contains(f.Message, want)
+		}
+		if !found {
+			t.Errorf("%q is not among %v", want, m.check())
+		}
+	}
+}
+
+func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
+	for want, change := range map[string]func(*Model){
+		"no link 3 is caught here": func(m *Model) { m.byID["off"].Event.Name = "3" },
+		"the link has no name":     func(m *Model) { m.byID["off"].Event.Name = "" },
+		"in two places": func(m *Model) {
+			m.Nodes = append(m.Nodes, &Node{ID: "z", Type: "intermediateCatchEvent", Event: &Event{Kind: kindLink, Name: "<2>"}})
+		},
+		"a link stands in for an arrow":            func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "off", To: "e"}) },
+		"for an arrow":                             func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "on"}) },
+		"or on as long as a condition":             func(m *Model) { m.byID["again"].Loop.Over = "people" },
+		"or as long as what it goes on":            func(m *Model) { m.byID["again"].Loop = &Loop{} },
+		"it has 1 to 100 rules":                    func(m *Model) { m.byID["fee"].Rules = nil },
+		"rule 1 always holds":                      func(m *Model) { m.byID["fee"].Rules[0].When = "" },
+		"rule 2: Unexpected":                       func(m *Model) { m.byID["fee"].Rules[1].When = "area <" },
+		"rule 3: \"a b\" is not a name":            func(m *Model) { m.byID["fee"].Rules[2].Set[0].Name = "a b" },
+		"no arrow leads to an event sub-process":   func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "back"}) },
+		"which says what starts it":                func(m *Model) { m.byID["back.s"].Event = nil },
+		"which waits for nothing":                  func(m *Model) { m.byID["back"].ByEvent = false },
+		"no loop and no boundary":                  func(m *Model) { m.byID["back"].Loop = &Loop{Over: "2"} },
+		"only a sub-process is started":            func(m *Model) { m.byID["fee"].ByEvent = true },
+		"for an event that ends nothing":           func(m *Model) { m.byID["nag.s"].KeepsRunning = false },
+		"ends what is around it":                   func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindError} },
+		"it cannot be for a terminate":             func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindTerminate} },
+		"which condition it waits for":             func(m *Model) { m.byID["ready"].Event.When = "" },
+		"condition: Unexpected":                    func(m *Model) { m.byID["ready"].Event.When = "paid >" },
+		"it cannot be for a conditional":           func(m *Model) { m.byID["s"].Event = &Event{Kind: kindCondition, When: "true"} },
+		"the escalation has no code":               func(m *Model) { m.byID["sub.tell"].Event.Name = "" },
+		"from inside a sub-process":                func(m *Model) { m.byID["told"].AttachedTo = "fee" },
+		"by an association, and with nothing else": func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "pay.un", To: "pay.x"}) },
+		"connected with one compensation event":    func(m *Model) { m.Flows = m.Flows[:len(m.Flows)-1] },
+		"one activity that undoes the step":        func(m *Model) { m.byID["pay.give"].Undoes = false },
+		"a step is undone in one way": func(m *Model) {
+			m.Nodes = append(m.Nodes, &Node{ID: "z", Type: "boundaryEvent", Parent: "pay", AttachedTo: "pay.take", Event: &Event{Kind: kindCompensate}})
+		},
+		"fee is not a step here that can be undone": func(m *Model) { m.byID["pay.back"].Event.Name = "fee" },
+		"no cancel event on its edge":               func(m *Model) { m.byID["off_pay"].Event = &Event{Kind: kindError} },
+		"only a transaction is cancelled":           func(m *Model) { m.byID["pay"].Transaction = false },
+		"is a transaction":                          func(m *Model) { m.byID["fee"].Transaction = true },
+		"can leave its activity running":            func(m *Model) { m.byID["off_pay"].KeepsRunning = true },
+		"a loop has at most 1000 rounds":            func(m *Model) { m.byID["again"].Loop.Most = 1001 },
+		"loop: ":                                    func(m *Model) { m.byID["again"].Loop.While = "a b" },
+	} {
+		m := extended(t)
 		change(m)
 		found := false
 		for _, f := range m.check() {

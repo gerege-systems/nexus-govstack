@@ -333,7 +333,13 @@ func (g *workflow) waiting(ctx context.Context, tx pgx.Tx, x *running, had map[s
 		if err := g.Unseal(body, "message:"+id, &values); err != nil {
 			return false, err
 		}
-		return true, x.happened(w, values)
+		if err := x.happened(w, values); err != nil {
+			return false, err
+		}
+		if x.st.wait(w.ID) != nil {
+			had[w.ID] = false // it ends nothing, and takes the next one as well
+		}
+		return true, nil
 	}
 	return false, nil
 }
@@ -353,6 +359,9 @@ func (g *workflow) keepWaits(ctx context.Context, tx pgx.Tx, i *instance, before
 	b := &pgx.Batch{}
 	b.Queue(`DELETE FROM waits WHERE instance_id = $1`, i.ID)
 	for _, w := range after {
+		if w.Kind == kindCondition {
+			continue // nobody outside the instance makes it come
+		}
 		var due *time.Time
 		var key []byte
 		if w.Kind == kindTimer {

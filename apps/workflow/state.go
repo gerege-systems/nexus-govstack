@@ -18,6 +18,8 @@ type state struct {
 	Tokens []*token          `json:"tokens"`
 	Scopes map[string]*scope `json:"scopes"`
 	Waits  []*wait           `json:"waits"`
+
+	changed bool // since the conditions that are waited for were last looked at
 }
 
 // token is a place where the process is.
@@ -30,6 +32,7 @@ type token struct {
 	Work  string `json:"work,omitempty"` // the task or the job it stands for
 	Round bool   `json:"round,omitempty"`
 	Loop  *loop  `json:"loop,omitempty"`
+	Undo  []done `json:"undo,omitempty"` // what it has still to undo, the first one first
 	Error string `json:"error,omitempty"`
 }
 
@@ -41,8 +44,19 @@ const (
 	forCall   = "call"  // for another system
 	forChild  = "child" // for the process it called
 	forScope  = "scope" // for what is inside it
+	forUndo   = "undo"  // for what undoes a step
 	forRepair = "repair"
 )
+
+// done is a step that is over and could be undone.
+type done struct {
+	Node string `json:"node"`
+	// In are the sub-processes, over as well, that it was inside of, and Vars
+	// the values that they and the rounds of loops had of their own.
+	In    []string       `json:"in,omitempty"`
+	Vars  map[string]any `json:"vars,omitempty"`
+	Scope string         `json:"scope,omitempty"` // that it is undone in
+}
 
 type loop struct {
 	Items []any `json:"items"`
@@ -57,20 +71,28 @@ type scope struct {
 	Parent string         `json:"parent,omitempty"`
 	Owner  string         `json:"owner,omitempty"` // the token that waits for it to end
 	Vars   map[string]any `json:"vars"`
+	Done   []done         `json:"done,omitempty"` // in the order that it was done
 }
 
 const root = "0"
 
-// wait is what makes a token go on, or a boundary event happen.
+// wait is what makes a token go on, or a boundary event happen, or starts an
+// event sub-process.
 type wait struct {
 	ID    string    `json:"id"`
 	Token string    `json:"token"`
+	Scope string    `json:"scope,omitempty"` // that the event sub-process is in, which no token stands for
 	Node  string    `json:"node"`
 	Kind  string    `json:"kind"`
 	Name  string    `json:"name,omitempty"`
 	Key   string    `json:"key,omitempty"`
 	Due   time.Time `json:"due,omitzero"`
 	Left  int       `json:"left,omitempty"`
+	// Of a condition: whether it held when it was last looked at, and whether
+	// it could not be. One that went past a limit is left alone from then on.
+	Held   bool `json:"held,omitempty"`
+	Broken bool `json:"broken,omitempty"`
+	Over   bool `json:"over,omitempty"`
 }
 
 func (s *state) number() string {
@@ -112,6 +134,7 @@ func (s *state) vars(id string) map[string]any {
 
 // set writes a value where it is, or else as one of the whole process.
 func (s *state) set(id, name string, v any) {
+	s.changed = true
 	for at := id; at != ""; at = s.Scopes[at].Parent {
 		c := s.Scopes[at]
 		if _, there := c.Vars[name]; there || c.Parent == "" {
@@ -122,6 +145,7 @@ func (s *state) set(id, name string, v any) {
 }
 
 func (s *state) unset(id, name string) {
+	s.changed = true
 	for at := id; at != ""; at = s.Scopes[at].Parent {
 		if _, there := s.Scopes[at].Vars[name]; there {
 			delete(s.Scopes[at].Vars, name)
@@ -212,7 +236,17 @@ func (x *running) again(t *token) {
 // run enters elements until there is nothing more to enter.
 func (x *running) run() error {
 	for x.ended == "" {
+		came, err := x.conditions()
+		if err != nil {
+			return err
+		}
+		if x.ended != "" {
+			return nil
+		}
 		if len(x.queue) == 0 {
+			if x.count++; came && x.count < maxSteps {
+				continue
+			}
 			if !x.joinInclusive() {
 				return nil
 			}
@@ -236,6 +270,41 @@ func (x *running) run() error {
 	return nil
 }
 
+// conditions looks whether one that is waited for has become true. Only a value
+// that changes makes it so: the clock does not.
+func (x *running) conditions() (bool, error) {
+	if !x.st.changed {
+		return false, nil
+	}
+	for _, w := range slices.Clone(x.st.Waits) {
+		if w.Kind != kindCondition || w.Over || x.st.wait(w.ID) == nil {
+			continue
+		}
+		scope := w.Scope
+		if t := x.st.token(w.Token); t != nil {
+			scope = t.Scope
+		}
+		v, err := x.eval(x.m.byID[w.Node].Event.When, scope, nil)
+		if e := (thrown{}); errors.As(err, &e) {
+			// It may be of a value that is not there yet, and then holds later.
+			w.Over = pastLimit(e)
+			if !w.Broken || w.Over {
+				x.log(w.Node, "condition failed", map[string]any{"code": e.Code})
+			}
+			w.Broken = true
+		} else if err != nil {
+			return false, err
+		}
+		if held := w.Held; truthy(v) != held {
+			if w.Held = !held; w.Held {
+				return true, x.happened(w, map[string]any{})
+			}
+		}
+	}
+	x.st.changed = false
+	return false, nil
+}
+
 func (x *running) enter(t *token) error {
 	n := x.m.byID[t.Node]
 	if n == nil {
@@ -244,7 +313,7 @@ func (x *running) enter(t *token) error {
 	x.unwait(t.ID)
 	if n.activity() && !t.Round {
 		for _, b := range x.m.on[n.ID] {
-			if b.event(kindError) {
+			if !b.outside() {
 				continue
 			}
 			if err := x.wait(t, b); err != nil {
@@ -258,7 +327,16 @@ func (x *running) enter(t *token) error {
 	if n.Type != "parallelGateway" && n.Type != "inclusiveGateway" {
 		x.log(n.ID, "entered", nil)
 	}
+	if n.leaps() {
+		t.Node, t.Via = x.m.landing(n).ID, ""
+		x.queue = append(x.queue, t)
+		return nil
+	}
 	switch n.Type {
+	case "startEvent":
+		if err := x.listen(t.Scope, n.Parent); err != nil {
+			return err
+		}
 	case "scriptTask":
 		before := x.st.vars(t.Scope)
 		_, after, err := run(scriptOf(n.Script), before, x.more(nil))
@@ -272,15 +350,31 @@ func (x *running) enter(t *token) error {
 		for _, name := range gone {
 			x.st.unset(t.Scope, name)
 		}
+	case "businessRuleTask":
+		if err := x.decide(t, n); err != nil {
+			return err
+		}
 	case "userTask":
 		return x.ask(t, n)
 	case "serviceTask":
 		return x.call(t, n)
 	case "sendTask", "intermediateThrowEvent":
+		if n.event(kindEscalation) {
+			if stays, err := x.escalate(t, n); !stays || err != nil {
+				return err
+			}
+			break
+		}
+		if n.event(kindCompensate) {
+			return x.undo(t, n.Event.Name)
+		}
 		if waits, err := x.send(t, n); waits || err != nil {
 			return err
 		}
 	case "receiveTask", "intermediateCatchEvent":
+		if n.event(kindLink) {
+			break
+		}
 		t.For = forWait
 		return x.wait(t, n)
 	case "callActivity":
@@ -320,6 +414,32 @@ func (x *running) enter(t *token) error {
 		return x.end(t, n)
 	}
 	return x.leave(t)
+}
+
+// decide takes the values of the first rule that holds, and logs which it was,
+// so that a decision can be explained.
+func (x *running) decide(t *token, n *Node) error {
+	for i, r := range n.Rules {
+		if r.When != "" {
+			v, err := x.eval(r.When, t.Scope, nil)
+			if err != nil {
+				return named(err, fmt.Sprintf("rule %d", i+1))
+			}
+			if !truthy(v) {
+				continue
+			}
+		}
+		set, err := x.values(r.Set, t.Scope, nil)
+		if err != nil {
+			return named(err, fmt.Sprintf("rule %d", i+1))
+		}
+		x.log(n.ID, "decided", map[string]any{"rule": i + 1})
+		for name, v := range set {
+			x.st.set(t.Scope, name, v)
+		}
+		return nil
+	}
+	return thrown{"NO_RULE", "no rule of " + n.title() + " holds"}
 }
 
 // open begins what is inside a token.
@@ -366,10 +486,32 @@ func (x *running) keep(t *token, n *Node, extra map[string]any, plain map[string
 	return nil
 }
 
-func (x *running) wait(t *token, n *Node) error {
+// listen waits for whatever starts the event sub-processes in a process or a
+// sub-process, for as long as that goes on.
+func (x *running) listen(scope, parent string) error {
+	x.deafen(scope)
+	for _, start := range x.m.eventual(parent) {
+		if !start.outside() {
+			continue
+		}
+		if err := x.await(&wait{Scope: scope}, start, scope); err != nil {
+			return named(err, start.title())
+		}
+	}
+	return nil
+}
+
+func (x *running) deafen(scope string) {
+	x.st.Waits = slices.DeleteFunc(x.st.Waits, func(w *wait) bool { return w.Scope == scope })
+}
+
+func (x *running) wait(t *token, n *Node) error { return x.await(&wait{Token: t.ID}, n, t.Scope) }
+
+// await adds a wait for the event of an element, with the values of a scope.
+func (x *running) await(w *wait, n *Node, scope string) error {
 	e := n.Event
-	w := &wait{ID: x.st.number(), Token: t.ID, Node: n.ID, Kind: e.Kind, Name: e.Name}
-	vars := x.st.vars(t.Scope)
+	w.ID, w.Node, w.Kind, w.Name = x.st.number(), n.ID, e.Kind, e.Name
+	vars := x.st.vars(scope)
 	switch {
 	case e.Kind == kindTimer && e.Every != "":
 		text, err := textual(e.Every, vars)
@@ -387,8 +529,10 @@ func (x *running) wait(t *token, n *Node) error {
 		if w.Due, err = moment(text, x.now); err != nil {
 			return thrown{"TIMER", err.Error()}
 		}
+	case e.Kind == kindCondition:
+		x.st.changed = true // it may hold already
 	case e.Kind == kindMessage && e.Key != "":
-		v, err := x.eval(e.Key, t.Scope, nil)
+		v, err := x.eval(e.Key, scope, nil)
 		if err != nil {
 			return err
 		}
@@ -407,11 +551,14 @@ func (x *running) unwait(token string) {
 // happened is that what was waited for came.
 func (x *running) happened(w *wait, values map[string]any) error {
 	t, n := x.st.token(w.Token), x.m.byID[w.Node]
+	if n != nil && w.Scope != "" {
+		return x.outbreak(w.Scope, n, w, map[string]any{"message": values}, values)
+	}
 	if t == nil || n == nil {
 		return fmt.Errorf("wait %s is of nothing", w.ID)
 	}
 	if n.Type == "boundaryEvent" {
-		return x.boundary(t, n, w, values)
+		return x.boundary(t, n, w, map[string]any{"message": values}, values)
 	}
 	if t.Node != n.ID { // it stood at an event-based gateway
 		t.Node = n.ID
@@ -424,36 +571,85 @@ func (x *running) happened(w *wait, values map[string]any) error {
 	return x.leave(t)
 }
 
-func (x *running) boundary(t *token, n *Node, w *wait, values map[string]any) error {
+// boundary is that the event on the edge of an activity came. extra is what its
+// outputs see, and plain what is kept when it has none.
+func (x *running) boundary(t *token, n *Node, w *wait, extra, plain map[string]any) error {
 	b := &token{ID: x.st.number(), Node: n.ID, Scope: t.Scope}
 	x.st.Tokens = append(x.st.Tokens, b)
 	x.log(n.ID, "entered", nil)
-	switch {
-	case !n.KeepsRunning:
+	if !n.KeepsRunning {
 		x.remove(t)
 		x.log(t.Node, "interrupted", map[string]any{"by": n.ID})
-	case w.Kind == kindTimer && w.Left != 1 && n.Event.Every != "":
-		text, err := textual(n.Event.Every, x.st.vars(t.Scope))
-		if err != nil {
+	} else if err := x.renew(w, n, t.Scope); err != nil {
+		x.remove(b)
+		return x.trouble(t, err)
+	}
+	if err := x.keep(b, n, extra, plain); err != nil {
+		return x.trouble(b, err)
+	}
+	return x.leave(b)
+}
+
+// renew sets when a timer that ended nothing is due next, if it is.
+func (x *running) renew(w *wait, n *Node, scope string) error {
+	if w.Kind != kindTimer {
+		return nil
+	}
+	over := func() { x.st.Waits = slices.DeleteFunc(x.st.Waits, func(o *wait) bool { return o == w }) }
+	if w.Left == 1 || n.Event.Every == "" {
+		over()
+		return nil
+	}
+	text, err := textual(n.Event.Every, x.st.vars(scope))
+	if err != nil {
+		over()
+		return err
+	}
+	due, _, err := cycle(text, w.Due, 1)
+	if err != nil {
+		over()
+		return thrown{"TIMER", err.Error()}
+	}
+	w.Due = due
+	if w.Due.Before(x.now) { // the block was not there for some rounds
+		w.Due, _, _ = cycle(text, x.now, 1)
+	}
+	if w.Left > 0 {
+		w.Left--
+	}
+	return nil
+}
+
+// outbreak starts the event sub-process of a start event in a scope. One that
+// interrupts ends everything else there, and the scope is over with it.
+func (x *running) outbreak(around string, start *Node, w *wait, extra, plain map[string]any) error {
+	n := x.m.byID[start.Parent]
+	t := &token{ID: x.st.number(), Node: n.ID, Scope: around}
+	if !start.KeepsRunning {
+		x.clear(around)
+		x.log(n.Parent, "interrupted", map[string]any{"by": n.ID})
+	}
+	x.st.Tokens = append(x.st.Tokens, t)
+	x.log(n.ID, "entered", nil)
+	if start.KeepsRunning {
+		if err := x.renew(w, start, around); err != nil {
 			return x.trouble(t, err)
 		}
-		if w.Due, _, err = cycle(text, w.Due, 1); err != nil {
-			return x.trouble(t, thrown{"TIMER", err.Error()})
-		}
-		if w.Due.Before(x.now) { // the block was not there for some rounds
-			w.Due, _, _ = cycle(text, x.now, 1)
-		}
-		if w.Left > 0 {
-			w.Left--
-		}
-	case w.Kind == kindTimer:
-		x.st.Waits = slices.DeleteFunc(x.st.Waits, func(o *wait) bool { return o == w })
 	}
-	extra := map[string]any{"message": values}
-	if w.Kind == kindError {
-		extra = values
+	values, err := x.values(n.Inputs, around, extra)
+	if err != nil {
+		return x.trouble(t, err)
 	}
-	if err := x.keep(b, n, extra, values); err != nil {
+	t.For = forScope
+	id := x.st.number()
+	x.st.Scopes[id] = &scope{Parent: around, Owner: t.ID, Vars: values}
+	b := &token{ID: x.st.number(), Node: start.ID, Scope: id}
+	x.st.Tokens = append(x.st.Tokens, b)
+	x.log(start.ID, "entered", nil)
+	if err := x.keep(b, start, extra, plain); err != nil {
+		return x.trouble(b, err)
+	}
+	if err := x.listen(id, n.ID); err != nil {
 		return x.trouble(b, err)
 	}
 	return x.leave(b)
@@ -475,6 +671,7 @@ func (x *running) remove(t *token) {
 }
 
 func (x *running) clear(scope string) {
+	x.deafen(scope)
 	for _, t := range x.st.in(scope) {
 		x.remove(t)
 	}
@@ -484,16 +681,21 @@ func (x *running) clear(scope string) {
 func (x *running) leave(t *token) error {
 	n := x.m.byID[t.Node]
 	x.unwait(t.ID)
-	t.For, t.Work, t.Error, t.Loop = "", "", "", nil
+	looped := t.Loop != nil
+	t.For, t.Work, t.Error, t.Loop, t.Undo = "", "", "", nil, nil
 	if n.activity() {
 		x.log(n.ID, "left", nil)
 	}
 	if t.Round {
+		x.did(t, n)
 		return x.consume(t)
 	}
 	ways, err := x.ways(t, n)
 	if err != nil {
 		return x.trouble(t, err)
+	}
+	if !looped { // each round was noted by itself
+		x.did(t, n)
 	}
 	if len(ways) == 0 {
 		return x.consume(t)
@@ -552,6 +754,7 @@ func (x *running) consume(t *token) error {
 }
 
 func (x *running) close(id string) error {
+	x.deafen(id)
 	if id == root {
 		x.ended = "completed"
 		return nil
@@ -562,15 +765,108 @@ func (x *running) close(id string) error {
 		return fmt.Errorf("scope %s has no owner", id)
 	}
 	n := x.m.byID[owner.Node]
+	if owner.For == forUndo {
+		delete(x.st.Scopes, id)
+		return x.undoNext(owner)
+	}
 	if owner.Loop != nil {
 		return x.roundDone(owner, n, id)
 	}
 	err := x.keepFrom(owner, n, id)
+	if err == nil && x.m.undo[n.ID] == nil { // else it is undone as a whole
+		x.lift(id, n.ID)
+	}
 	delete(x.st.Scopes, id)
 	if err != nil {
 		return x.trouble(owner, err)
 	}
 	return x.leave(owner)
+}
+
+// did notes that a step was done, if there is something to undo it.
+func (x *running) did(t *token, n *Node) {
+	if x.m.undo[n.ID] != nil {
+		c := x.st.Scopes[t.Scope]
+		c.Done = append(c.Done, done{Node: n.ID})
+	}
+}
+
+// lift leaves what was done in a scope that is over to the one around it, with
+// the values that it was done with.
+func (x *running) lift(id, node string) {
+	c := x.st.Scopes[id]
+	up := x.st.Scopes[c.Parent]
+	for _, d := range c.Done {
+		vars := clone(c.Vars)
+		maps.Copy(vars, d.Vars)
+		d.Vars = vars
+		if node != "" {
+			d.In = append(slices.Clone(d.In), node)
+		}
+		up.Done = append(up.Done, d)
+	}
+}
+
+// undo undoes one step, or every one, that is over in the process or the
+// sub-process that a token is in, the last one first. In an event sub-process
+// it is as well what is around that.
+func (x *running) undo(t *token, only string) error {
+	t.Undo = nil
+	for at := t.Scope; ; {
+		c := x.st.Scopes[at]
+		kept := []done{}
+		for _, d := range slices.Backward(c.Done) {
+			if only != "" && d.Node != only && !slices.Contains(d.In, only) {
+				kept = append(kept, d)
+				continue
+			}
+			d.Scope = at
+			t.Undo = append(t.Undo, d)
+		}
+		slices.Reverse(kept)
+		c.Done = kept
+		parent, is := x.within(at)
+		if up := x.m.byID[parent]; !is || up == nil || !up.ByEvent {
+			break
+		}
+		at = c.Parent
+	}
+	t.For = forUndo
+	return x.undoNext(t)
+}
+
+func (x *running) undoNext(t *token) error {
+	if len(t.Undo) > 0 {
+		d := t.Undo[0]
+		t.Undo = t.Undo[1:]
+		vars := d.Vars
+		if vars == nil {
+			vars = map[string]any{}
+		}
+		x.log(d.Node, "undone", nil)
+		id := x.st.number()
+		x.st.Scopes[id] = &scope{Parent: d.Scope, Owner: t.ID, Vars: vars}
+		x.spawn(x.m.undo[d.Node].ID, id)
+		return nil
+	}
+	n := x.m.byID[t.Node]
+	switch {
+	case n.event(kindCancel):
+		return x.cancelled(t)
+	case n.Type == "endEvent":
+		return x.consume(t)
+	}
+	return x.leave(t)
+}
+
+// cancelled goes on at the edge of the transaction that a token ends, when
+// everything that was done in it has been undone.
+func (x *running) cancelled(t *token) error {
+	at := x.st.token(x.st.Scopes[t.Scope].Owner)
+	if at.Round { // its loop has the boundary events
+		at = x.st.token(x.st.Scopes[at.Scope].Owner)
+	}
+	return x.boundary(at, taker(kindCancel, "", x.m.on[at.Node]), &wait{Kind: kindCancel}, nil, nil)
 }
 
 // keepFrom writes the outputs of a sub-process, which see its own values.
@@ -586,6 +882,19 @@ func (x *running) keepFrom(t *token, n *Node, scope string) error {
 }
 
 func (x *running) startLoop(t *token, n *Node) error {
+	if n.Loop.repeats() {
+		x.log(n.ID, "loop", nil)
+		t.Loop, t.For = &loop{Out: []any{}}, forScope
+		if n.Loop.First {
+			if on, err := x.goesOn(t, n, t.Scope); err != nil {
+				return err
+			} else if !on {
+				return x.loopDone(t, n)
+			}
+		}
+		x.round(t, n)
+		return nil
+	}
 	over, err := x.eval(n.Loop.Over, t.Scope, nil)
 	if err != nil {
 		return named(err, "the loop")
@@ -622,6 +931,24 @@ func (x *running) startLoop(t *token, n *Node) error {
 	return nil
 }
 
+// goesOn is whether a loop that has a condition has one more round.
+func (x *running) goesOn(t *token, n *Node, scope string) (bool, error) {
+	l := t.Loop
+	if n.Loop.Most > 0 && l.Done >= n.Loop.Most {
+		return false, nil
+	}
+	if n.Loop.While != "" {
+		v, err := x.eval(n.Loop.While, scope, map[string]any{"done": l.Done, "collected": l.Out})
+		if err != nil || !truthy(v) {
+			return false, named(err, "as long as what the loop goes on")
+		}
+	}
+	if l.Done >= maxRounds {
+		return false, thrown{"LOOP", fmt.Sprintf("the loop has more than %d rounds", maxRounds)}
+	}
+	return true, nil
+}
+
 func (x *running) round(t *token, n *Node) {
 	values := map[string]any{"round": float64(t.Loop.Next + 1)}
 	if n.Loop.Item != "" {
@@ -642,6 +969,13 @@ func (x *running) roundDone(t *token, n *Node, id string) error {
 		l.Out = append(l.Out, v)
 	}
 	over := l.Done == len(l.Items)
+	if n.Loop.repeats() {
+		on, err := x.goesOn(t, n, id)
+		if err != nil {
+			return x.trouble(t, err)
+		}
+		over = !on
+	}
 	if n.Loop.Until != "" && !over {
 		v, err := x.eval(n.Loop.Until, id, map[string]any{"done": l.Done, "collected": l.Out})
 		if err != nil {
@@ -649,11 +983,12 @@ func (x *running) roundDone(t *token, n *Node, id string) error {
 		}
 		over = truthy(v)
 	}
+	x.lift(id, "")
 	delete(x.st.Scopes, id)
 	if over {
 		return x.loopDone(t, n)
 	}
-	if n.Loop.Sequential {
+	if n.Loop.Sequential || n.Loop.repeats() {
 		x.round(t, n)
 	}
 	return nil
@@ -756,6 +1091,9 @@ func (m *Model) reaches(from, gateway string) map[string]bool {
 		for _, b := range m.on[at] {
 			out = append(out, m.out[b.ID]...)
 		}
+		if n := m.byID[at]; n != nil && n.leaps() {
+			out = append(out, m.out[m.landing(n).ID]...)
+		}
 		for _, f := range out {
 			if f.To == gateway {
 				found[f.ID] = true
@@ -772,6 +1110,20 @@ func (x *running) end(t *token, n *Node) error {
 	switch {
 	case n.event(kindError):
 		return thrown{n.Event.Name, ""}
+	case n.event(kindEscalation):
+		if stays, err := x.escalate(t, n); !stays || err != nil {
+			return err
+		}
+	case n.event(kindCompensate):
+		return x.undo(t, n.Event.Name)
+	case n.event(kindCancel):
+		x.deafen(t.Scope)
+		for _, o := range x.st.in(t.Scope) {
+			if o != t {
+				x.remove(o)
+			}
+		}
+		return x.undo(t, "")
 	case n.event(kindTerminate):
 		scope := t.Scope
 		x.clear(scope)
@@ -899,32 +1251,91 @@ func (x *running) answered(t *token, extra, plain map[string]any) error {
 	return x.leave(t)
 }
 
-// trouble looks for a boundary event that takes the error, around the token and
-// then around everything it is inside of. Without one an error that the process
-// throws at its end ends it, and any other waits for somebody to repair it.
+// within is the sub-process that a scope is the inside of, "" for the process.
+// It is nothing for a round of a loop, which is the activity once more.
+func (x *running) within(scope string) (parent string, is bool) {
+	if scope == root {
+		return "", true
+	}
+	owner := x.st.token(x.st.Scopes[scope].Owner)
+	if owner == nil || owner.Loop != nil || owner.For == forUndo {
+		return "", false
+	}
+	return owner.Node, true
+}
+
+// taker is the event of these that takes a code: the one that names it, or else
+// one that takes any.
+func taker(kind, code string, all []*Node) *Node {
+	var found *Node
+	for _, n := range all {
+		if n.event(kind) && n.Event.Name == code {
+			return n
+		}
+		if n.event(kind) && n.Event.Name == "" {
+			found = n
+		}
+	}
+	return found
+}
+
+// takers looks for what takes an error or an escalation with a code: a boundary event of what
+// the token stands in, then an event sub-process beside it, then the same around
+// everything it is inside of. at is where it was found.
+func (x *running) takers(t *token, kind, code string) (at *token, found *Node) {
+	for at = t; at != nil; at = x.st.token(x.st.Scopes[at.Scope].Owner) {
+		if !at.Round { // its loop has the boundary events
+			if found = taker(kind, code, x.m.on[at.Node]); found != nil {
+				return at, found
+			}
+		}
+		// What goes wrong in an event sub-process is not for those beside it.
+		if parent, is := x.within(at.Scope); is && !x.m.byID[at.Node].ByEvent {
+			if found = taker(kind, code, x.m.eventual(parent)); found != nil {
+				return at, found
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (x *running) take(at *token, taker *Node, kind string, extra, plain map[string]any) error {
+	if taker.Type == "boundaryEvent" {
+		return x.boundary(at, taker, &wait{Kind: kind}, extra, plain)
+	}
+	return x.outbreak(at.Scope, taker, &wait{Kind: kind}, extra, plain)
+}
+
+// escalate tells what is around a token that somebody else should know. That is
+// no error: without anybody to take it, or with one that ends nothing, the token
+// goes on. It reports whether the token is still there.
+func (x *running) escalate(t *token, n *Node) (bool, error) {
+	values, err := x.values(n.Inputs, t.Scope, nil)
+	if err != nil {
+		return true, err
+	}
+	at, found := x.takers(t, kindEscalation, n.Event.Name)
+	x.log(n.ID, "escalated", map[string]any{"code": n.Event.Name})
+	if found == nil {
+		return true, nil
+	}
+	extra := map[string]any{"message": values, "escalation": map[string]any{"code": n.Event.Name}}
+	err = x.take(at, found, kindEscalation, extra, values)
+	return x.st.token(t.ID) != nil, err
+}
+
+// trouble gives an error to whatever takes it. Without that an error that the
+// process throws at its end ends it, and any other waits for somebody to repair
+// it.
 func (x *running) trouble(t *token, err error) error {
 	var e thrown
 	if !errors.As(err, &e) {
 		return err
 	}
-	for at := t; at != nil; at = x.st.token(x.st.Scopes[at.Scope].Owner) {
-		if at.Round {
-			continue // its loop has the boundary events
-		}
-		var taker *Node
-		for _, b := range x.m.on[at.Node] {
-			if b.event(kindError) && b.Event.Name == e.Code {
-				taker = b
-				break
-			}
-			if b.event(kindError) && b.Event.Name == "" {
-				taker = b
-			}
-		}
-		if taker != nil {
-			x.log(at.Node, "error", map[string]any{"code": e.Code})
-			return x.boundary(at, taker, &wait{Kind: kindError}, map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}})
-		}
+	if at, found := x.takers(t, kindError, e.Code); found != nil {
+		x.log(at.Node, "error", map[string]any{"code": e.Code})
+		values := map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}}
+		return x.take(at, found, kindError, values, values)
 	}
 	if x.m.byID[t.Node].Type == "endEvent" && x.m.byID[t.Node].event(kindError) {
 		x.log(t.Node, "error", map[string]any{"code": e.Code})
@@ -949,7 +1360,7 @@ func (x *running) stuck(t *token, err error) {
 	if t.Work != "" {
 		x.effects = append(x.effects, effect{kind: "drop", token: t.ID, work: t.Work})
 	}
-	t.For, t.Work, t.Error, t.Loop = forRepair, "", cut(strings.TrimSpace(err.Error()), 500), nil
+	t.For, t.Work, t.Error, t.Loop, t.Undo = forRepair, "", cut(strings.TrimSpace(err.Error()), 500), nil, nil
 	var e thrown
 	errors.As(err, &e)
 	x.log(t.Node, "failed", map[string]any{"code": e.Code})

@@ -120,9 +120,10 @@ func local(name string) string { return name[strings.LastIndex(name, ":")+1:] }
 
 type reading struct {
 	m       *Model
-	names   map[string]string // of messages, signals and errors, by id
+	names   map[string]string // of messages, signals, errors and escalations, by id
 	shapes  map[string][4]int
 	edges   map[string][][2]int
+	byEvent map[string]bool // whether a sub-process is started by an event
 	unknown []string
 }
 
@@ -150,14 +151,14 @@ func readBPMN(from io.Reader) (*Model, error) {
 	}
 	r := reading{m: &Model{Key: process.attr("id"), Name: process.attr("name"), Type: process.attr("processType"), Executable: process.attr("isExecutable") == "true",
 		Closed: process.attr("isClosed") == "true", Description: process.inner(nsBPMN, "documentation"), Nodes: []*Node{}, Flows: []*Flow{}},
-		names: map[string]string{}, shapes: map[string][4]int{}, edges: map[string][][2]int{}}
+		names: map[string]string{}, shapes: map[string][4]int{}, edges: map[string][][2]int{}, byEvent: map[string]bool{}}
 	for _, e := range root.kids {
 		switch e.name {
 		case "message", "signal":
 			r.names[e.attr("id")] = e.attr("name")
-		case "error":
-			r.names[e.attr("id")] = e.attr("errorCode")
-			if e.attr("errorCode") == "" {
+		case kindError, kindEscalation:
+			r.names[e.attr("id")] = e.attr(e.name + "Code")
+			if e.attr(e.name+"Code") == "" {
 				r.names[e.attr("id")] = e.attr("name")
 			}
 		case "BPMNDiagram":
@@ -258,7 +259,7 @@ func (r *reading) inside(e *element, parent string) {
 		}
 		switch k.name {
 		case "documentation", "extensionElements", "incoming", "outgoing", "ioSpecification", "property", "dataObject", "textAnnotation", "group", "association",
-			"multiInstanceLoopCharacteristics", "dataInputAssociation", "dataOutputAssociation", "resourceRole", "potentialOwner", "humanPerformer":
+			"multiInstanceLoopCharacteristics", "standardLoopCharacteristics", "dataInputAssociation", "dataOutputAssociation", "resourceRole", "potentialOwner", "humanPerformer":
 		case "laneSet":
 			r.lanes(k)
 		case "sequenceFlow":
@@ -266,11 +267,8 @@ func (r *reading) inside(e *element, parent string) {
 		case "dataObjectReference", "dataStoreReference":
 			r.add(&Node{ID: k.attr("id"), Type: k.name, Name: k.attr("name"), Parent: parent})
 		default:
-			if k.name == "subProcess" && k.attr("triggeredByEvent") == "true" {
-				r.unknown = append(r.unknown, "event sub-process")
-				continue
-			}
-			if !slices.Contains(activities, k.name) && !slices.Contains(events, k.name) && !slices.Contains(gateways, k.name) {
+
+			if k.name != "transaction" && !slices.Contains(activities, k.name) && !slices.Contains(events, k.name) && !slices.Contains(gateways, k.name) {
 				r.unknown = append(r.unknown, k.name)
 				continue
 			}
@@ -280,8 +278,15 @@ func (r *reading) inside(e *element, parent string) {
 }
 
 func (r *reading) node(e *element, parent string) {
-	n := &Node{ID: e.attr("id"), Type: e.name, Name: e.attr("name"), Parent: parent, AttachedTo: local(e.attr("attachedToRef")), KeepsRunning: e.attr("cancelActivity") == "false",
+	n := &Node{ID: e.attr("id"), Type: e.name, Name: e.attr("name"), Parent: parent, AttachedTo: local(e.attr("attachedToRef")), KeepsRunning: e.attr("cancelActivity") == "false" || e.attr("isInterrupting") == "false" && r.byEvent[parent], ByEvent: e.attr("triggeredByEvent") == "true",
 		Default: local(e.attr("default")), Script: strings.TrimSpace(e.inner(nsBPMN, "script")), Calls: local(e.attr("calledElement"))}
+	n.Undoes = e.attr("isForCompensation") == "true"
+	if e.name == "transaction" {
+		n.Type, n.Transaction = "subProcess", true
+		if method := e.attr("method"); method != "" && method != "##Compensate" {
+			r.unknown = append(r.unknown, "a transaction by "+method)
+		}
+	}
 	own := e.one(nsBPMN, "extensionElements")
 	r.add(n)
 	for _, k := range e.kids {
@@ -296,9 +301,18 @@ func (r *reading) node(e *element, parent string) {
 		switch kind {
 		case kindTimer:
 			n.Event.At, n.Event.After, n.Event.Every = k.inner(nsBPMN, "timeDate"), k.inner(nsBPMN, "timeDuration"), k.inner(nsBPMN, "timeCycle")
-		case kindMessage, kindSignal, kindError:
+		case kindMessage, kindSignal, kindError, kindEscalation:
 			n.Event.Name = r.names[local(k.attr(kind+"Ref"))]
-		case kindTerminate:
+		case kindLink:
+			n.Event.Name = k.attr("name")
+		case kindCondition:
+			n.Event.When = k.inner(nsBPMN, "condition")
+		case kindCompensate:
+			n.Event.Name = local(k.attr("activityRef"))
+			if k.attr("waitForCompletion") == "false" {
+				r.unknown = append(r.unknown, "a compensation that is not waited for")
+			}
+		case kindTerminate, kindCancel:
 		default:
 			r.unknown = append(r.unknown, k.name)
 		}
@@ -306,9 +320,7 @@ func (r *reading) node(e *element, parent string) {
 	if e.name == "sendTask" || e.name == "receiveTask" {
 		n.Event = &Event{Kind: kindMessage, Name: r.names[local(e.attr("messageRef"))]}
 	}
-	if e.one(nsBPMN, "standardLoopCharacteristics") != nil {
-		r.unknown = append(r.unknown, "standardLoopCharacteristics")
-	}
+
 	if e.name == "scriptTask" {
 		if format := strings.ToLower(e.attr("scriptFormat")); format != "" && !strings.Contains(format, "javascript") && !strings.Contains(format, "ecmascript") {
 			r.unknown = append(r.unknown, "a script in "+format)
@@ -323,8 +335,15 @@ func (r *reading) node(e *element, parent string) {
 			n.Loop.Item, n.Loop.Collect, n.Loop.Into = o.attr("item"), o.attr("collect"), o.attr("into")
 		}
 	}
+	if l := e.one(nsBPMN, "standardLoopCharacteristics"); l != nil {
+		n.Loop = &Loop{While: l.inner(nsBPMN, "loopCondition"), First: l.attr("testBefore") == "true", Most: number(l.attr("loopMaximum"))}
+		if o := own.one(nsOwn, "loop"); o != nil {
+			n.Loop.Collect, n.Loop.Into = o.attr("collect"), o.attr("into")
+		}
+	}
 	r.ours(own, n)
-	if e.name == "subProcess" {
+	if n.Type == "subProcess" {
+		r.byEvent[n.ID] = n.ByEvent
 		r.inside(e, n.ID)
 	}
 }
@@ -341,6 +360,9 @@ func (r *reading) ours(own *element, n *Node) {
 		return
 	}
 	n.Inputs, n.Outputs = valuesOf(own, "input"), valuesOf(own, "output")
+	for _, u := range own.all(nsOwn, "rule") {
+		n.Rules = append(n.Rules, Rule{When: u.attr("when"), Set: valuesOf(u, "set")})
+	}
 	if c := own.one(nsOwn, "call"); c != nil {
 		n.Call = &Call{Connection: c.attr("connection"), Method: c.attr("method"), Path: c.attr("path"), Headers: valuesOf(c, "header"), Body: c.inner(nsOwn, "body"),
 			Retries: number(c.attr("retries")), Timeout: number(c.attr("timeout"))}
@@ -441,7 +463,7 @@ func (m *Model) writeBPMN() []byte {
 	refs := map[string]string{} // kind and name to id
 	for _, n := range m.Nodes {
 		e := n.Event
-		if e == nil || e.Name == "" || e.Kind != kindMessage && e.Kind != kindSignal && e.Kind != kindError {
+		if e == nil || e.Name == "" || !slices.Contains([]string{kindMessage, kindSignal, kindError, kindEscalation}, e.Kind) {
 			continue
 		}
 		key := e.Kind + " " + e.Name
@@ -449,8 +471,8 @@ func (m *Model) writeBPMN() []byte {
 			continue
 		}
 		refs[key] = fmt.Sprintf("%s_%d", e.Kind, len(refs)+1)
-		if e.Kind == kindError {
-			w.leaf("bpmn:error", "id", refs[key], "name", e.Name, "errorCode", e.Name)
+		if e.Kind == kindError || e.Kind == kindEscalation {
+			w.leaf("bpmn:"+e.Kind, "id", refs[key], "name", e.Name, e.Kind+"Code", e.Name)
 		} else {
 			w.leaf("bpmn:"+e.Kind, "id", refs[key], "name", e.Name)
 		}
@@ -590,9 +612,12 @@ func (m *Model) writeInside(w *writer, parent string, refs map[string]string) {
 
 func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	pairs := []string{"id", n.ID, "name", n.Name, "attachedToRef", n.AttachedTo, "default", n.Default, "calledElement", n.Calls}
-	if n.KeepsRunning {
+	if n.KeepsRunning && n.Type == "startEvent" {
+		pairs = append(pairs, "isInterrupting", "false")
+	} else if n.KeepsRunning {
 		pairs = append(pairs, "cancelActivity", "false")
 	}
+	pairs = append(pairs, "triggeredByEvent", yes(n.ByEvent), "isForCompensation", yes(n.Undoes))
 	if n.Type == "scriptTask" {
 		pairs = append(pairs, "scriptFormat", "javascript")
 	}
@@ -603,7 +628,11 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	if n.Type == "sendTask" || n.Type == "receiveTask" {
 		pairs = append(pairs, "messageRef", ref)
 	}
-	w.begin("bpmn:"+n.Type, pairs...)
+	name := n.Type
+	if n.Transaction {
+		name = "transaction"
+	}
+	w.begin("bpmn:"+name, pairs...)
 	writeOurs(w, n)
 	for _, f := range m.in[n.ID] {
 		w.text("bpmn:incoming", f.ID)
@@ -611,7 +640,11 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	for _, f := range m.out[n.ID] {
 		w.text("bpmn:outgoing", f.ID)
 	}
-	if l := n.Loop; l != nil {
+	if l := n.Loop; l != nil && l.repeats() {
+		w.begin("bpmn:standardLoopCharacteristics", "testBefore", yes(l.First), "loopMaximum", count(l.Most))
+		w.text("bpmn:loopCondition", l.While)
+		w.end()
+	} else if l != nil {
 		w.begin("bpmn:multiInstanceLoopCharacteristics", "isSequential", yes(l.Sequential))
 		w.text("bpmn:completionCondition", l.Until)
 		w.end()
@@ -629,8 +662,16 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 			w.text("bpmn:timeDuration", e.After)
 			w.text("bpmn:timeCycle", e.Every)
 			w.end()
-		case kindTerminate:
+		case kindTerminate, kindCancel:
 			w.leaf(name)
+		case kindCompensate:
+			w.leaf(name, "activityRef", e.Name)
+		case kindLink:
+			w.leaf(name, "name", e.Name)
+		case kindCondition:
+			w.begin(name)
+			w.text("bpmn:condition", e.When)
+			w.end()
 		default:
 			w.leaf(name, e.Kind+"Ref", ref)
 		}
@@ -640,7 +681,7 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 
 func writeOurs(w *writer, n *Node) {
 	key := n.Event != nil && n.Event.Key != ""
-	if len(n.Inputs)+len(n.Outputs)+len(n.Fields) == 0 && n.Call == nil && n.Send == nil && n.Task == nil && n.Loop == nil && !key {
+	if len(n.Inputs)+len(n.Outputs)+len(n.Fields)+len(n.Rules) == 0 && n.Call == nil && n.Send == nil && n.Task == nil && n.Loop == nil && !key {
 		return
 	}
 	w.begin("bpmn:extensionElements")
@@ -673,6 +714,13 @@ func writeOurs(w *writer, n *Node) {
 	}
 	for _, v := range n.Outputs {
 		w.leaf("nexus:output", "name", v.Name, "value", v.Value)
+	}
+	for _, u := range n.Rules {
+		w.begin("nexus:rule", "when", u.When)
+		for _, v := range u.Set {
+			w.leaf("nexus:set", "name", v.Name, "value", v.Value)
+		}
+		w.end()
 	}
 	if l := n.Loop; l != nil {
 		w.leaf("nexus:loop", "over", l.Over, "item", l.Item, "collect", l.Collect, "into", l.Into)
