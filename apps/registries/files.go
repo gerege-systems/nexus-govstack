@@ -19,12 +19,15 @@ const maxFile = 10 << 20
 func fileAbout(id int64) string { return "file:" + strconv.FormatInt(id, 10) }
 
 // sender is who a file belongs to until a record has it: the system, or the
-// person who is there with it.
+// person who is there with it, by their own token or as one of its staff.
 func (g *registries) sender(u *use) string {
-	if u.person == "" {
-		return u.actor
+	switch {
+	case u.person != "":
+		return u.actor + "/" + hex.EncodeToString(g.ownerPrint(u.person))
+	case u.staff:
+		return u.actor + "/" + hex.EncodeToString(g.ownerPrint(prefixStaff+strings.ToLower(u.reader)))
 	}
-	return u.actor + "/" + hex.EncodeToString(g.ownerPrint(u.person))
+	return u.actor
 }
 
 // upload keeps a file until a record has it. It belongs to whoever sent it

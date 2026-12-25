@@ -94,7 +94,7 @@ GovStack publishes API tests for some blocks. CI runs them unchanged, and
 | Messaging | 33 of 33 scenarios | The six required functions work: [apps/messaging](../apps/messaging/README.en.md), [requirement by requirement](#messaging) |
 | Consent | 4 of 4 scenarios | The required functions work, one point is open: [apps/consent](../apps/consent/README.en.md), [requirement by requirement](#consent) |
 | E-Signature | None published | PDFs and hashes are signed with the e-ID application, and checked. One-time keys in a hardware module are not here: [apps/esignature](../apps/esignature/README.en.md), [requirement by requirement](#e-signature) |
-| Registries | 48 of 57 scenarios | Databases, versions, rights, history and exchange work. Roles and groups of people are not there: [apps/registries](../apps/registries/README.en.md), [requirement by requirement, and why nine do not pass](#registries) |
+| Registries | 48 of 57 scenarios | Databases, versions, rights, relations, history and exchange work. Storage is always PostgreSQL: [apps/registries](../apps/registries/README.en.md), [requirement by requirement, and why nine do not pass](#registries) |
 | Workflow | 6 of 18 scenarios | Processes are drawn in BPMN and run, with people, other systems, messages and timers. Some of BPMN's rarer elements are not there: [apps/workflow](../apps/workflow/README.en.md), [requirement by requirement, and why twelve cannot pass](#workflow) |
 | Registration | 43 of 49 scenarios | Services are put together without code, applied for on a portal, processed, and end in a certificate that can be checked: [apps/registration](../apps/registration/README.en.md), [requirement by requirement, and why six do not pass](#registration) |
 
@@ -231,17 +231,17 @@ Not met, or not whole:
 
 The requirements of the
 [Digital Registries specification](https://github.com/GovStackWorkingGroup/bb-digital-registries/blob/main/spec/6-functional-requirements.md), and what shows each. The tests are in
-`apps/registries/registries_test.go`. "The page" is the analysts' page of the block, tried
-in a browser with a script that CI does not run.
+`apps/registries`. "The page" is the analysts' page of the block, tried with a script that CI does
+not run.
 
 | Requirement | State | Evidence |
 | --- | --- | --- |
 | DRS-1 Create a registry: name, code, schema, metadata, life cycle | Partly | `TestGovStacksDatabaseAPI`, `TestStatisticsDocumentAndRetention`. Storage is always PostgreSQL: there is no choice of row, column or document store |
-| DRS-2 Several databases, linked by fields; click from a record to the linked ones | Partly | `TestLinksHold`. The page. No graph of many-to-many edges with properties |
+| DRS-2 Several databases, linked by fields; click from a record to the linked ones | Met | `TestLinksHold`, `TestRelationsAreFollowed`, `TestRelationsShowWhatIsGranted`. The page. Many-to-many lines are records of a database of their own, with its fields |
 | DRS-3 Field types, also lists, groups, files, catalogues | Met | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`, `TestFiles` |
 | DRS-4 Publish, versions, old versions on the same data, what a change breaks | Met | `TestASchemaGrows` |
-| DRS-5, 31 An API for every database: hide, delete, copy, limit its services | Partly | `TestACallerSeesOnlyWhatWasGranted`. Several records are created or changed at once, but deleted one by one |
-| DRS-6 Rights by service, record and field, with conditions | Partly | `TestACallerSeesOnlyWhatWasGranted`, `TestAPersonSeesTheirOwn`. See below |
+| DRS-5, 31 An API for every database: hide, delete, copy, limit its services | Met | `TestACallerSeesOnlyWhatWasGranted`, `TestManyAreDeletedOrNone` |
+| DRS-6 Rights by service, record and field, with conditions | Partly | `TestACallerSeesOnlyWhatWasGranted`, `TestAPersonSeesTheirOwn`, `TestARoleIsGivenForManyDatabases`, `TestStaffHaveTheirOwnRights`, `TestMembersOfTheWorkspace`, `TestSomebodyActsForAnother`, `TestAConsentIsCheckedEachTime`. See below |
 | DRS-7 Everything logged, searchable and chained | Met | `TestTheLogIsAChain` |
 | DRS-8, 35, 37 Who has read a person's data, for that person too | Met | `TestAPersonSeesTheirOwn` |
 | DRS-9 Views of a database, also as open data (optional) | Met | `TestACallerSeesOnlyWhatWasGranted` |
@@ -250,23 +250,23 @@ in a browser with a script that CI does not run.
 | DRS-13, 14 Mark personal data and whose it is (optional) | Met | `TestAPersonSeesTheirOwn` |
 | DRS-15, 18 Secret fields, encrypted with the database's own key | Met | `TestSecretsAreForTheKey` |
 | DRS-16, 21 See the schema, the records, documents, changes and readers | Met | `TestTheLogIsAChain`, `TestFiles`. The page |
-| DRS-17 Properties of a field, and triggers | Partly | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`. JavaScript in triggers is not run |
+| DRS-17 Properties of a field, and triggers | Met | `TestARecordIsWrittenAndFound`, `TestWhatIsWrongIsRefused`, `TestATriggerRunsAScript`. A block runs JavaScript only when it is set up to |
 | DRS-19 Exchange between databases and with other systems | Met | `TestAutomations` |
 | DRS-20 Templates of schemas (optional) | Partly | `TestASchemaGrows`. A schema is copied or imported. There is no marketplace |
 | DRS-22, 23 Edit in the grid or the record; search, filter, order | Met | `TestAListIsSearched`. The page |
 | DRS-24, 25 Import and export | Met | `TestImportAndExport`. Spreadsheets are XLSX, not the old XLS |
-| DRS-27 Share a record by a link | Partly | `TestSharedLinks`. Chosen fields, for a time. See below |
+| DRS-27 Share a record by a link | Met | `TestSharedLinks`, `TestSharedLinksForSome`. By a secure address, and not by e-mail: the specification wants one of the two. The page can only be looked at, so what has a watermark is the page |
 | DRS-28, 29, 30, 32 Make, publish and read databases by API | Met | `TestGovStacksDatabaseAPI`, `TestASchemaGrows` |
 | DRS-33 Create, read, update, delete, search by open API | Met | `TestARecordIsWrittenAndFound`, `TestAListIsSearched` |
 | DRS-34 A description of every API, with fields and examples | Met | `TestStatisticsDocumentAndRetention`, `TestTheOpenAPIDocumentIsTheRoutes` |
 
 Not met:
 
-- 6: a right is a key's, everybody's who signed in, or anyone's. Roles, groups of people, single
-  people with rights at the block, somebody acting for another (a guardian) and templates of rights
-  are not there. A consent's number is kept, and not checked at the Consent block.
-- 27: links that ask for a consent or a role, sending by email, QR codes and watermarks.
-- 5: deleting many records in one request.
+- 1: a choice of row, column or document store. Every database is kept in PostgreSQL, as documents
+  that are indexed whole.
+- 6: managing a database is the right of a key or of the block's administrators. A person or a group
+  can be given its records, and not the database itself.
+- 20: a marketplace of schemas, which is optional.
 
 Nine of GovStack's scenarios do not pass:
 

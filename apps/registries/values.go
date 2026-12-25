@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -481,9 +482,11 @@ type TriggerCondition struct {
 }
 
 // TriggerAction sets a field: to a text with other values in it (set-value), or
-// to what it has with something before or after, or in other letters.
+// to what it has with something before or after, or in other letters, or to what
+// a script returns.
 type TriggerAction struct {
-	Type    string `json:"type"`
+	Type string `json:"type"`
+	// Value is a text, or for javascript the body of a function (value, record).
 	Value   string `json:"value,omitempty"`
 	FieldID int    `json:"field_id,omitempty"`
 }
@@ -547,8 +550,15 @@ func (t *Trigger) check(s *Schema, own at, f *Field) error {
 			if target.Type != "string" {
 				return fmt.Errorf("%s is for strings", a.Type)
 			}
+		case actionScript:
+			if strings.TrimSpace(a.Value) == "" {
+				return errors.New("value is the script")
+			}
+			if _, err := compile(a.Value); err != nil {
+				return err
+			}
 		default:
-			return fmt.Errorf("action %q is not one of set-value, prefix, suffix, upper, lower and trim", a.Type)
+			return fmt.Errorf("action %q is not one of set-value, prefix, suffix, upper, lower, trim and javascript", a.Type)
 		}
 	}
 	return nil
@@ -573,9 +583,11 @@ func filled(text string, most int, put func(name string) string) (string, bool) 
 
 // numbering gives a record the next number of its database, once.
 type numbering struct {
-	code string
-	next func() (int64, error)
-	mine string
+	code    string
+	root    *Field // the record with what is a secret by now
+	scripts *scripting
+	next    func() (int64, error)
+	mine    string
 }
 
 func (n *numbering) index() (string, error) {
@@ -589,11 +601,33 @@ func (n *numbering) index() (string, error) {
 	return n.mine, nil
 }
 
+// secret reports whether a field is one by now, also when the version that a
+// record is written by does not say so.
+func (n *numbering) secret(id int) bool {
+	p, ok := (&Schema{Properties: n.root.Properties}).byID()[id]
+	return !ok || p.Secret
+}
+
+// tells reports whether a trigger would tell something of what became a secret
+// by whether it runs. The version that made it one has no such trigger.
+func (t *Trigger) tells(s *Schema, f *Field, n *numbering) bool {
+	if !slices.ContainsFunc(t.Actions, func(a TriggerAction) bool { return !n.secret(cmp.Or(a.FieldID, f.ID)) }) {
+		return false // it only changes secrets
+	}
+	return slices.ContainsFunc(t.Conditions, func(c TriggerCondition) bool {
+		of := f
+		if c.Field != "" {
+			_, of = s.find(c.Field)
+		}
+		return of != nil && n.secret(of.ID)
+	})
+}
+
 // trigger runs what the schema says is done to a record that is written.
 func (s *Schema) trigger(record doc, n *numbering) error {
 	return s.walk(func(a at, f *Field) error {
 		for _, t := range f.Triggers {
-			if !t.holds(s, a, f, record) {
+			if t.tells(s, f, n) || !t.holds(s, a, f, record) {
 				continue
 			}
 			for _, act := range t.Actions {
@@ -605,6 +639,22 @@ func (s *Schema) trigger(record doc, n *numbering) error {
 				now := value(record, where.ids)
 				if isSealed(now) {
 					continue // it was done when the secret was written
+				}
+				if act.Type == actionScript {
+					shown := now
+					if n.secret(target.ID) {
+						shown = nil
+					}
+					v, there, err := n.scripts.run(act.Value, where.name(), shown, plainRecord(n.root, record))
+					if err == nil && there {
+						if v, err = target.parse(v, where.name()); err == nil {
+							put(record, where.ids, v)
+						}
+					}
+					if err != nil {
+						return err
+					}
+					continue
 				}
 				v, err := act.do(s, target, now, record, n)
 				if err != nil {
@@ -677,8 +727,11 @@ func (a TriggerAction) do(s *Schema, target *Field, now any, record doc, n *numb
 		case tokenDate:
 			return time.Now().Format(time.DateOnly)
 		default:
-			from, _ := s.find(name)
-			return text(value(record, from.ids))
+			at, from := s.find(name)
+			if n.secret(from.ID) && !n.secret(target.ID) {
+				return ""
+			}
+			return text(value(record, at.ids))
 		}
 	})
 	if failed != nil {
