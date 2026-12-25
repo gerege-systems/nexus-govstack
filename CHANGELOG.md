@@ -5,6 +5,11 @@
 Платформыг ажиллуулдаг, API-г нь дууддаг хүнд мэдрэгдэх өөрчлөлтүүд. Хувилбарын дугаар
 [semantic versioning](https://semver.org)-ийг дагана.
 
+## [Unreleased]
+
+- Workflow BPMN-ийн илүү олон элементийг ажиллуулна: business rule task, event sub-process, transaction,
+  compensation, нөхцөлөөр давтах, мөн conditional, link, escalation үйл явдал.
+
 ## [0.1.0] - 2026-12-25
 
 Apache 2.0 лицензтэй анхны нээлттэй эхийн хувилбар.

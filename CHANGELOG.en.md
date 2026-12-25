@@ -5,6 +5,11 @@
 What changes for people who run the platform or call its API. Versions follow
 [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+- Workflow runs more of BPMN: business rule tasks, event sub-processes, transactions, compensation,
+  loops by a condition, and the events conditional, link and escalation.
+
 ## [0.1.0] - 2026-12-25
 
 The first open source version, under Apache 2.0.

@@ -287,7 +287,7 @@ in a browser by a script run by hand and not in CI.
 | --- | --- | --- |
 | 6.1 Design processes in a user interface, and get BPMN from the diagram | Met | `TestAModelComesBackFromBPMN`. The page |
 | 6.1 Flow objects, data, connecting objects, swimlanes and artifacts | Met | `TestAModelComesBackFromBPMN`, `TestOtherToolsFiles`. Data, lanes, message flows and artifacts are drawn and change nothing in what runs, as in BPMN |
-| 6.1 Extended elements (recommended) | Partly | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestWhatCannotBeRunIsRefused`. See below |
+| 6.1 Extended elements (recommended) | Partly | `TestAReminderDoesNotEndTheTask`, `TestLoops`, `TestALoopGoesOnAsLongAsItsConditionHolds`, `TestTheFirstRuleThatHoldsDecides`, `TestAnEventSubProcessEndsWhatIsAroundIt`, `TestAConditionComesWhenAValueMakesItTrue`, `TestAnEscalationTellsWhatIsAround`, `TestWhatWasDoneIsUndoneBackwards`, `TestATransactionThatIsCancelledUndoesWhatItDid`, `TestALinkGoesOnWhereItIsCaught`, `TestAWithdrawnApplicationIsPaidBack`, `TestWhatCannotBeRunIsRefused`. See below |
 | 6.1 Gateways: exclusive, event-based, inclusive, parallel (recommended) | Met | `TestGateways`, `TestAnInclusiveJoinWaitsForWhatCanStillCome`, `TestAnEventGatewayTakesTheFirst` |
 | 6.1 Any program as a step, and scripts | Met | `TestACallIsMadeOnceAndTriedAgain`, `TestAProcessThatNeverWaitsIsStopped`. Programs are called over HTTPS, scripts are JavaScript |
 | 6.1 Embedded sub-processes that see the parent's data | Met | `TestSubProcessesSeeTheirParent` |
@@ -305,9 +305,15 @@ in a browser by a script run by hand and not in CI.
 | 5.1.2 A log with time, user and affiliation | Met | `TestNothingPersonalIsKeptAsItIs`, `TestSystemsSeeOnlyWhatIsTheirs` |
 | 5.1.4 Several copies do nothing twice | Met | `TestTimersAreOnTimeAndOnce`, `TestAStartThatIsRepeatedStartsOnce`. A call can be repeated when a copy dies in the middle of it, with the same `Idempotency-Key` |
 
-Not met: of BPMN's extended elements, business rule tasks, event sub-processes, ad-hoc sub-processes,
-transactions and compensation, complex gateways, standard loops, and the events conditional, link and
-escalation. All of them are recommended. A file that has one is refused by name.
+Not met: of BPMN's extended elements, ad-hoc sub-processes, complex gateways, events of several kinds,
+and a process that starts by a condition. All of them are recommended. A file that has one of the first
+three is refused by name, and one with the last cannot be published. An escalation does not go to the
+process that called this one, a compensation is always waited for, and a process that was called is
+undone only by what its call activity is given for that. Rules are the block's own and not DMN.
+
+Business rule tasks, event sub-processes, transactions, compensation, standard loops, and the
+events conditional, link and escalation were added after the walk through the page. On the page they were tried by a script
+that presses its buttons without a browser (jsdom), and not yet in one.
 
 Twelve of GovStack's 18 scenarios cannot pass, whatever answers them:
 
