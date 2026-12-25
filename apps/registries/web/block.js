@@ -12,6 +12,7 @@ let permissions = [];
 const show = (...what) => $('view').replaceChildren(...what);
 
 const states = { draft: 'ноорог', published: 'нийтэлсэн', archived: 'архивласан' };
+const state = (d) => h('span', { className: d.state === 'published' ? 'pill good' : 'pill' }, states[d.state]);
 
 async function databases() {
   const { databases: all } = await api('/v1/databases');
@@ -29,7 +30,7 @@ async function databases() {
         cells(
           button(d.name, () => open(d.code), 'link'),
           d.code,
-          states[d.state],
+          state(d),
           d.institution,
           when(d.modifiedAt),
         ),
@@ -79,7 +80,7 @@ async function open(code, tab, of) {
   const view = h('div', { className: 'tab' });
   show(
     button('Бүх бүртгэл', databases, 'link'),
-    h('h2', {}, d.name, ' ', h('small', {}, `${d.code} · ${states[d.state]}${d.versions.length ? ` · ${d.versions[0].version}` : ''}`)),
+    h('h2', {}, d.name, ' ', h('small', {}, `${d.code}${d.versions.length ? ` · ${d.versions[0].version}` : ''} `, state(d))),
     h(
       'nav',
       { className: 'tabs', 'aria-label': 'Бүртгэлийн хэсэг' },
