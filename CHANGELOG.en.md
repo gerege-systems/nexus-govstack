@@ -10,6 +10,8 @@ What changes for people who run the platform or call its API. Versions follow
 - The Identity block is a single sign-on now: a browser in which somebody has signed in by phone is not asked again
   by the next service for eight hours, and `/oidc/logout` ends that. Software such as GitLab and Nextcloud connects
   with a `clientSecret`. One migration.
+- The Identity block signs people in with the same page as the platform: e-ID Mongolia's button and dialog, the register
+  number, and the application on the same phone. A platform that signs people in only there goes straight to it.
 - The platform itself can sign people in through the Identity block: `SSO_CLIENT_ISSUER`, `SSO_CLIENT_ID`,
   `SSO_CLIENT_SECRET`, `SSO_CLIENT_EID=true`. Accounts opened by e-ID, and what they may do, stay. Should the block
   be down, `SSO_CLIENT_LOCAL_LOGIN=true` opens the platform's own sign-in again.

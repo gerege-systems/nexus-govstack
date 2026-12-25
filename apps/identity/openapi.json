@@ -1015,18 +1015,8 @@
         "tags": [
           "authorize"
         ],
-        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "description": "For the page, with its cookie. No key is needed.",
         "security": [],
-        "parameters": [
-          {
-            "name": "X-XSRF-TOKEN",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1047,6 +1037,14 @@
                   "wallet": {
                     "type": "boolean",
                     "description": "A code for a GovStack wallet"
+                  },
+                  "national_id": {
+                    "type": "string",
+                    "description": "individualId, from e-ID Mongolia's dialog"
+                  },
+                  "callbackUrl": {
+                    "type": "string",
+                    "description": "Not empty when the page is open on a phone, to approve on the same one"
                   }
                 }
               }
@@ -1080,6 +1078,38 @@
                     },
                     "goto": {
                       "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "COMPLETE",
+                        "EXPIRED",
+                        "REFUSED"
+                      ],
+                      "description": "status, as e-ID Mongolia's dialog names it"
+                    },
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "verification_code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "device_link_url": {
+                      "type": "string",
+                      "description": "What the QR code says"
+                    },
+                    "qr_refresh": {
+                      "type": "boolean",
+                      "description": "The code changes every second: see /authorize/qr"
+                    },
+                    "device_link": {
+                      "type": "string",
+                      "description": "Opens the application on the same phone"
                     }
                   }
                 }
@@ -1095,18 +1125,8 @@
         "tags": [
           "authorize"
         ],
-        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "description": "For the page, with its cookie. No key is needed.",
         "security": [],
-        "parameters": [
-          {
-            "name": "X-XSRF-TOKEN",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1118,6 +1138,9 @@
                 ],
                 "properties": {
                   "transactionId": {
+                    "type": "string"
+                  },
+                  "session_id": {
                     "type": "string"
                   }
                 }
@@ -1152,8 +1175,262 @@
                     },
                     "goto": {
                       "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "COMPLETE",
+                        "EXPIRED",
+                        "REFUSED"
+                      ],
+                      "description": "status, as e-ID Mongolia's dialog names it"
+                    },
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "verification_code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "device_link_url": {
+                      "type": "string",
+                      "description": "What the QR code says"
+                    },
+                    "qr_refresh": {
+                      "type": "boolean",
+                      "description": "The code changes every second: see /authorize/qr"
+                    },
+                    "device_link": {
+                      "type": "string",
+                      "description": "Opens the application on the same phone"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authorize/qr": {
+      "post": {
+        "summary": "What the QR code says this second",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page, with its cookie. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "waiting",
+                        "consent",
+                        "refused",
+                        "expired",
+                        "done"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "qr": {
+                      "type": "string"
+                    },
+                    "goto": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "COMPLETE",
+                        "EXPIRED",
+                        "REFUSED"
+                      ],
+                      "description": "status, as e-ID Mongolia's dialog names it"
+                    },
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "verification_code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "device_link_url": {
+                      "type": "string",
+                      "description": "What the QR code says"
+                    },
+                    "qr_refresh": {
+                      "type": "boolean",
+                      "description": "The code changes every second: see /authorize/qr"
+                    },
+                    "device_link": {
+                      "type": "string",
+                      "description": "Opens the application on the same phone"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/authorize/return": {
+      "post": {
+        "summary": "Take the proof that the application came back with",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page, with its cookie. No key is needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "session": {
+                    "type": "string"
+                  },
+                  "proof": {
+                    "type": "string",
+                    "description": "userChallengeVerifier of the return address"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Taken, when it is this sign-in's"
+          }
+        }
+      }
+    },
+    "/authorize/continue": {
+      "get": {
+        "summary": "The page of a sign-in that this browser has begun",
+        "tags": [
+          "authorize"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "transaction",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It is over, or another browser's",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/eid/callback": {
+      "get": {
+        "summary": "Where the e-ID application comes back to on the same phone",
+        "tags": [
+          "authorize"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userChallengeVerifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page that goes on with the sign-in",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1167,18 +1444,8 @@
         "tags": [
           "authorize"
         ],
-        "description": "For the page, with its cookie and the X-XSRF-TOKEN header. No key is needed.",
+        "description": "For the page, with its cookie. No key is needed.",
         "security": [],
-        "parameters": [
-          {
-            "name": "X-XSRF-TOKEN",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1234,6 +1501,38 @@
                     },
                     "goto": {
                       "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "COMPLETE",
+                        "EXPIRED",
+                        "REFUSED"
+                      ],
+                      "description": "status, as e-ID Mongolia's dialog names it"
+                    },
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "verification_code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "device_link_url": {
+                      "type": "string",
+                      "description": "What the QR code says"
+                    },
+                    "qr_refresh": {
+                      "type": "boolean",
+                      "description": "The code changes every second: see /authorize/qr"
+                    },
+                    "device_link": {
+                      "type": "string",
+                      "description": "Opens the application on the same phone"
                     }
                   }
                 }

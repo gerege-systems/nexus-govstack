@@ -1,9 +1,8 @@
-/* Every colour of the page is here, once for light and once for dark: one blue,
-   one yellow, neutral words. The two panels that overlap are the mark, and the
-   idea of the page: the same code on two devices. */
+/* The platform's sign-in, at the address where everybody signs in: blue on the
+   left with the rings, the button on the right. Every colour is here, once for
+   light and once for dark. */
 :root {
   color-scheme: light dark;
-  --page: #f6f7f9;
   --card: #fff;
   --ink: #17181c;
   --muted: #585c66;
@@ -15,18 +14,13 @@
   --brand-strong: #0838bd;
   --on-brand: #fff;
   --panel: #0a43e0;
-  --ring: #134ce8;
   --on-panel: #fff;
   --panel-muted: #dbe5ff;
   --accent: #ffc21a;
   --danger: #b3261e;
-  --shadow: 0 1.5rem 3rem -1.5rem rgb(23 24 28 / 35%);
-  /* One corner is square, as on a map pin. */
-  --round: 1.25rem 1.25rem 1.25rem 0.25rem;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #111214;
     --card: #1b1c20;
     --ink: #f2f3f5;
     --muted: #a9adb8;
@@ -37,7 +31,6 @@
     --brand: #2f62f5;
     --brand-strong: #2857e0;
     --danger: #ff9a90;
-    --shadow: 0 1.5rem 3rem -1.5rem rgb(0 0 0 / 70%);
   }
 }
 * {
@@ -47,17 +40,17 @@
   display: none !important;
 }
 body {
-  min-height: 100vh;
   margin: 0;
   font:
-    1rem/1.5 system-ui,
+    1rem/1.5 'Fira Sans',
+    system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
-    'Noto Sans',
     sans-serif;
   color: var(--ink);
-  background: var(--page);
+  background: var(--card);
+  -webkit-font-smoothing: antialiased;
 }
 h1,
 h2,
@@ -71,118 +64,118 @@ ol,
 ul {
   list-style: none;
 }
+h1,
+h2,
+.here,
+.client {
+  font-family: Montserrat, system-ui, sans-serif;
+  font-weight: 800;
+}
 :focus-visible {
   outline: 3px solid var(--link);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 h1:focus {
   outline: none;
 }
 
-/* Only at a developer's own computer. */
-.local {
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  text-align: center;
-  background: light-dark(#fff4d6, #2e2816);
-}
-
-header {
+main {
   display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 54rem;
-  min-height: 4.25rem;
-  margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.who {
+  padding: 1.5rem;
+  color: var(--on-panel);
+  background: var(--panel) url('rings.svg') right -8rem bottom / auto 110% no-repeat;
 }
 .here {
   display: flex;
-  gap: 0.625rem;
+  gap: 0.75rem;
   align-items: center;
-  min-width: 0;
-  font-weight: 650;
-  overflow-wrap: anywhere;
+  font-size: 1.25rem;
 }
+/* One corner is square, as on a map pin. */
 .mark {
   flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.5rem;
+  background: var(--on-panel);
+  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
 }
 .mark-back {
-  fill: var(--link);
+  fill: var(--panel);
 }
 .mark-both {
   fill: var(--accent);
 }
 .mark-front {
   fill: none;
-  stroke: var(--link);
+  stroke: var(--panel);
   stroke-width: 2;
 }
-#language {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  color: var(--link);
-  border-radius: 0.75rem;
+.service {
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
 }
-
-/* Who asks, and what to do. */
-.pair {
-  padding: 0 0.75rem 1.5rem;
-}
-.who {
-  padding: 1.25rem 1.25rem 3.25rem;
-  color: var(--on-panel);
-  background-color: var(--panel);
-  background-image: radial-gradient(circle at 100% 0, transparent 7rem, var(--ring) 7.05rem, var(--ring) 9.5rem, transparent 9.55rem);
-  border-radius: var(--round);
+.client {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
 .do {
   position: relative;
-  margin-top: -2rem;
-  padding: 1.5rem 1.25rem;
-  background: var(--card);
-  border-radius: var(--round);
-  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem;
 }
-.eyebrow,
-.host,
-.who small {
-  color: var(--panel-muted);
+h1 {
+  padding-right: 4.5rem;
+  font-size: 2.25rem;
+  line-height: 1.11;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
-.eyebrow,
-.host {
-  font-size: 0.9375rem;
+#language {
+  position: absolute;
+  top: 2.25rem;
+  right: 1.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-decoration: none;
 }
-.client {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
+#language:hover {
+  color: var(--ink);
 }
-.host {
+.local {
+  margin-bottom: 1.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background: light-dark(#fff4d6, #2e2816);
+  border-radius: 0.75rem;
+}
+.local ~ #language {
+  position: static;
+  float: right;
+}
+.lead {
   margin-top: 0.25rem;
+  color: var(--muted);
+}
+.lead strong {
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
-.wants,
-.steps {
-  display: none;
-}
-.who h2 {
-  font-size: 1rem;
-  font-weight: 650;
-}
-.who .lead {
-  margin-top: 1rem;
-  color: var(--panel-muted);
+small {
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 .do h2 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.3;
+  margin-top: 2rem;
+  font-size: 1.125rem;
 }
 .how {
   margin-top: 1rem;
@@ -203,173 +196,78 @@ header {
   color: var(--link);
   content: counter(how);
 }
-h1 {
-  font-size: 1.625rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-.lead {
-  margin-top: 0.5rem;
-  color: var(--muted);
-}
-.lead strong {
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-small {
-  font-size: 0.875rem;
-  color: var(--muted);
-}
 
-/* Ways to sign in. */
-label {
-  display: block;
+/* e-ID's button brings a look of its own; here it is the page's main button, as
+   on the platform. Its dialog stays e-ID's. */
+#eid {
+  --eid-btn-h: 48px;
+
+  margin-top: 1.5rem;
 }
-input:not([type]),
-button {
-  width: 100%;
-  min-height: 3.25rem;
-  font: inherit;
+#eid .eidw-btn {
+  font-weight: 600;
+  background: var(--brand);
   border-radius: 0.75rem;
+  box-shadow: none;
 }
-input:not([type]) {
-  margin-top: 0.375rem;
-  padding: 0 1rem;
-  color: inherit;
-  background: var(--card);
-  border: 1.5px solid var(--line);
+#eid .eidw-btn:hover {
+  background: var(--brand-strong);
+  filter: none;
 }
-button {
-  display: flex;
-  gap: 0.625rem;
-  align-items: center;
-  justify-content: center;
+.do button:not([class^='eidw']) {
+  width: 100%;
+  min-height: 3rem;
   padding: 0.5rem 1rem;
-  font-weight: 650;
+  font: inherit;
+  font-weight: 600;
   color: var(--on-brand);
   cursor: pointer;
   background: var(--brand);
   border: 1.5px solid var(--brand);
+  border-radius: 0.75rem;
 }
-button:hover {
+.do button:not([class^='eidw']):hover {
   background: var(--brand-strong);
-  border-color: var(--brand-strong);
 }
-button.quiet,
-button.plain {
+.do button.quiet,
+.do button.plain {
   color: var(--link);
   background: transparent;
 }
-button.plain {
+.do button.plain {
   margin-top: 0.75rem;
   border-color: transparent;
 }
-button.quiet:hover,
-button.plain:hover {
+.do button.quiet:hover,
+.do button.plain:hover {
   background: var(--tint);
 }
-button:disabled {
+.do button:disabled {
   cursor: progress;
   opacity: 0.6;
-}
-.icon {
-  flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#by-scan,
-#push {
-  margin-top: 1.25rem;
-}
-#push button {
-  margin-top: 0.75rem;
-}
-.or {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin-top: 1.25rem;
-  color: var(--muted);
-}
-.or::before,
-.or::after {
-  flex: 1;
-  height: 1px;
-  content: '';
-  background: var(--hair);
-}
-
-/* Waiting for the phone. */
-#proof {
-  text-align: center;
-}
-#proof .lead {
-  text-align: start;
 }
 #qr {
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 1.25rem auto 0;
+  margin: 1.5rem auto 0;
   background: #fff;
   border: 1px solid var(--hair);
   border-radius: 1rem;
   image-rendering: pixelated;
 }
-#code-line {
-  display: grid;
-  gap: 0.125rem;
-  margin-top: 1.25rem;
-  padding: 0.875rem 1rem 1rem;
-  background: var(--tint);
-  border-radius: 1rem;
-}
-#code {
-  font-size: 2.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-}
 #status:not(:empty) {
   margin-top: 1rem;
 }
-[data-state='waiting'] #status {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: center;
-}
-/* The two panels of the mark come together until the codes have met. */
-[data-state='waiting'] #status::before {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-right: 0.75rem;
-  content: '';
-  background: var(--link);
-  border-radius: 0.25rem;
-  box-shadow: 0.75rem 0 0 -1px var(--accent);
-  animation: meet 1.6s ease-in-out infinite alternate;
-}
-@keyframes meet {
-  to {
-    box-shadow: 0 0 0 -1px var(--accent);
-  }
-}
-[data-state='trouble'] #status {
-  padding: 0.75rem 1rem;
-  color: var(--danger);
-  border: 1.5px solid currentcolor;
-  border-radius: 0.75rem;
-}
-#again {
+#again,
+.do form[action] {
   margin-top: 1rem;
+}
+.known {
+  margin-top: 1.25rem;
+}
+.known a {
+  color: var(--link);
 }
 
 /* What the service gets. */
@@ -409,89 +307,28 @@ button:disabled {
   gap: 0.75rem;
   margin-top: 1.25rem;
 }
-.safe {
-  margin-top: 1.5rem;
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
 
-@media (min-width: 56rem) {
-  header {
-    min-height: 5.25rem;
-    padding: 1.25rem 0;
-  }
-  .pair {
+@media (min-width: 64rem) {
+  main {
     display: grid;
-    grid-template-columns: 24rem 32rem;
-    justify-content: center;
-    max-width: 54rem;
-    margin: 0 auto;
-    padding: 1.5rem 0 3rem;
-    filter: drop-shadow(0 1rem 1.5rem rgb(0 0 0 / 14%));
+    grid-template-columns: 1fr 1fr;
   }
   .who {
-    display: flex;
-    flex-direction: column;
-    min-height: 31rem;
-    padding: 2.25rem 4rem 2.25rem 2.25rem;
-    background-image: radial-gradient(circle at 0 100%, transparent 11rem, var(--ring) 11.05rem, var(--ring) 15rem, transparent 15.05rem);
+    padding: 3.5rem 4rem;
+    background-position: right bottom;
+    background-size: auto 52%;
   }
-  .do {
-    margin: 0 0 0 -2rem;
-    box-shadow: none;
-    padding: 2.5rem;
+  .service {
+    max-width: 36rem;
+    margin-top: 14vh;
   }
   .client {
-    margin-top: 0.25rem;
-    font-size: 2rem;
+    font-size: 3rem;
   }
-  h1 {
-    font-size: 2rem;
-  }
-  .wants {
-    display: block;
-    margin-top: 1.75rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid rgb(255 255 255 / 20%);
-  }
-  .wants li {
-    display: flex;
-    gap: 0.75rem;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: 0.5rem;
-  }
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-    margin-top: auto;
-    padding-top: 2rem;
-    font-size: 0.875rem;
-    color: var(--panel-muted);
-  }
-  .steps li {
-    padding-top: 0.5rem;
-    border-top: 3px solid rgb(255 255 255 / 25%);
-  }
-  .steps [aria-current] {
-    font-weight: 650;
-    color: var(--on-panel);
-    border-color: var(--accent);
+  .do {
+    align-self: center;
   }
   .answer {
     grid-template-columns: 1fr 1fr;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-state='waiting'] #status::before {
-    box-shadow: 0.375rem 0 0 -1px var(--accent);
-    animation: none;
-  }
-}
-.known {
-  margin: 1.25rem 0 0.75rem;
-}
-.known a {
-  color: var(--link);
 }

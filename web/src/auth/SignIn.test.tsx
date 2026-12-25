@@ -37,6 +37,14 @@ describe('SignIn', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('goes straight to the provider that signs everybody in', async () => {
+    serve({ enabled: true, provider_name: 'sso.example.mn', start_url: '/api/v1/auth/sso/start', local_login: false });
+    const leave = vi.fn();
+    renderWith(<SignIn onSignedIn={() => undefined} next="/settings" leave={leave} />);
+    await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/api/v1/auth/sso/start?next=%2Fsettings'));
+    expect(screen.queryByRole('button', { name: /Нэвтрэх/ })).not.toBeInTheDocument();
+  });
+
   it('offers e-ID alone until an administrator turns the others on', async () => {
     serve({ eid_login: true, username_login: false, passkey_login: false });
     renderWith(<SignIn onSignedIn={() => undefined} />);

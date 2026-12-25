@@ -67,7 +67,10 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 ```
 
 - GovStack's endpoints answer 200 and name what was wrong in `errors`.
-- The person scans a QR code or types a number, approves on the phone, and then sees what the
+- The button and the dialog are e-ID Mongolia's own, the same as the platform's (`page/eid-login.js`). The person scans
+  a QR code, types a register number, or, on the phone itself, goes to the application and comes back to
+  `/auth/eid/callback`. The registration at eidmongolia.mn has to list this block's address for that; without it a
+  phone shows the QR code too. Then the person sees what the
   service asks for. What it marks as essential comes with the sign-in; the rest can be left out.
 - `sub` is the person as this relying party knows them. Services with the same `relyingPartyId`
   get the same one, others another, so two organisations cannot join their data by it.

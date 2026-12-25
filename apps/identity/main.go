@@ -103,7 +103,11 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r.Get("/", i.front)
 	r.Get("/authorize", i.authorize)
 	r.Get("/authorize/{file}", i.pageFile)
+	r.Get("/authorize/continue", i.continuePage)
+	r.Get(returnPath, i.returnPage)
 	r.Post("/authorize/start", i.startOnPage)
+	r.Post("/authorize/qr", i.qrOnPage)
+	r.Post("/authorize/return", i.returnOnPage)
 	r.Post("/authorize/status", i.statusOnPage)
 	r.Post("/authorize/consent", i.consentOnPage)
 	r.Post("/oauth/token", i.token)
@@ -166,9 +170,13 @@ func (i *identity) clean(ctx context.Context) error {
 // pageFile serves what the sign-in page is made of.
 func (i *identity) pageFile(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/authorize/")
-	if name != "page.js" && name != "page.css" {
+	if info, err := fs.Stat(page, "page/"+name); err != nil || info.IsDir() || strings.HasSuffix(name, ".html") {
 		blocksdk.Fail(w, http.StatusNotFound, "NOT_FOUND", "no such file")
 		return
+	}
+	if strings.HasSuffix(name, ".woff2") {
+		w.Header().Set("Content-Type", "font/woff2")
+		w.Header().Set("Cache-Control", "public, max-age=604800")
 	}
 	http.ServeFileFS(w, r, page, "page/"+name)
 }

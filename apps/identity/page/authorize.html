@@ -15,44 +15,74 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{{if .Front}}{{.T.front}}{{else if .Leaving}}{{.T.leave}}{{else if .Left}}{{.T.left}}{{else if .Wrong}}{{.T.wrong}}{{else}}{{.T.title}}{{with .Client}} · {{.}}{{end}}{{end}}</title>
+    <title>{{if .Front}}{{.T.front}}{{else if .Leaving}}{{.T.leave}}{{else if .Left}}{{.T.left}}{{else if .Wrong}}{{.T.wrong}}{{else if .Over}}{{.T.hOver}}{{else}}{{.T.title}}{{with .Client}} · {{.}}{{end}}{{end}}</title>
+    <link rel="stylesheet" href="/authorize/fonts.css" />
+    <link rel="stylesheet" href="/authorize/eid-login.css" id="eidw-css" />
     <link rel="stylesheet" href="/authorize/page.css" />
   </head>
   <body>
-    {{- if .Local}}
-    <p class="local">{{.T.local}}</p>
-    {{- end}}
-    <header>
-      <span class="here">{{template "mark"}} {{.Here}}</span>
-      <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}">{{.T.other}}</a>
-    </header>
-    {{- if or .Leaving .Left}}
-    <main class="pair">
+    <main
+      {{- if .Transaction}}
+      id="sign-in"
+      data-transaction="{{.Transaction}}"
+      data-h-consent="{{.T.consent}}"
+      data-h-wallet="{{.T.hWallet}}"
+      data-h-start="{{.T.start}}"
+      data-h-over="{{.T.hOver}}"
+      data-h-done="{{.T.hDone}}"
+      data-waiting="{{.T.jsWaiting}}"
+      data-over="{{.T.jsOver}}"
+      data-many="{{.T.jsMany}}"
+      data-broken="{{.T.jsBroken}}"
+      data-done="{{.T.jsDone}}"
+      data-button="{{.T.button}}"
+      {{- else if .Returning}}
+      id="returning"
+      {{- end}}
+    >
       <div class="who">
-        <h1>{{if .Leaving}}{{.T.leave}}{{else}}{{.T.left}}{{end}}</h1>
-        <p class="lead">{{if .Leaving}}{{.T.leaveWhy}}{{else}}{{.T.leftWhy}}{{end}}</p>
+        <p class="here">{{template "mark"}} {{.Here}}</p>
+        {{- if .Client}}
+        <div class="service">
+          <p>{{.T.asks}}</p>
+          <p class="client">{{.Client}}</p>
+          <p>{{.Host}}</p>
+        </div>
+        {{- else}}
+        <p class="client service">{{.T.motto}}</p>
+        {{- end}}
       </div>
       <div class="do">
-        {{- if .Leaving}}
-        {{template "leave" .}}
-        {{- else if .Back}}
-        <p><a href="{{.Back}}">{{.T.leftBack}}</a></p>
+        {{- if .Local}}
+        <p class="local">{{.T.local}}</p>
         {{- end}}
-        <p class="safe">{{.T.safe}}</p>
-      </div>
-    </main>
-    {{- else if or .Wrong .Front}}
-    <main class="pair">
-      <div class="who">
-        {{- if .Wrong}}
+        <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}"{{if or .Returning .Over}} hidden{{end}}>{{.T.other}}</a>
+        {{- if .Leaving}}
+        <h1>{{.T.leave}}</h1>
+        <p class="lead">{{.T.leaveWhy}}</p>
+        {{template "leave" .}}
+        {{- else if .Left}}
+        <h1>{{.T.left}}</h1>
+        <p class="lead">{{.T.leftWhy}}</p>
+        {{- if .Back}}
+        <p class="known"><a href="{{.Back}}">{{.T.leftBack}}</a></p>
+        {{- end}}
+        {{- else if .Wrong}}
         <h1>{{.T.wrong}}</h1>
         <p class="lead">{{.T.wrongWhy}}</p>
-        {{- else}}
+        {{- else if .Over}}
+        <h1>{{.T.hOver}}</h1>
+        <p class="lead">{{.T.jsOver}}</p>
+        {{- else if .Returning}}
+        <p id="wait" role="status">{{.T.wait}}</p>
+        <div id="elsewhere" role="alert" hidden>
+          <h1>{{.T.elsewhere}}</h1>
+          <p class="lead">{{.T.elsewhereWhy}}</p>
+        </div>
+        <noscript><p class="notice" role="alert">{{.T.script}}</p></noscript>
+        {{- else if .Front}}
         <h1>{{.T.front}}</h1>
         <p class="lead">{{.T.frontWhy}}</p>
-        {{- end}}
-      </div>
-      <div class="do">
         <h2>{{.T.how}}</h2>
         <ol class="how">
           <li>{{.T.how1}}</li>
@@ -63,92 +93,19 @@
         <p class="known">{{.T.known}}</p>
         {{template "leave" .}}
         {{- end}}
-        <p class="safe">{{.T.safe}}</p>
-      </div>
-    </main>
-    {{- else}}
-    <main
-      id="sign-in"
-      class="pair"
-      data-transaction="{{.Transaction}}"
-      data-step="1"
-      data-h-start="{{.T.start}}"
-      data-h-scan="{{.T.hScan}}"
-      data-h-wallet="{{.T.hWallet}}"
-      data-h-push="{{.T.hPush}}"
-      data-h-consent="{{.T.consent}}"
-      data-h-refused="{{.T.hRefused}}"
-      data-h-expired="{{.T.hExpired}}"
-      data-h-over="{{.T.hOver}}"
-      data-h-done="{{.T.hDone}}"
-      data-waiting="{{.T.jsWaiting}}"
-      data-refused="{{.T.jsRefused}}"
-      data-expired="{{.T.jsExpired}}"
-      data-over="{{.T.jsOver}}"
-      data-many="{{.T.jsMany}}"
-      data-broken="{{.T.jsBroken}}"
-      data-done="{{.T.jsDone}}"
-      data-again="{{.T.again}}"
-      data-other-way="{{.T.otherWay}}"
-      data-scan-other="{{.T.scanOther}}"
-    >
-      <div class="who">
-        <p class="eyebrow">{{.T.asks}}</p>
-        <p class="client">{{.Client}}</p>
-        <p class="host">{{.Host}}</p>
-        <div class="wants">
-          {{- if or .Essential .Voluntary}}
-          <h2>{{.T.wants}}</h2>
-          <ul>
-            {{- range .Essential}}
-            <li>{{index $.T .}} <small>{{$.T.must}}</small></li>
-            {{- end}} {{- range .Voluntary}}
-            <li>{{index $.T .}} <small>{{$.T.may}}</small></li>
-            {{- end}}
-          </ul>
-          {{- else}}
-          <p>{{.T.nothing}}</p>
-          {{- end}}
-        </div>
-        <ol class="steps">
-          <li aria-current="step">{{.T.step1}}</li>
-          <li>{{.T.step2}}</li>
-          <li>{{.T.step3}}</li>
-        </ol>
-      </div>
-      <div class="do">
+        {{- else}}
         <h1 id="heading" tabindex="-1">{{.T.start}}</h1>
         <noscript><p class="notice" role="alert">{{.T.script}}</p></noscript>
         <div id="ways"{{if .Known}} hidden{{end}}>
           <p class="lead">{{.T.lead}}</p>
-          <div id="by-scan">
-            <button id="scan" type="button">
-              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15M8.5 8.5h2.5V11H8.5zM13 13h2.5v2.5H13zM15.5 8.5v2.5H13M8.5 13v2.5H11" />
-              </svg>
-              <span id="scan-text">{{.T.scan}}</span>
-            </button>
-          </div>
-          <p class="or"><span>{{.T.or}}</span></p>
-          <form id="push">
-            <label for="number">{{.T.number}}</label>
-            <input id="number" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" required />
-            <button type="submit" class="quiet">{{.T.send}}</button>
-          </form>
+          <div id="eid"></div>
           {{- if .Wallet}}
           <button id="wallet" type="button" class="plain">{{.T.wallet}}</button>
           {{- end}}
         </div>
-        <div id="proof" hidden>
-          <p id="how" class="lead" hidden>{{.T.scanHow}}</p>
-          <p id="how-push" class="lead" hidden>{{.T.pushHow}}</p>
-          <img id="qr" alt="{{.T.qr}}" width="264" height="264" hidden />
-          <p id="code-line" hidden>
-            <span>{{.T.code}}</span> <strong id="code"></strong> <small>{{.T.compare}}</small>
-          </p>
-        </div>
+        <img id="qr" alt="{{.T.qr}}" width="264" height="264" hidden />
         <p id="status" role="status"></p>
-        <button id="again" type="button" class="quiet" hidden>{{.T.again}}</button>
+        <button id="again" type="button" class="quiet" hidden>{{.T.otherWay}}</button>
         <form id="consent" hidden>
           {{- if or .Essential .Voluntary}}
           <p class="lead"><strong>{{.Client}}</strong> {{.T.gets}}</p>
@@ -178,9 +135,13 @@
           <p class="known">{{.T.known}} <a href="{{.Other}}">{{.T.somebody}}</a></p>
           {{- end}}
         </form>
-        <p class="safe">{{.T.safe}}</p>
+        {{- end}}
       </div>
     </main>
+    {{- if .Transaction}}
+    <script src="/authorize/eid-login.js"></script>
+    {{- end}}
+    {{- if or .Transaction .Returning}}
     <script src="/authorize/page.js" type="module"></script>
     {{- end}}
   </body>

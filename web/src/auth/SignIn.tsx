@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { startAuthentication } from '@simplewebauthn/browser';
@@ -20,6 +20,8 @@ type Methods = {
   dev_login?: boolean;
 };
 
+const goTo = (url: string) => window.location.replace(url);
+
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
  * e-ID (e-ID Mongolia's own button: a QR code, or a registration number), and
@@ -27,7 +29,7 @@ type Methods = {
  * A passkey and the password are off until an administrator turns them on in
  * /admin; the card shows only what the server would accept.
  */
-export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; next?: string }) {
+export function SignIn({ onSignedIn, next = '/', leave = goTo }: { onSignedIn: () => void; next?: string; leave?: (url: string) => void }) {
   const t = useT();
   const setLang = useSetAtom(langAtom);
   const [error, setError] = useState('');
@@ -45,6 +47,13 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
   const passwordOn = local && !!methods.data?.username_login;
   const here = new URLSearchParams(window.location.search);
   const refused = here.get('sso_error');
+  const startURL = provider && `${provider}?${new URLSearchParams({ next, ...(here.get('again') ? { again: '1' } : {}) })}`;
+  // Where people sign in only at the provider, its page is the sign-in: a button
+  // here that leads to the same button there would be one press too many.
+  const onward = methods.data && !local && !refused ? startURL : undefined;
+  useEffect(() => {
+    if (onward) leave(onward);
+  }, [onward, leave]);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
@@ -96,6 +105,8 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
     });
   };
 
+  if (onward) return null;
+
   const field = 'w-full rounded-xl border border-line-strong bg-card px-3.5 py-3 outline-none focus:border-link focus:ring-1 focus:ring-link';
 
   return (
@@ -120,10 +131,7 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
 
         {provider && (
           <>
-            <a
-              href={`${provider}?${new URLSearchParams({ next, ...(here.get('again') ? { again: '1' } : {}) })}`}
-              className="mb-3 block w-full rounded-xl bg-primary px-4 py-3 text-center font-semibold text-white hover:bg-primary-strong"
-            >
+            <a href={startURL} className="mb-3 block w-full rounded-xl bg-primary px-4 py-3 text-center font-semibold text-white hover:bg-primary-strong">
               {t('signin.provider', { name: methods.data?.provider_name ?? '' })}
             </a>
             {refused && (

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/base64"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -217,8 +219,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieOf(hashed(id)), Value: browser, Path: "/authorize", MaxAge: int(transactionLife / time.Second),
 		HttpOnly: true, Secure: i.secure(), SameSite: http.SameSiteStrictMode})
-	host, _ := url.Parse(redirect) // checked when the client was registered
-	i.render(w, r, http.StatusOK, view{Known: s != nil, Transaction: id, Client: c.name, Host: host.Host, Essential: essential, Voluntary: voluntary, Wallet: i.walletLink != "", Signs: slices.Contains(asked, scopeSign), Registers: slices.Contains(asked, scopeRegisters)})
+	i.signInPage(w, r, t, id, s != nil)
 }
 
 // claims are what clients can get: what the provider says, and its number.
@@ -237,6 +238,7 @@ func cookieOf(hash []byte) string { return "identity-" + hex.EncodeToString(hash
 
 type view struct {
 	Wrong, Front, Local       bool
+	Returning, Over           bool       // from the application on the same phone
 	Leaving, Left, Known      bool       // the pages for signing out, and somebody who is signed in
 	Query                     url.Values // of the request to sign out, to be sent again
 	Back, Other               string
@@ -275,7 +277,7 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 	if v.Leaving || v.Front && v.Known {
 		action = "'self'"
 	}
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action "+action)
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action "+action)
 	w.WriteHeader(status)
 	_ = pageTemplate.Execute(w, v) // the browser went away
 }
@@ -303,8 +305,8 @@ func (i *identity) front(w http.ResponseWriter, r *http.Request) {
 	i.render(w, r, http.StatusOK, view{Front: true, Known: s != nil})
 }
 
-// onPage is the transaction a page asks about. The header keeps other sites
-// out, which cannot send it; the cookie is that of the browser where the page
+// onPage is the transaction a page asks about. The type of the body keeps other
+// sites out, which cannot send it without asking; the cookie is that of the browser where the page
 // was opened, so that one who has only the id gets nowhere.
 func (i *identity) onPage(w http.ResponseWriter, r *http.Request, id string) *transaction {
 	t, err := i.transactionBy(r.Context(), hashed(id))
@@ -312,13 +314,26 @@ func (i *identity) onPage(w http.ResponseWriter, r *http.Request, id string) *tr
 		blocksdk.Broken(w, r, err)
 		return nil
 	}
-	if t != nil && r.Header.Get(headerXSRF) != "" && t.browser != nil {
-		if c, err := r.Cookie(cookieOf(t.hash)); err == nil && subtle.ConstantTimeCompare(hashed(c.Value), t.browser) == 1 {
-			return t
-		}
+	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if t != nil && kind == "application/json" && t.openIn(r) {
+		return t
 	}
-	blocksdk.Fail(w, http.StatusNotFound, "OVER", "the sign-in is over; start again at the service")
+	blocksdk.Fail(w, http.StatusNotFound, "OVER", words(r)["jsOver"])
 	return nil
+}
+
+// openIn reports whether the page was opened in the browser that asks.
+func (t *transaction) openIn(r *http.Request) bool {
+	c, err := r.Cookie(cookieOf(t.hash))
+	return err == nil && t.browser != nil && subtle.ConstantTimeCompare(hashed(c.Value), t.browser) == 1
+}
+
+// words are the page's, for what e-ID's dialog shows as it is.
+func words(r *http.Request) map[string]string {
+	if strings.HasPrefix(r.Header.Get("Accept-Language"), "en") {
+		return texts["en"]
+	}
+	return texts["mn"]
 }
 
 type pageStatus struct {
@@ -326,13 +341,29 @@ type pageStatus struct {
 	Code   string `json:"code,omitempty"`
 	QR     string `json:"qr,omitempty"`
 	Goto   string `json:"goto,omitempty"`
+	// The same for e-ID Mongolia's dialog (page/eid-login.js), by its names.
+	State      string     `json:"state,omitempty"` // RUNNING, COMPLETE, EXPIRED, REFUSED
+	Session    string     `json:"session_id,omitempty"`
+	Verify     string     `json:"verification_code,omitempty"`
+	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
+	Link       string     `json:"device_link_url,omitempty"` // to scan
+	QRRefresh  bool       `json:"qr_refresh,omitempty"`      // it changes every second
+	DeviceLink string     `json:"device_link,omitempty"`     // to open on the same phone
 }
+
+var dialogStates = map[string]string{"waiting": "RUNNING", "consent": "COMPLETE", "done": "COMPLETE", "expired": "EXPIRED", "refused": "REFUSED"}
+
+// returnPath is where the e-ID application comes back to; eidmongolia.mn takes no other path.
+const returnPath = "/auth/eid/callback"
 
 func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		TransactionID string `json:"transactionId"`
 		IndividualID  string `json:"individualId"`
 		Wallet        bool   `json:"wallet"`
+		// What e-ID's dialog sends: the number, and an address when it is on a phone.
+		NationalID  string `json:"national_id"`
+		CallbackURL string `json:"callbackUrl"`
 	}
 	if !blocksdk.Read(w, r, &body) {
 		return
@@ -354,7 +385,11 @@ func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
 		i.answerPage(w, r, pageStatus{Status: "waiting"}, i.walletLink+code)
 		return
 	}
-	id, err := i.ask(r.Context(), request{transaction: t.hash, individual: body.IndividualID, text: t.client.name})
+	q := request{transaction: t.hash, individual: cmp.Or(body.IndividualID, body.NationalID), text: t.client.name}
+	if body.CallbackURL != "" {
+		q.callback = i.issuer + returnPath // whatever the page said
+	}
+	id, err := i.ask(r.Context(), q)
 	if err != nil {
 		i.notStarted(w, r, err)
 		return
@@ -364,12 +399,12 @@ func (i *identity) startOnPage(w http.ResponseWriter, r *http.Request) {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	i.showAttempt(w, r, t, a)
+	i.showAttempt(w, r, a)
 }
 
 func (i *identity) notStarted(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errAskedTooOften) || errors.Is(err, errTooManyTries) {
-		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", err.Error())
+		blocksdk.Fail(w, http.StatusTooManyRequests, "TOO_MANY", words(r)["jsMany"])
 		return
 	}
 	blocksdk.Broken(w, r, err)
@@ -385,12 +420,107 @@ func (i *identity) answerPage(w http.ResponseWriter, r *http.Request, s pageStat
 		code.Scale = 6
 		s.QR = "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
 	}
+	i.answerStatus(w, s)
+}
+
+func (i *identity) answerStatus(w http.ResponseWriter, s pageStatus) {
+	s.State = dialogStates[s.Status]
 	blocksdk.Answer(w, http.StatusOK, s)
+}
+
+// qrOnPage is what the QR code says this second. It asks the provider nothing.
+func (i *identity) qrOnPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TransactionID string `json:"transactionId"`
+		Session       string `json:"session_id"`
+	}
+	if !blocksdk.Read(w, r, &body) {
+		return
+	}
+	t := i.onPage(w, r, body.TransactionID)
+	if t == nil {
+		return
+	}
+	a, err := i.attemptBy(r.Context(), `transaction_hash = $1`, t.hash)
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	s := pageStatus{Status: "none"}
+	if a != nil && a.status == "waiting" && a.state != nil {
+		state, err := i.Open(a.state, "state:"+a.id)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		s.Status = "waiting"
+		s.Link, _ = i.provider.link(state) // a request to a phone has none
+	}
+	i.answerStatus(w, s)
+}
+
+// returnPage is what the e-ID application opens on the phone when the person has
+// approved there. Its script finds the sign-in that this browser began, gives
+// the proof to it, and goes on to continuePage.
+func (i *identity) returnPage(w http.ResponseWriter, r *http.Request) {
+	i.render(w, r, http.StatusOK, view{Returning: true})
+}
+
+func (i *identity) returnOnPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TransactionID string `json:"transactionId"`
+		Session       string `json:"session"`
+		Proof         string `json:"proof"`
+	}
+	if !blocksdk.Read(w, r, &body) {
+		return
+	}
+	t := i.onPage(w, r, body.TransactionID)
+	if t == nil {
+		return
+	}
+	a, err := i.attemptBy(r.Context(), `transaction_hash = $1 AND status = 'waiting' AND provider_state IS NOT NULL`, t.hash)
+	var state []byte
+	if err == nil && a != nil {
+		state, err = i.Open(a.state, "state:"+a.id)
+	}
+	if err == nil && state != nil {
+		if state = i.provider.returned(state, body.Session, body.Proof); state != nil {
+			_, err = i.DB().Exec(r.Context(), `UPDATE attempts SET provider_state = $2 WHERE id = $1 AND status = 'waiting'`, a.id, i.Seal(state, "state:"+a.id))
+		}
+	}
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// continuePage is the page of a sign-in that has begun, opened again.
+func (i *identity) continuePage(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("transaction")
+	t, err := i.transactionBy(r.Context(), hashed(id))
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	if t == nil || !t.openIn(r) {
+		i.render(w, r, http.StatusNotFound, view{Over: true})
+		return
+	}
+	i.signInPage(w, r, t, id, false)
+}
+
+func (i *identity) signInPage(w http.ResponseWriter, r *http.Request, t *transaction, id string, known bool) {
+	host, _ := url.Parse(t.redirect) // checked when the client was registered
+	i.render(w, r, http.StatusOK, view{Known: known, Transaction: id, Client: t.client.name, Host: host.Host, Essential: t.essential, Voluntary: t.voluntary,
+		Wallet: i.walletLink != "", Signs: slices.Contains(t.scopes, scopeSign), Registers: slices.Contains(t.scopes, scopeRegisters)})
 }
 
 func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		TransactionID string `json:"transactionId"`
+		Session       string `json:"session_id"`
 	}
 	if !blocksdk.Read(w, r, &body) {
 		return
@@ -404,7 +534,7 @@ func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 	if err == nil && done != nil {
 		var to string
 		if to, _, err = i.complete(r.Context(), t, done); err == nil {
-			blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: to})
+			i.answerStatus(w, pageStatus{Status: "done", Goto: to})
 			return
 		}
 	}
@@ -429,7 +559,7 @@ func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 				to, err = i.finish(r.Context(), t, a, claims)
 			}
 			if err == nil {
-				blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: to})
+				i.answerStatus(w, pageStatus{Status: "done", Goto: to})
 				return
 			}
 		}
@@ -438,15 +568,14 @@ func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		blocksdk.Broken(w, r, err)
 	case a == nil:
-		blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "none"})
+		i.answerStatus(w, pageStatus{Status: "none"})
 	default:
-		i.showAttempt(w, r, t, a)
+		i.showAttempt(w, r, a)
 	}
 }
 
-func (i *identity) showAttempt(w http.ResponseWriter, r *http.Request, t *transaction, a *attempt) {
-	s := pageStatus{Status: a.status, Code: a.code}
-	link := ""
+func (i *identity) showAttempt(w http.ResponseWriter, r *http.Request, a *attempt) {
+	s := pageStatus{Status: a.status, Code: a.code, Session: a.id, Verify: a.code, ExpiresAt: &a.expires}
 	switch a.status {
 	case "approved":
 		s = pageStatus{Status: "consent"}
@@ -470,9 +599,10 @@ func (i *identity) showAttempt(w http.ResponseWriter, r *http.Request, t *transa
 			blocksdk.Broken(w, r, err)
 			return
 		}
-		link, _ = i.provider.link(state) // a request to a phone has none
+		s.Link, _ = i.provider.link(state) // a request to a phone has none
+		s.DeviceLink, s.QRRefresh = i.provider.app(state), s.Link != ""
 	}
-	i.answerPage(w, r, s, link)
+	i.answerStatus(w, s)
 }
 
 // consentOnPage ends the sign-in with what the person chose.
@@ -494,7 +624,7 @@ func (i *identity) consentOnPage(w http.ResponseWriter, r *http.Request) {
 			blocksdk.Broken(w, r, err)
 			return
 		}
-		blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: i.denied(t)})
+		i.answerStatus(w, pageStatus{Status: "done", Goto: i.denied(t)})
 		return
 	}
 	a, err := i.attemptBy(r.Context(), `transaction_hash = $1 AND linked_hash IS NULL AND code_hash IS NULL AND status = 'approved'`, t.hash)
@@ -520,7 +650,7 @@ func (i *identity) consentOnPage(w http.ResponseWriter, r *http.Request) {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	blocksdk.Answer(w, http.StatusOK, pageStatus{Status: "done", Goto: to})
+	i.answerStatus(w, pageStatus{Status: "done", Goto: to})
 }
 
 func (i *identity) accept(ctx context.Context, a *attempt, claims, scopes []string) error {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -60,6 +61,13 @@ type scripted struct {
 	who  *evidence // in place of the person who was asked
 	asks int
 	text string
+
+	callback string
+}
+
+func (p *scripted) show(ctx context.Context, text, callback string) (begun, error) {
+	p.callback = callback
+	return p.testProvider.show(ctx, text, callback)
 }
 
 // claims leaves out email, as a provider that has not got it.
@@ -261,7 +269,7 @@ func (b *browser) post(status int, path string, body fields) tree {
 	body["transactionId"] = b.id
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest("POST", path, strings.NewReader(string(raw)))
-	req.Header.Set(headerXSRF, "1")
+	req.Header.Set("Content-Type", "application/json")
 	for _, c := range b.cookies {
 		req.AddCookie(c)
 	}
@@ -269,6 +277,9 @@ func (b *browser) post(status int, path string, body fields) tree {
 	b.Router.ServeHTTP(rec, req)
 	if rec.Code != status {
 		b.t.Fatalf("%s answered %d %s, want %d", path, rec.Code, rec.Body, status)
+	}
+	if status == http.StatusNoContent {
+		return tree{}
 	}
 	return b.parse(rec)
 }
@@ -594,7 +605,7 @@ func TestThePagesSpeakBothLanguages(t *testing.T) {
 					t.Errorf("the page %s in %s has no %s", title, language, want)
 				}
 			}
-			if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:;") {
+			if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';") {
 				t.Errorf("the page %s has the policy %s", title, csp)
 			}
 		}
@@ -606,6 +617,74 @@ func TestThePagesSpeakBothLanguages(t *testing.T) {
 		if name[1] != "state" && !strings.Contains(page.Body.String(), attribute+"=") {
 			t.Errorf("the script reads %s, which the page has not got", attribute)
 		}
+	}
+}
+
+// e-ID's button and dialog are the platform's, to the byte, and the page's
+// policy takes no style from a script: the dialog's own is a file here.
+func TestTheDialogIsThePlatforms(t *testing.T) {
+	for _, name := range []string{"eid-login.js", "eid-wordmark.svg", "rings.svg"} {
+		theirs, err := os.ReadFile("../../web/public/" + name)
+		ours, _ := page.ReadFile("page/" + name)
+		if err != nil || !bytes.Equal(theirs, ours) {
+			t.Errorf("page/%s is not web/public/%s: copy it (%v)", name, name, err)
+		}
+	}
+	script, _ := page.ReadFile("page/eid-login.js")
+	_, rest, _ := strings.Cut(string(script), "var CSS =")
+	rest, _, _ = strings.Cut(rest, ";\n")
+	var css strings.Builder
+	literal := regexp.MustCompile(`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'`)
+	if between := strings.Trim(literal.ReplaceAllString(rest, ""), "+ \n"); strings.Trim(between, "+ \n") != "" {
+		t.Fatalf("the CSS has more than text: %q", between)
+	}
+	for _, part := range literal.FindAllString(rest, -1) {
+		css.WriteString(strings.ReplaceAll(part[1:len(part)-1], `\'`, "'"))
+	}
+	if style, _ := page.ReadFile("page/eid-login.css"); css.Len() < 1000 || css.String()+"\n" != string(style) {
+		t.Error("page/eid-login.css is not the CSS in eid-login.js")
+	}
+}
+
+func TestTheDialogSignsSomebodyIn(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	_, b := w.visit(200, nil)
+	w.provider.says = waiting
+	s := b.post(200, "/authorize/start", fields{"callbackUrl": "https://evil.example/auth/eid/callback"})
+	if s.text("state") != "RUNNING" || s.text("device_link_url") == "" || s.text("verification_code") != "12345" || s.text("session_id") == "" || s.text("expires_at") == "" {
+		t.Errorf("the dialog gets %v", s)
+	}
+	if w.provider.callback != issuer+returnPath {
+		t.Errorf("the application comes back to %q", w.provider.callback)
+	}
+	if s := b.post(200, "/authorize/qr", fields{"session_id": "x"}); s.text("device_link_url") == "" {
+		t.Errorf("the next code is %v", s)
+	}
+	// The return page finds the sign-in again, in this browser only.
+	b.post(204, "/authorize/return", fields{"session": "s", "proof": "p"})
+	path := "/authorize/continue?transaction=" + b.id
+	if rec := opened(w.Router, path, "document"); rec.Code != 404 {
+		t.Errorf("another browser goes on with the sign-in: %d", rec.Code)
+	}
+	r := httptest.NewRequest("GET", path, nil)
+	for _, c := range b.cookies {
+		r.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	w.Router.ServeHTTP(rec, r)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), b.id) {
+		t.Errorf("going on: %d", rec.Code)
+	}
+	if rec := opened(w.Router, returnPath+"?sessionId=s&userChallengeVerifier=v", "document"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `id="returning"`) {
+		t.Errorf("the return page: %d", rec.Code)
+	}
+	w.provider.says = approved
+	if s := b.post(200, "/authorize/status", fields{"session_id": "x"}); s.text("state") != "COMPLETE" || s.text("status") != "consent" {
+		t.Errorf("approved: %v", s)
+	}
+	if s := b.post(200, "/authorize/start", fields{"national_id": "100000000099"}); s.text("state") != "RUNNING" || s.get("device_link_url") != nil {
+		t.Errorf("a number: %v", s)
 	}
 }
 
@@ -740,7 +819,7 @@ func (p *ringing) answer(ctx context.Context, _, _ string, _ challenge) (*eviden
 // send is for requests at the same time, which must not end the test themselves.
 func (b *browser) send(ctx context.Context, path, body string) int {
 	req := httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(body))
-	req.Header.Set(headerXSRF, "1")
+	req.Header.Set("Content-Type", "application/json")
 	for _, c := range b.cookies {
 		req.AddCookie(c)
 	}

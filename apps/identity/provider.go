@@ -26,10 +26,17 @@ type provider interface {
 	// ask sends the request to the person's phone. A person that the provider
 	// has not got is errNoSuchPerson.
 	ask(ctx context.Context, id, text string) (begun, error)
-	// show starts a request that whoever scans link approves.
-	show(ctx context.Context, text string) (begun, error)
+	// show starts a request that whoever scans link approves. With callback it is
+	// for the phone the page is open on: app opens the provider's application
+	// there, which comes back to callback. Without app it is still to be scanned.
+	show(ctx context.Context, text, callback string) (begun, error)
 	// link is what the QR code says now, for a request that show started.
 	link(state []byte) (string, error)
+	// app is the address that opens the application on the same phone, if any.
+	app(state []byte) string
+	// returned is state with the proof the application came back with, or nil
+	// when it is another request's.
+	returned(state []byte, session, proof string) []byte
 	// result is what has become of a request.
 	result(ctx context.Context, state []byte) (outcome, *evidence, error)
 	// answer checks what a person typed into a wallet. A provider whose secrets
@@ -57,7 +64,13 @@ type begun struct {
 // of OpenID Connect's claims. "name#en" is a name in another language.
 type evidence struct {
 	id         string
+	register   string // the other number the provider knows them by, if it said so
 	attributes map[string]string
+}
+
+// is reports whether number is one of the person's own.
+func (e *evidence) is(number string) bool {
+	return number != "" && (number == e.id || number == e.register)
 }
 
 type authFactor struct {
@@ -136,11 +149,13 @@ func (p testProvider) ask(_ context.Context, id, _ string) (begun, error) {
 	return p.begin(id), nil
 }
 
-func (p testProvider) show(context.Context, string) (begun, error) {
+func (p testProvider) show(context.Context, string, string) (begun, error) {
 	return p.begin("05a5eecd-8b70-480d-9662-b2e63e4bafdb"), nil
 }
 
-func (testProvider) link([]byte) (string, error) { return "https://example.org/scan", nil }
+func (testProvider) link([]byte) (string, error)            { return "https://example.org/scan", nil }
+func (testProvider) app([]byte) string                      { return "" }
+func (testProvider) returned([]byte, string, string) []byte { return nil }
 
 func (testProvider) result(_ context.Context, state []byte) (outcome, *evidence, error) {
 	var at, id string

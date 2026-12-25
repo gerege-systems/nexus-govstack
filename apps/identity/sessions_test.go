@@ -56,8 +56,9 @@ func (j *jar) send(method, path string, form url.Values, body any) *httptest.Res
 	r := httptest.NewRequest(method, path, reader)
 	if form != nil {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	} else {
+		r.Header.Set("Content-Type", "application/json")
 	}
-	r.Header.Set(headerXSRF, "1")
 	r.Header.Set("Sec-Fetch-Dest", "document")
 	for _, c := range j.cookies {
 		r.AddCookie(c)
