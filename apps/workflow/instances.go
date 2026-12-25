@@ -559,7 +559,7 @@ func (g *workflow) receiveMessage(r request) (any, error) {
 	if in.Values == nil {
 		in.Values = map[string]any{}
 	}
-	took, err := g.deliver(r.Context(), messageJob{in.Name, in.Key, in.Values}, r.By, time.Duration(in.Keep)*time.Second, func(pgx.Tx) error { return nil })
+	took, err := g.deliver(r.Context(), messageJob{Name: in.Name, Key: in.Key, Values: in.Values}, r.By, time.Duration(in.Keep)*time.Second, func(pgx.Tx) error { return nil })
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +570,10 @@ func (g *workflow) receiveMessage(r request) (any, error) {
 }
 
 func (g *workflow) receiveSignal(r request) (any, error) {
-	var in signalJob
+	var in struct {
+		Name   string         `json:"name"`
+		Values map[string]any `json:"values"`
+	}
 	if err := r.Read(&in); err != nil {
 		return nil, err
 	}
@@ -580,7 +583,7 @@ func (g *workflow) receiveSignal(r request) (any, error) {
 	if in.Values == nil {
 		in.Values = map[string]any{}
 	}
-	n, err := g.signal(r.Context(), in, r.By, func(pgx.Tx) error { return nil })
+	n, err := g.signal(r.Context(), signalJob{Name: in.Name, Values: in.Values}, r.By, func(pgx.Tx) error { return nil })
 	return accepted(map[string]any{"instances": n}), err
 }
 

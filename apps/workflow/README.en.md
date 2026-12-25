@@ -124,7 +124,9 @@ curl https://workflow.example.mn/processes/permit/start -H "Authorization: Beare
 
 A process also starts by itself: at a time or in a cycle (`0 9 * * 1-5`, `R/PT1H`), after another
 process that was completed or failed (`/v1/triggers`), and by a message or a signal that its start
-event names. What was missed while a process was off is not made up for.
+event names. What was missed while a process was off is not made up for. When processes start each
+other 50 times in a row, the next one is not started. One that runs for more than an hour before
+it starts the next by a message or a signal does not count for that.
 
 ## People
 

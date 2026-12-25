@@ -578,6 +578,39 @@ func TestProcessesThatStartEachOtherEnd(t *testing.T) {
 	}
 }
 
+func TestProcessesThatStartEachOtherByNameEnd(t *testing.T) {
+	for _, kind := range []string{kindSignal, kindMessage} {
+		t.Run(kind, func(t *testing.T) {
+			w := newWorld(t)
+			w.publish("echo", "startEvent:s intermediateCatchEvent:c endEvent:e", "s>c\nc>e", func(m *Model) {
+				m.byID["s"].Event, m.byID["e"].Event = &Event{Kind: kind, Name: "again"}, &Event{Kind: kind, Name: "again"}
+				m.byID["c"].Event = &Event{Kind: kindTimer, At: "2020-01-01"} // is over at once
+			})
+			w.do(400, "POST", "/v1/"+kind+"s", `{"name":"again","depth":-1000}`)
+			w.do(202, "POST", "/v1/"+kind+"s", `{"name":"again"}`)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := w.g.work(ctx); err != nil {
+				t.Error(err)
+			}
+			if n, jobs := w.count(`SELECT count(*) FROM instances WHERE state = 'completed'`), w.count(`SELECT count(*) FROM jobs`); n != maxDepth+1 || jobs != 0 {
+				t.Fatalf("there are %d, and %d jobs", n, jobs)
+			}
+			// One that comes round every day is not without end in this way.
+			w.publish("echo", "startEvent:s intermediateCatchEvent:c endEvent:e", "s>c\nc>e", func(m *Model) {
+				m.byID["s"].Event, m.byID["e"].Event = &Event{Kind: kind, Name: "again"}, &Event{Kind: kind, Name: "again"}
+				m.byID["c"].Event = &Event{Kind: kindTimer, After: "P1D"}
+			})
+			w.do(202, "POST", "/v1/"+kind+"s", `{"name":"again"}`)
+			w.exec(`UPDATE instances SET depth = $1, created_at = now() - interval '1 day' WHERE ended_at IS NULL`, maxDepth)
+			w.goOn()
+			if n := w.count(`SELECT count(*) FROM instances WHERE ended_at IS NULL AND depth = 0`); n != 1 {
+				t.Errorf("%d began the next day", n)
+			}
+		})
+	}
+}
+
 func TestTriggers(t *testing.T) {
 	w := newWorld(t)
 	plain := func(key string, more func(*Model)) { w.publish(key, "startEvent:s endEvent:e", "s>e", more) }

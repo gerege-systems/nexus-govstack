@@ -48,10 +48,12 @@ type (
 		Name   string         `json:"name"`
 		Key    string         `json:"key"`
 		Values map[string]any `json:"values"`
+		Depth  int            `json:"depth,omitempty"` // of what it starts
 	}
 	signalJob struct {
 		Name   string         `json:"name"`
 		Values map[string]any `json:"values"`
+		Depth  int            `json:"depth,omitempty"`
 	}
 	// startJob begins a process: for a call activity, or after another process.
 	startJob struct {
@@ -158,6 +160,16 @@ type instance struct {
 }
 
 func (i *instance) ended() bool { return i.State == stateCompleted || i.State == stateStopped }
+
+// next is the depth of what an instance starts by a message or a signal. One
+// that took an hour is not in a circle without end: some start the next so, for
+// the day after.
+func (i *instance) next() int {
+	if time.Since(i.CreatedAt) > time.Hour {
+		return 0
+	}
+	return i.Depth + 1
+}
 
 func about(id string) string { return "instance:" + id }
 
@@ -362,9 +374,16 @@ func (g *workflow) addJob(ctx context.Context, tx pgx.Tx, id string, instance, t
 func (g *workflow) effect(ctx context.Context, tx pgx.Tx, i *instance, e effect) error {
 	switch e.kind {
 	case "job":
-		if s, is := e.job.(startJob); is {
-			s.Parent, s.Depth = i.ID, i.Depth+1
-			e.job = s
+		switch j := e.job.(type) {
+		case startJob:
+			j.Parent, j.Depth = i.ID, i.Depth+1
+			e.job = j
+		case messageJob:
+			j.Depth = i.next()
+			e.job = j
+		case signalJob:
+			j.Depth = i.next()
+			e.job = j
 		}
 		return g.addJob(ctx, tx, e.work, &i.ID, &e.token, e.job)
 	case "task":
@@ -547,7 +566,7 @@ func (g *workflow) deliver(ctx context.Context, m messageJob, by who, wait time.
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			started, err := g.startBy(ctx, tx, kindMessage, m.Name, m.Values, by)
+			started, err := g.startBy(ctx, tx, kindMessage, m.Name, m.Values, m.Depth, by)
 			if err != nil {
 				return err
 			}
@@ -585,7 +604,7 @@ func (g *workflow) deliver(ctx context.Context, m messageJob, by who, wait time.
 }
 
 // startBy starts the processes that begin with a message or a signal.
-func (g *workflow) startBy(ctx context.Context, tx pgx.Tx, kind, name string, values map[string]any, by who) ([]string, error) {
+func (g *workflow) startBy(ctx context.Context, tx pgx.Tx, kind, name string, values map[string]any, depth int, by who) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT t.process_key, t.element FROM triggers t JOIN processes p ON p.key = t.process_key WHERE t.kind = $1 AND t.name = $2 AND t.element IS NOT NULL AND p.enabled ORDER BY t.created_at`, kind, name)
 	if err != nil {
 		return nil, err
@@ -607,11 +626,14 @@ func (g *workflow) startBy(ctx context.Context, tx pgx.Tx, kind, name string, va
 		if v == nil || v.Model.byID[f.Element] == nil {
 			continue
 		}
+		if depth > maxDepth {
+			return nil, thrown{"TOO_DEEP", "processes start each other without end, by " + kind + " " + name}
+		}
 		given := clone(values)
 		if err := fill(v.Model.byID[f.Element].Fields, given); err != nil {
 			return nil, err
 		}
-		i, err := g.start(ctx, tx, starting{Version: v, Node: v.Model.byID[f.Element], Values: given, By: by})
+		i, err := g.start(ctx, tx, starting{Version: v, Node: v.Model.byID[f.Element], Values: given, Depth: depth, By: by})
 		if err != nil {
 			return nil, err
 		}
@@ -651,7 +673,7 @@ func (g *workflow) signal(ctx context.Context, s signalJob, by who, do func(pgx.
 		}
 	}
 	err = pgx.BeginFunc(ctx, g.DB(), func(tx pgx.Tx) error {
-		started, err := g.startBy(ctx, tx, kindSignal, s.Name, s.Values, by)
+		started, err := g.startBy(ctx, tx, kindSignal, s.Name, s.Values, s.Depth, by)
 		if err != nil {
 			return err
 		}
