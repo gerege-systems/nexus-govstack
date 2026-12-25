@@ -98,9 +98,11 @@ func (m *messaging) validate(o *order, now time.Time) error {
 		return errInvalid("an SMS has at most 1000 characters")
 	}
 	if o.Sender.ReplyTo != "" {
-		if _, err := plainAddress(o.Sender.ReplyTo); err != nil {
+		address, err := plainAddress(o.Sender.ReplyTo)
+		if err != nil {
 			return errInvalid("reply_to is not an email address")
 		}
+		o.Sender.ReplyTo = address
 	}
 	if len(o.Recipients)+o.copies() > maxRecipients {
 		return errInvalid(fmt.Sprintf("a request has at most %d recipients, copies among them", maxRecipients))

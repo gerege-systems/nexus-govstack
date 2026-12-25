@@ -283,6 +283,16 @@ func TestABatchIsAMessageForEachRecipient(t *testing.T) {
 	}
 }
 
+func TestSpaceAroundTheReplyAddressDoesNotEndTheHeaders(t *testing.T) {
+	m, relay := startEmail(t)
+	_, key := m.Key(permSend)
+	m.create(202, key, strings.Replace(message("t1", "bat@example.mn", ""), `{`, `{"sender":{"reply_to":" tax@example.mn\r\n\r\n"},`, 1))
+	m.work()
+	if got := relay.mail()[0].parse(t).Header; got.Get("Reply-To") != "tax@example.mn" || got.Get("Subject") == "" || got.Get("Message-ID") == "" {
+		t.Errorf("the headers are %v", got)
+	}
+}
+
 func TestCopiesCountAsRecipients(t *testing.T) {
 	m, relay := startEmail(t)
 	_, key := m.Key(permSend, permRead)
