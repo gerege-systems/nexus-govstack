@@ -258,7 +258,7 @@ func (w *world) document(id string) (v documentView) {
 func TestAnotherSystemHasADocumentSignedAndChecksIt(t *testing.T) {
 	w := newWorld(t)
 	v := w.signDocument(map[string]any{"individualId": bold, "title": "Гэрээ", "document": aPDF("A contract"), "reason": "Зөвшөөрч байна"})
-	if v.Status != "waiting" || v.Code != "4722" || v.ExpiresAt == nil {
+	if v.Status != "waiting" || v.Code != "47222" || v.ExpiresAt == nil {
 		t.Errorf("a new request is %+v", v)
 	}
 	w.Do(409, "GET", "/v1/documents/"+v.ID+"/file", w.key, "")
@@ -871,12 +871,12 @@ func TestAPersonWritesTheirPseudonymOnThePage(t *testing.T) {
 	body["nonce"] = "n0"
 	nobody := start(201, "nobody")
 	w.work()
-	if s := status(nobody); s.Status != "waiting" || len(s.Code) != 4 || s.Goto != "" {
+	if s := status(nobody); s.Status != "waiting" || len(s.Code) != 5 || s.Goto != "" {
 		t.Errorf("for an unknown pseudonym the page has %+v", s)
 	}
 	body["nonce"] = "n1"
 	s := start(201, "Bold")
-	if s.Status != "waiting" || s.Code != "4722" {
+	if s.Status != "waiting" || s.Code != "47222" {
 		t.Errorf("the page has %+v", s)
 	}
 	w.work()
@@ -895,6 +895,30 @@ func TestAPersonWritesTheirPseudonymOnThePage(t *testing.T) {
 	start(400, "bold")
 	w.call(204, "POST", "/v1/callbacks/remove", map[string]string{"url": callback}, nil)
 	w.Do(400, "GET", to, "", "")
+}
+
+func TestAPseudonymThatIsNobodysLooksLikeAnother(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	_, real := newFakeEID(t)
+	for name, p := range map[string]provider{"eidmongolia.mn": real, "the test provider": w.provider} {
+		w.e.provider = p
+		_, theirs := post(context.Background(), "", "bold")
+		most := ""
+		for n := range 40 {
+			_, made := post(context.Background(), "", fmt.Sprint("nobody", len(name), "-", n))
+			if made.Status != theirs.Status || len(made.Code) != len(theirs.Code) {
+				t.Errorf("%s: %+v and %+v", name, theirs, made)
+			}
+			most = max(most, made.Code)
+		}
+		if most <= "65535" {
+			t.Errorf("%s: of 40 codes that were made up the greatest is %s", name, most)
+		}
+	}
+	if n := w.count(`SELECT count(DISTINCT round(extract(epoch FROM expires_at - created_at) / 10)) FROM requests WHERE kind = 'hash'`); n != 1 {
+		t.Errorf("they run out after %d different times", n)
+	}
 }
 
 func TestThePageDoesNotUseUpTheSystemsRequests(t *testing.T) {

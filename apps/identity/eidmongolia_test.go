@@ -76,7 +76,7 @@ func newFakeEID(t *testing.T) *fakeEID {
 			_ = json.NewDecoder(r.Body).Decode(&f.sent)
 			w.WriteHeader(f.status)
 			_ = json.NewEncoder(w).Encode(map[string]any{"sessionID": "s-1", "sessionToken": "token", "sessionSecret": base64.StdEncoding.EncodeToString([]byte("secret")),
-				"deviceLinkBase": "https://eidmongolia.mn/device-link", "vc": map[string]any{"type": "numeric4", "value": "0489"}})
+				"deviceLinkBase": "https://eidmongolia.mn/device-link", "vc": map[string]any{"type": "alphaNumeric5", "value": "04899"}})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(f.session())
@@ -127,7 +127,7 @@ func TestAnApprovalOnThePhoneIsWhoThePersonIs(t *testing.T) {
 	f := newFakeEID(t)
 	e := f.provider(t, eid.RevocationGood, nil)
 	b, err := e.ask(context.Background(), civil, "Үйлчилгээ")
-	if err != nil || b.code != "0489" || !strings.HasSuffix(f.path, personPrefix+civil) {
+	if err != nil || b.code != "04899" || !strings.HasSuffix(f.path, personPrefix+civil) {
 		t.Fatalf("%+v %v %s", b, err, f.path)
 	}
 	shown, _ := base64.StdEncoding.DecodeString(f.sent["interactions"].(string))

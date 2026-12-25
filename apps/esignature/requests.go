@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"sync"
 	"time"
 
+	"github.com/gerege-systems/eid-mongolia-sdk-go"
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
@@ -139,7 +141,10 @@ func (e *esignature) start(ctx context.Context, c blocksdk.Client, q *request, k
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw) // never fails
 	q.id, q.client, q.clientName, q.status = hex.EncodeToString(raw), c.ID, c.Name, "waiting"
-	q.code, q.expires, q.created = fmt.Sprintf("%04d", (int(raw[0])<<8|int(raw[1]))%10000), time.Now().Add(5*time.Minute), time.Now().UTC()
+	// As eidmongolia.mn has them, for a request that is nobody's. The code is not
+	// made of the id, which the page is told too.
+	n, _ := rand.Int(rand.Reader, big.NewInt(100000)) // never fails
+	q.code, q.expires, q.created = fmt.Sprintf("%05d", n), time.Now().Add(eid.DefaultSignSessionTTL), time.Now().UTC()
 	// It is written down before the phone rings, so that many at once are no way
 	// around the limit. Until the phone has, it is nobody's, and just runs out if
 	// the block stops here.
