@@ -335,7 +335,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "For documentUrls of an application. It is deleted after a day when no application has it. additionalMetadata is the id of the document in the service. Permission: registration.apply or registration.process.",
+        "description": "For documentUrls of an application. It is deleted after a day when no application has it. additionalMetadata is the id of the document in the service. The application is refused when the file is not of a type and a size that the service takes for it. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []

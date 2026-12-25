@@ -23,6 +23,8 @@ import (
 
 const maxFileMB = 10
 
+const unknownType = "application/octet-stream"
+
 var usualTypes = []string{"application/pdf", "image/jpeg", "image/png"}
 
 // document is a file, without what is in it.
@@ -308,7 +310,7 @@ func (g *registration) verify(ctx context.Context, code string) (map[string]any,
 // ---- GovStack's /documents ----
 
 func (g *registration) uploadLoose(r request) (any, error) {
-	f := incoming{Name: "document", Type: "application/octet-stream"}
+	f := incoming{Name: "document", Type: unknownType}
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch media {
 	case "application/json":
@@ -373,11 +375,11 @@ func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, ur
 			a.Links = append(a.Links, cut(u, 2000))
 			continue
 		}
-		var id string
+		var id, media string
 		var sealed []byte
 		var has *string
-		err := tx.QueryRow(ctx, `SELECT id, meta, application_id FROM documents WHERE id::text = $1 AND (application_id = $2 OR application_id IS NULL AND client = $3) FOR UPDATE`,
-			u[at+len("/documents/"):], a.ID, by.Actor).Scan(&id, &sealed, &has)
+		err := tx.QueryRow(ctx, `SELECT id, meta, type, application_id FROM documents WHERE id::text = $1 AND (application_id = $2 OR application_id IS NULL AND client = $3) FOR UPDATE`,
+			u[at+len("/documents/"):], a.ID, by.Actor).Scan(&id, &sealed, &media, &has)
 		if none(err) {
 			return invalid("there is no document " + cut(u, 200))
 		}
@@ -394,10 +396,37 @@ func (g *registration) attach(ctx context.Context, tx pgx.Tx, a *application, ur
 		kind := ""
 		if a.service.document(m.About) != nil && (office || a.service.asksFor(m.About)) {
 			kind = m.About
+			if media, err = g.takes(ctx, tx, a.service.document(kind), id, m.Name, media); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE documents SET application_id = $2, document = $3 WHERE id = $1`, id, a.ID, kind); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE documents SET application_id = $2, document = $3, type = $4 WHERE id = $1`, id, a.ID, kind, media); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// takes holds a file that is kept already to what the service takes for a
+// document, and says its type. One that was sent without a type is looked at.
+func (g *registration) takes(ctx context.Context, tx pgx.Tx, kind *Document, id, name, media string) (string, error) {
+	var sealed []byte
+	if err := tx.QueryRow(ctx, `SELECT body FROM documents WHERE id = $1`, id).Scan(&sealed); err != nil {
+		return "", err
+	}
+	body, err := g.Open(sealed, bodyAbout(id))
+	if err != nil {
+		return "", err
+	}
+	f := incoming{Name: name, Type: media, Content: body}
+	if media == unknownType {
+		f.Type = http.DetectContentType(body)
+		// Of others than the usual ones it cannot be seen which they are.
+		other := slices.IndexFunc(kind.Accept, func(t string) bool { return !slices.Contains(usualTypes, t) })
+		if other >= 0 && (f.Type == unknownType || f.Type == "application/zip") {
+			f.Type = kind.Accept[other]
+		}
+	}
+	err = f.fits(kind)
+	return f.Type, err
 }

@@ -1153,9 +1153,47 @@ func TestWhatTheOfficeAddsIsNotTheApplicantsToGive(t *testing.T) {
 	if w.count(`SELECT count(*) FROM documents WHERE application_id = $1 AND document = ''`, id) != 1 {
 		t.Fatal("an applicant gave the report")
 	}
-	link = w.do(200, "POST", "/documents?additionalMetadata=report", `{"file":"aGVsbG8="}`).str("url")
+	link = w.do(200, "POST", "/documents?additionalMetadata=report", `{"file":"`+base64.StdEncoding.EncodeToString([]byte(pdf))+`"}`).str("url")
 	w.do(200, "PUT", "/applications/"+id, `{"applicantId":"b","documentUrls":["`+link+`"]}`)
 	if w.count(`SELECT count(*) FROM documents WHERE application_id = $1 AND document = 'report'`, id) != 1 {
 		t.Fatal("an office may give it")
+	}
+}
+
+func TestAFileBeforeItsApplicationIsHeldToTheSameTypes(t *testing.T) {
+	w := newWorld(t)
+	t.Setenv(envAddress, "https://register.example.mn")
+	w.publish(func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		s.Documents = []*Document{{ID: "lease", Name: Text{"": "Lease"}, Accept: []string{"application/pdf"}, MaxMB: 1}}
+		s.Registrations[0].Documents = []*Need{{Document: "lease", How: "upload"}}
+	})
+	send := func(status int, media, body string) object {
+		t.Helper()
+		form := "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"lease\"\r\nContent-Type: " + media + "\r\n\r\n" + body + "\r\n--x--\r\n"
+		link := w.read(w.as(w.key, headers{"Content-Type": "multipart/form-data; boundary=x"}, 200, "POST", "/documents?additionalMetadata=lease", form)).str("url")
+		return w.do(status, "POST", "/services/simple/applications", `{"applicantId":"a","documentUrls":["`+link+`"]}`)
+	}
+	for _, bad := range []struct{ media, body, code string }{
+		{"text/html", "<script></script>", "FILE_TYPE"},
+		{"application/pdf", "<script></script>", "FILE_TYPE"},
+		{"application/octet-stream", "<script></script>", "FILE_TYPE"},
+		{"application/pdf", pdf + strings.Repeat("x", 1<<20), "FILE_SIZE"},
+	} {
+		if o := send(400, bad.media, bad.body); o.str("code") != bad.code {
+			t.Errorf("%s: %v", bad.media, o)
+		}
+	}
+	for _, media := range []string{"application/pdf", "application/octet-stream"} {
+		send(200, media, pdf)
+	}
+	w.publish(func(s *Service) {
+		simple(human("desk", theEnd))(s)
+		s.Documents = []*Document{{ID: "lease", Name: Text{"": "Lease"}, Accept: []string{"application/pdf", "application/msword"}}}
+		s.Registrations[0].Documents = []*Need{{Document: "lease", How: "upload"}}
+	})
+	send(200, "application/octet-stream", "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 a letter")
+	if n := w.count(`SELECT count(*) FROM documents WHERE document = 'lease' AND type = 'application/pdf'`); n != 2 {
+		t.Fatal(n)
 	}
 }
