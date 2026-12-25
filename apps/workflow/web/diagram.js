@@ -12,10 +12,13 @@ export const names = {
   userTask: 'Хүний даалгавар',
   serviceTask: 'Систем дуудах',
   scriptTask: 'Скрипт',
+  businessRuleTask: 'Дүрмээр шийдэх',
   sendTask: 'Мессеж илгээх',
   receiveTask: 'Мессеж хүлээх',
   callActivity: 'Өөр процесс дуудах',
   subProcess: 'Дэд процесс',
+  eventSubProcess: 'Үйл явдлаар эхлэх дэд процесс',
+  transaction: 'Буцаагдаж болох дэд процесс',
   exclusiveGateway: 'Аль нэг зам',
   inclusiveGateway: 'Хэд хэдэн зам',
   parallelGateway: 'Зэрэг',
@@ -54,7 +57,10 @@ export const isActivity = (n) => !isEvent(n) && !isGateway(n) && !isDrawing(n);
 export const width = (n) => n.w || (sizes[n.type] || [110, 80])[0];
 export const height = (n) => n.h || (sizes[n.type] || [110, 80])[1];
 export const middle = (n) => [n.x + width(n) / 2, n.y + height(n) / 2];
-export const title = (n) => n.name || names[n.type] || n.id;
+// called is the name of what an element is.
+export const called = (n) => names[n.byEvent ? 'eventSubProcess' : n.transaction ? 'transaction' : n.type] || n.type;
+export const title = (n) => n.name || called(n) || n.id;
+export const isEdge = (n, kind) => n?.type === 'boundaryEvent' && n.event?.kind === kind;
 
 // arrange gives a model that came without a picture one: column by column, by how
 // far an element is from the start.
@@ -62,14 +68,23 @@ export function arrange(model) {
   if (model.nodes.every((n) => n.w || isDrawing(n))) return model;
   model.nodes = model.nodes.filter((n) => n.w || !['lane', 'group'].includes(n.type));
   for (const f of model.flows) delete f.points;
+  // What undoes a step, and where a link is caught, come after what leads there
+  // without an arrow.
+  const byID = new Map(model.nodes.map((n) => [n.id, n]));
+  const leads = model.flows.filter((f) => !f.kind || (isEdge(byID.get(f.from), 'compensate') && byID.get(f.to)?.undoes));
+  const links = model.nodes.filter((n) => n.event?.kind === 'link');
+  for (const a of links.filter((n) => n.type === 'intermediateThrowEvent'))
+    for (const b of links)
+      if (b.type === 'intermediateCatchEvent' && b.event.name === a.event.name && (a.parent || '') === (b.parent || '')) leads.push({ from: a.id, to: b.id });
   const place = (parent, left, top) => {
-    const all = model.nodes.filter((n) => (n.parent || '') === parent && !isDrawing(n));
+    const beside = model.nodes.filter((n) => (n.parent || '') === parent && n.byEvent);
+    const all = model.nodes.filter((n) => (n.parent || '') === parent && !isDrawing(n) && !n.byEvent);
     const column = new Map();
-    let now = all.filter((n) => n.type !== 'boundaryEvent' && !model.flows.some((f) => !f.kind && f.to === n.id));
+    let now = all.filter((n) => n.type !== 'boundaryEvent' && !leads.some((f) => f.to === n.id));
     for (let i = 0; now.length; i++) {
       for (const n of now) column.set(n.id, i);
       const from = new Set(now.flatMap((n) => [n.id, ...all.filter((b) => b.attachedTo === n.id).map((b) => b.id)]));
-      const next = new Set(model.flows.filter((f) => !f.kind && from.has(f.from)).map((f) => f.to));
+      const next = new Set(leads.filter((f) => from.has(f.from)).map((f) => f.to));
       now = all.filter((n) => next.has(n.id) && !column.has(n.id));
     }
     const columns = [];
@@ -93,6 +108,12 @@ export function arrange(model) {
       }
       x += wide + 90;
       low = Math.max(low, y);
+    }
+    for (const n of beside) {
+      const [r, b] = place(n.id, left + 30, low + 40);
+      Object.assign(n, { x: left, y: low, w: Math.max(r - left, 160), h: b - low });
+      x = Math.max(x, left + n.w + 90);
+      low += n.h + 50;
     }
     return [x - 60, low - 10];
   };
@@ -207,11 +228,17 @@ const icons = {
   userTask: 'M8 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM1.5 15c0-4 2.5-6 6.5-6s6.5 2 6.5 6Z',
   manualTask: 'M2 14V7l3-5 1 1-1 4h8v2h-5M13 9v2H8m4 0v2H8m3 0v1H2',
   serviceTask: 'M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15M3 3l1.8 1.8M11.2 11.2 13 13M3 13l1.8-1.8M11.2 4.8 13 3',
+  businessRuleTask: 'M1 3h14v10H1ZM1 6h14M1 9.5h14M5 6v7',
   scriptTask: 'M4 1h10c-3 3-3 5-1 7s1 5-1 7H2c3-3 3-5 1-7s-1-5 1-7ZM5 5h5M5 8h5M6 11h5',
   message: 'M1 3h14v10H1ZM1 3l7 6 7-6',
   timer: 'M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM8 3.5V8l3 2',
   signal: 'M8 2l6.5 11h-13Z',
   error: 'M2 14 5.5 3l4 6L14 2l-3.5 11-4-6Z',
+  conditional: 'M3 1h10v14H3ZM5 4.5h6M5 8h6M5 11.5h6',
+  escalation: 'M8 1l5 13-5-5-5 5Z',
+  compensate: 'M8 3v10L2 8ZM14 3v10L8 8Z',
+  cancel: 'M3 5l2-2 3 3 3-3 2 2-3 3 3 3-2 2-3-3-3 3-2-2 3-3Z',
+  link: 'M1 6h8V3l6 5-6 5v-3H1Z',
   terminate: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Z',
   exclusiveGateway: 'M3 3l10 10M13 3 3 13',
   parallelGateway: 'M8 1v14M1 8h14',
@@ -221,6 +248,9 @@ const icons = {
 
 const icon = (name, x, y, full, size = 16) =>
   icons[name] && svg('path', { d: icons[name], class: full ? 'icon full' : 'icon', transform: `translate(${x} ${y}) scale(${size / 16})` });
+
+// repeats is whether a loop goes on by a condition, and not over a list.
+export const repeats = (l) => !!l && !l.over && (l.while !== undefined || l.most !== undefined);
 
 export function shape(n) {
   const [w, t] = [width(n), height(n)];
@@ -271,12 +301,23 @@ export function shape(n) {
       ];
   }
   const mark = n.type === 'sendTask' || n.type === 'receiveTask' ? 'message' : n.type;
-  const loop =
-    n.loop &&
-    svg('path', { class: 'icon', d: n.loop.sequential ? 'M-6 -4H6M-6 0H6M-6 4H6' : 'M-4 -6V6M0 -6V6M4 -6V6', transform: `translate(${cx} ${t - 11})` });
-  const box = svg('rect', { class: n.type === 'callActivity' ? 'shape thick' : n.type === 'subProcess' ? 'shape room' : 'shape', width: w, height: t, rx: 10 });
-  if (n.type === 'subProcess') return [box, label(cx, 14, lines(title(n), Math.floor(w / 8), 1)), loop];
-  return [box, icon(mark, 6, 6, n.type === 'sendTask', 14), loop, label(cx, cy + 5, lines(title(n), Math.floor(w / 7.5), 4))];
+  const round = repeats(n.loop) ? 'M4 -3A5 5 0 1 0 5 1M4 -7V-3H0' : n.loop?.sequential ? 'M-6 -4H6M-6 0H6M-6 4H6' : 'M-4 -6V6M0 -6V6M4 -6V6';
+  const loop = [
+    n.loop && svg('path', { class: 'icon', d: round, transform: `translate(${cx - (n.undoes ? 10 : 0)} ${t - 11})` }),
+    n.undoes && icon('compensate', cx + (n.loop ? 2 : -7), t - 18, false, 14),
+  ];
+  const box = svg('rect', {
+    class: n.type === 'callActivity' ? 'shape thick' : n.type === 'subProcess' ? 'shape room' : 'shape',
+    width: w,
+    height: t,
+    rx: 10,
+    'stroke-dasharray': n.byEvent ? '2 4' : null,
+  });
+  if (n.type === 'subProcess') {
+    const twice = n.transaction && svg('rect', { class: 'line hollow', x: 4, y: 4, width: w - 8, height: t - 8, rx: 7 });
+    return [box, twice, label(cx, 14, lines(title(n), Math.floor(w / 8), 1)), ...loop];
+  }
+  return [box, icon(mark, 6, 6, n.type === 'sendTask', 14), ...loop, label(cx, cy + 5, lines(title(n), Math.floor(w / 7.5), 4))];
 }
 
 // draw makes the picture. look says for an element which class it gets and what
@@ -350,7 +391,7 @@ export function draw(model, { look = () => ({}), zoom = 1, over = [] } = {}) {
       shape(n),
       badge && svg('g', { class: 'badge', transform: `translate(${width(n)} 0)` }, svg('circle', { r: 9 }), label(0, 0.5, [badge])),
     );
-    g.dataset.says = `${names[n.type] || n.type}: ${title(n)}${note ? `, ${note}` : ''}`;
+    g.dataset.says = `${called(n)}: ${title(n)}${note ? `, ${note}` : ''}`;
     return g;
   };
   // An arrow is above what it is inside of, and below what it connects.

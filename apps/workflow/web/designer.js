@@ -1,7 +1,7 @@
 // The designer: a process is drawn and told what each of its elements does. It
 // is saved as a draft whenever the person leaves it, and runs once published.
 import { api, area, beforeLeaving, button, check, h, input, labelled, save, say, select } from './ui.js';
-import { arrange, draw, height, isActivity, isDrawing, isEvent, middle, names, shape, sizes, svg, way, width } from './diagram.js';
+import { arrange, called, draw, height, isActivity, isDrawing, isEdge, isEvent, middle, repeats, shape, sizes, svg, title, way, width } from './diagram.js';
 
 const palette = [
   [
@@ -19,10 +19,13 @@ const palette = [
       ['userTask', { task: {}, fields: [] }],
       ['serviceTask', { call: { connection: '', method: 'GET', path: '/' } }],
       ['scriptTask'],
+      ['businessRuleTask'],
       ['sendTask', { event: { kind: 'message' } }],
       ['receiveTask', { event: { kind: 'message' } }],
       ['callActivity'],
       ['subProcess'],
+      ['subProcess', { byEvent: true }],
+      ['subProcess', { transaction: true }],
       ['task'],
     ],
   ],
@@ -32,18 +35,35 @@ const palette = [
 
 const kinds = {
   startEvent: ['', 'timer', 'message', 'signal'],
-  endEvent: ['', 'message', 'signal', 'error', 'terminate'],
-  intermediateCatchEvent: ['timer', 'message', 'signal'],
-  intermediateThrowEvent: ['', 'message', 'signal'],
-  boundaryEvent: ['timer', 'message', 'signal', 'error'],
+  endEvent: ['', 'message', 'signal', 'error', 'escalation', 'compensate', 'cancel', 'terminate'],
+  intermediateCatchEvent: ['timer', 'message', 'signal', 'conditional', 'link'],
+  intermediateThrowEvent: ['', 'message', 'signal', 'escalation', 'compensate', 'link'],
+  boundaryEvent: ['timer', 'message', 'signal', 'conditional', 'error', 'escalation', 'compensate', 'cancel'],
 };
-const kindNames = { '': 'Энгийн', timer: 'Цаг', message: 'Мессеж', signal: 'Дохио', error: 'Алдаа', terminate: 'Бүгдийг зогсоох' };
+const kindNames = {
+  '': 'Энгийн',
+  timer: 'Цаг',
+  message: 'Мессеж',
+  signal: 'Дохио',
+  conditional: 'Нөхцөл биелэх',
+  error: 'Алдаа',
+  escalation: 'Дээш мэдэгдэх',
+  compensate: 'Хийснийг буцаах',
+  cancel: 'Цуцлах',
+  link: 'Холбоос (сумны оронд)',
+  terminate: 'Бүгдийг зогсоох',
+};
+// Those that a boundary event, or the start of an event sub-process, can have
+// without ending what goes on.
+const gentle = ['timer', 'message', 'signal', 'conditional', 'escalation'];
 
 const expression = 'JavaScript илэрхийлэл. Процессын утгыг нэрээр нь бичнэ.';
 
 const canGrow = (n) => ['subProcess', 'participant', 'lane', 'group', 'textAnnotation'].includes(n.type);
-const canLead = (n) => !isDrawing(n) && n.type !== 'endEvent';
-const canFollow = (n) => !isDrawing(n) && n.type !== 'startEvent' && n.type !== 'boundaryEvent';
+const alone = (n) => n.byEvent || n.undoes; // no arrow leads to it, or out of it
+const canLead = (n) => !isDrawing(n) && !alone(n) && n.type !== 'endEvent' && !(n.type === 'intermediateThrowEvent' && n.event?.kind === 'link');
+const canFollow = (n) =>
+  !isDrawing(n) && !alone(n) && n.type !== 'startEvent' && n.type !== 'boundaryEvent' && !(n.type === 'intermediateCatchEvent' && n.event?.kind === 'link');
 
 export function blank(key, name) {
   return {
@@ -176,10 +196,21 @@ export async function designerView(view, p, go) {
     const [a, b] = [byID(from), byID(to)];
     if (!a || !b || a === b) return;
     let kind;
-    if (a.type === 'participant' || b.type === 'participant') kind = 'message';
+    const undoing = isEdge(a, 'compensate') && !isDrawing(b);
+    if (undoing) {
+      if (
+        !isActivity(b) ||
+        b.byEvent ||
+        a.attachedTo === b.id ||
+        model.flows.some((f) => (!f.kind && (f.from === to || f.to === to)) || (f.from === from && f.to !== to))
+      )
+        return say('Буцаах үйл явдлаас өөр сумгүй нэг л алхам руу холбоно.', true);
+      if ((a.parent || '') !== (b.parent || '')) return say('Сум дэд процессын хилийг давдаггүй.', true);
+      kind = 'association';
+    } else if (a.type === 'participant' || b.type === 'participant') kind = 'message';
     else if (isDrawing(a) || isDrawing(b)) kind = 'association';
-    else if (!canLead(a)) return say('Төгсгөлөөс сум гарахгүй.', true);
-    else if (!canFollow(b)) return say('Эхлэл болон хил дээрх үйл явдал руу сум ордоггүй.', true);
+    else if (!canLead(a)) return say(a.type === 'endEvent' ? 'Төгсгөлөөс сум гарахгүй.' : `${title(a)}: эндээс сум гарахгүй.`, true);
+    else if (!canFollow(b)) return say(isEvent(b) ? 'Эхлэл болон хил дээрх үйл явдал руу сум ордоггүй.' : `${title(b)}: энд сум ордоггүй.`, true);
     else if ((a.parent || '') !== (b.parent || '')) return say('Сум дэд процессын хилийг давдаггүй.', true);
     if (model.flows.some((f) => f.from === from && f.to === to)) return say('Ийм сум байна.', true);
     say('');
@@ -187,6 +218,7 @@ export async function designerView(view, p, go) {
     if (kind) f.kind = kind;
     remember();
     model.flows.push(f);
+    if (undoing) b.undoes = true;
     selected = f.id;
     paint();
     properties();
@@ -234,7 +266,8 @@ export async function designerView(view, p, go) {
     const [w, t] = sizes[type] || [110, 80];
     const n = { id: freshID(type), type, x: 0, y: 0, w, h: t, ...structuredClone(preset) };
     const from = byID(selected);
-    const follows = from && canLead(from) && canFollow(n);
+    const undoing = isEdge(from, 'compensate') && isActivity(n) && !n.byEvent && !model.flows.some((f) => f.from === from.id);
+    const follows = from && canLead(from) && canFollow(n) && (undoing || !isEdge(from, 'compensate'));
     if (follows) {
       n.x = from.x + width(from) + (from.type.endsWith('Gateway') ? 110 : 60); // room for a condition
       n.y = Math.round(middle(from)[1] - t / 2);
@@ -244,7 +277,7 @@ export async function designerView(view, p, go) {
       n.y = Math.round((canvas.scrollTop + 60) / zoom / 10) * 10;
     }
     if (!isDrawing(n) || type === 'textAnnotation') {
-      const rooms = ['participant', 'lane', 'group', 'subProcess'];
+      const rooms = ['participant', 'lane', 'group', ...(type === 'subProcess' && !follows ? [] : ['subProcess'])];
       const free = () =>
         !model.nodes.some(
           (o) => !rooms.includes(o.type) && n.x < o.x + width(o) + 20 && o.x < n.x + w + 20 && n.y < o.y + height(o) + 20 && o.y < n.y + t + 20,
@@ -253,7 +286,14 @@ export async function designerView(view, p, go) {
     }
     model.nodes.push(n);
     settle(n);
-    if (follows && (from.parent || '') === (n.parent || '')) model.flows.push({ id: freshID('flow'), from: from.id, to: n.id });
+    if (follows && (from.parent || '') === (n.parent || '')) {
+      model.flows.push({ id: freshID('flow'), from: from.id, to: n.id, ...(undoing && { kind: 'association' }) });
+      if (undoing) n.undoes = true;
+    }
+    if (n.byEvent) {
+      const start = { id: freshID('startEvent'), type: 'startEvent', parent: n.id, x: n.x + 30, y: n.y + 80, w: 36, h: 36 };
+      model.nodes.push({ ...start, event: { kind: 'message' } });
+    }
     selected = n.id;
     paint();
     properties();
@@ -280,6 +320,16 @@ export async function designerView(view, p, go) {
     properties();
   }
 
+  // tidy lets go of what undid a step and is no longer connected with it.
+  function tidy() {
+    for (const n of model.nodes)
+      if (
+        n.undoes &&
+        !model.flows.some((f) => f.kind === 'association' && [f.from, f.to].includes(n.id) && [f.from, f.to].some((id) => isEdge(byID(id), 'compensate')))
+      )
+        delete n.undoes;
+  }
+
   function remove() {
     const n = byID(selected);
     change(() => {
@@ -289,6 +339,7 @@ export async function designerView(view, p, go) {
         model.flows = model.flows.filter((f) => !gone.has(f.from) && !gone.has(f.to));
       } else model.flows = model.flows.filter((f) => f.id !== selected);
       for (const x of model.nodes) if (x.default && !flowByID(x.default)) delete x.default;
+      tidy();
       selected = '';
     }, true);
     canvas.focus();
@@ -522,17 +573,47 @@ export async function designerView(view, p, go) {
   const other = processes.filter((x) => x.key !== model.key).map((x) => [x.key, x.name]);
   const systems = connections.map((c) => [c.name, c.description || c.name]);
 
+  // starts is whether an event starts its sub-process.
+  const starts = (n) => n.type === 'startEvent' && byID(n.parent)?.byEvent;
+  function possible(n) {
+    if (starts(n)) return [...gentle, 'error'];
+    const host = byID(n.type === 'boundaryEvent' ? n.attachedTo : n.parent);
+    return kinds[n.type]?.filter(
+      (k) =>
+        k === (n.event?.kind || '') ||
+        ((k !== 'cancel' || host?.transaction) && (k !== 'escalation' || n.type !== 'boundaryEvent' || host?.type === 'subProcess')),
+    );
+  }
+  // undoable are the steps that a compensation event could undo from where it is.
+  function undoable(n) {
+    const out = [];
+    for (let parent = n.parent || ''; ; parent = byID(parent).parent || '') {
+      for (const x of model.nodes)
+        if ((x.parent || '') === parent && !x.byEvent && (x.type === 'subProcess' || model.nodes.some((b) => b.attachedTo === x.id && isEdge(b, 'compensate'))))
+          out.push(x);
+      if (!byID(parent)?.byEvent) return out;
+    }
+  }
+
   function event(n) {
-    const options = kinds[n.type];
+    const options = possible(n);
     const e = n.event || {};
     const c = options && select(options.map((k) => [k, kindNames[k]]), e.kind || ''); // prettier-ignore
     c?.addEventListener('change', () =>
-      change(() => (n.event = c.value ? { kind: c.value, name: ['message', 'signal'].includes(c.value) ? e.name : undefined } : undefined), true),
+      change(() => {
+        const was = e.kind;
+        n.event = c.value ? { kind: c.value, name: ['message', 'signal'].includes(c.value) ? e.name : undefined } : undefined;
+        if (!gentle.includes(c.value)) delete n.keepsRunning;
+        // What undoes a step is not led to by an arrow, and the other way round.
+        if (n.type === 'boundaryEvent' && (was === 'compensate') !== (c.value === 'compensate')) model.flows = model.flows.filter((f) => f.from !== n.id);
+        if (c.value === 'link') model.flows = model.flows.filter((f) => (n.type === 'intermediateThrowEvent' ? f.from : f.to) !== n.id);
+        tidy();
+      }, true),
     );
     const waits = ['startEvent', 'intermediateCatchEvent', 'receiveTask', 'boundaryEvent'].includes(n.type);
     const out = [c && labelled('Төрөл', c)];
     if (e.kind === 'message') out.push(text('Мессежийн нэр', e, 'name'));
-    if (e.kind === 'message' && n.type !== 'startEvent')
+    if (e.kind === 'message' && (n.type !== 'startEvent' || starts(n)))
       out.push(
         text(
           'Түлхүүр',
@@ -542,12 +623,27 @@ export async function designerView(view, p, go) {
         ),
       );
     if (e.kind === 'signal') out.push(text('Дохионы нэр', e, 'name', 'Хүлээж байгаа бүх процесст хүрнэ.'));
+    if (e.kind === 'conditional')
+      out.push(
+        text('Нөхцөл', e, 'when', 'Утга өөрчлөгдөх бүрд шалгана. Жишээ нь: paid && documents.length > 2. Утга байхгүй байж болох бол vars.paid гэж бичнэ.'),
+      );
+    if (e.kind === 'link') out.push(text('Холбоосын нэр', e, 'name', 'Ижил нэртэй холбоос илгээсэн газраас хүлээж буй газар руу шууд үргэлжилнэ.'));
+    if (e.kind === 'escalation')
+      out.push(
+        text('Мэдэгдлийн код', e, 'name', waits ? 'Хоосон бол ямар ч мэдэгдлийг барина.' : 'Гадна талын дэд процессын хил дээр барина. Ажил үргэлжилнэ.'),
+      );
+    if (e.kind === 'compensate' && n.type !== 'boundaryEvent')
+      out.push(
+        pick('Юуг буцаах', e, 'name', [['', 'Хийсэн бүгдийг'], ...undoable(n).map((x) => [x.id, title(x)])], 'Сүүлд хийснээс нь эхэлж буцаана. Дуусахыг нь хүлээнэ.'), // prettier-ignore
+      );
+    if (isEdge(n, 'compensate')) out.push(h('p', { className: 'hint' }, 'Энэ алхмыг буцаах ажил руу сум зурна. Тэр нь зөвхөн буцаах үед хийгдэнэ.'));
+    if (e.kind === 'cancel') out.push(h('p', { className: 'hint' }, 'Дэд процесс дотор хийснийг бүгдийг буцаагаад, хил дээрх Цуцлах үйл явдлаас үргэлжилнэ.'));
     if (e.kind === 'error')
       out.push(text('Алдааны код', e, 'name', n.type === 'boundaryEvent' ? 'Хоосон бол ямар ч алдааг барина. Жишээ нь: HTTP_404, CALL_FAILED' : ''));
     if (e.kind === 'timer') {
-      if (n.type !== 'startEvent') out.push(text('Хэр удаан', e, 'after', 'PT15M = 15 минут, P3D = 3 хоног. = тэмдгээр эхэлбэл илэрхийлэл.'));
+      if (n.type !== 'startEvent' || starts(n)) out.push(text('Хэр удаан', e, 'after', 'PT15M = 15 минут, P3D = 3 хоног. = тэмдгээр эхэлбэл илэрхийлэл.'));
       out.push(text('Эсвэл хэзээ', e, 'at', '2026-12-31T09:00'));
-      if (n.type === 'startEvent' || n.keepsRunning)
+      if ((n.type === 'startEvent' && !starts(n)) || n.keepsRunning)
         out.push(text('Эсвэл давтамж', e, 'every', '0 9 * * 1-5 = ажлын өдөр 9 цагт, R3/PT1H = цаг тутам 3 удаа.'));
     }
     return out;
@@ -556,10 +652,10 @@ export async function designerView(view, p, go) {
   function about(n) {
     const out = [text('Нэр', n, 'name')];
     if (isDrawing(n)) return n.type === 'textAnnotation' ? [long('Тайлбар', n, 'name')] : out;
-    if (n.type === 'boundaryEvent' && n.event?.kind !== 'error') {
+    if ((n.type === 'boundaryEvent' || starts(n)) && gentle.includes(n.event?.kind)) {
       const c = check(n.keepsRunning);
       c.addEventListener('change', () => change(() => (n.keepsRunning = c.checked || undefined), true));
-      out.push(labelled('Алхмыг зогсоохгүй, зэрэг явуулна', c));
+      out.push(labelled(starts(n) ? 'Бусад ажлыг зогсоохгүй, зэрэг явуулна' : 'Алхмыг зогсоохгүй, зэрэг явуулна', c));
     }
     if (isEvent(n) || n.type === 'sendTask' || n.type === 'receiveTask') out.push(event(n));
     if (n.type === 'startEvent' && !n.parent) out.push(fields(n, 'Эхлүүлэхэд хэрэгтэй утга', 'Эдгээрийг өгөөгүй бол процесс эхлэхгүй.'));
@@ -592,6 +688,7 @@ export async function designerView(view, p, go) {
       );
     }
     if (n.type === 'scriptTask') out.push(long('Скрипт', n, 'script', 'JavaScript. Утгыг vars-аас уншиж, vars руу бичнэ: vars.total = price * 2', 8));
+    if (n.type === 'businessRuleTask') out.push(rules(n));
     if (n.type === 'callActivity')
       out.push(
         pick('Процесс', n, 'calls', [['', 'Сонгоно уу'], ...other]),
@@ -600,34 +697,86 @@ export async function designerView(view, p, go) {
       );
     if (n.type === 'subProcess')
       out.push(values('Өөрийн утга', n, 'inputs', 'Зөвхөн дэд процесс дотор харагдана.'), values('Гаргах утга', n, 'outputs', expression));
-    const sends = n.type === 'sendTask' || (['intermediateThrowEvent', 'endEvent'].includes(n.type) && ['message', 'signal'].includes(n.event?.kind));
+    const sends =
+      n.type === 'sendTask' || (['intermediateThrowEvent', 'endEvent'].includes(n.type) && ['message', 'signal', 'escalation'].includes(n.event?.kind));
     if (sends) out.push(values('Илгээх утга', n, 'inputs', expression));
     if (sends && n.event.kind === 'message') {
       const c = select([['', 'Энд ажилладаг процесс руу'], ...systems], n.send?.connection || '');
       c.addEventListener('change', () => change(() => (n.send = c.value ? { connection: c.value, path: n.send?.path || '/' } : undefined), true));
       out.push(labelled('Хаашаа', c), n.send && text('Зам', n.send, 'path'));
     }
-    if (['receiveTask', 'intermediateCatchEvent', 'boundaryEvent', 'startEvent'].includes(n.type) && n.event && n.event.kind !== 'timer')
+    if (
+      ['receiveTask', 'intermediateCatchEvent', 'boundaryEvent', 'startEvent'].includes(n.type) &&
+      ['message', 'signal', 'error', 'escalation'].includes(n.event?.kind)
+    )
       out.push(
         values(
           'Авч үлдэх утга',
           n,
           'outputs',
-          n.event.kind === 'error' ? 'Алдаа нь error.code, error.message.' : 'Ирсэн утга нь message дотор. Хоосон бол бүгдийг авна.',
+          n.event.kind === 'error'
+            ? 'Алдаа нь error.code, error.message.'
+            : n.event.kind === 'escalation'
+              ? 'Код нь escalation.code, утга нь message дотор.'
+              : 'Ирсэн утга нь message дотор. Хоосон бол бүгдийг авна.',
         ),
       );
-    if (isActivity(n)) out.push(loop(n));
+    if (isActivity(n) && !n.byEvent) out.push(loop(n));
     return out;
   }
 
+  // rules is a decision table: a row is a condition, and values a line each.
+  const rules = (n) =>
+    several(
+      'Дүрэм',
+      n,
+      'rules',
+      [
+        ['when', 'Нөхцөл', plain(false)],
+        [
+          'set',
+          'Утга, мөр бүрд: нэр = илэрхийлэл',
+          (v) => {
+            const el = area((v || []).map((x) => `${x.name} = ${x.value}`).join('\n'), { rows: 2 });
+            const all = () =>
+              el.value
+                .split('\n')
+                .filter((l) => l.trim())
+                .map((l) => {
+                  const at = l.indexOf('=');
+                  return at < 0 ? { name: l.trim(), value: '' } : { name: l.slice(0, at).trim(), value: l.slice(at + 1).trim() };
+                });
+            return { el, value: () => (all().length ? all() : undefined) };
+          },
+        ],
+      ],
+      'Дээрээс нь шалгаж, биелсэн эхний дүрмийн утгыг авна. Нөхцөлгүй дүрэм үргэлж биелнэ, тул сүүлд нь тавина. Аль нь ч биелэхгүй бол NO_RULE алдаа гарна.',
+    );
+
   function loop(n) {
-    const on = check(n.loop);
-    on.addEventListener('change', () => change(() => (n.loop = on.checked ? { over: '' } : undefined), true));
+    const how = select([['', 'Нэг л удаа'], ['over', 'Жагсаалтын зүйл бүрд'], ['while', 'Нөхцөл биелж байх хооронд']], n.loop ? (repeats(n.loop) ? 'while' : 'over') : ''); // prettier-ignore
+    how.addEventListener('change', () => change(() => (n.loop = { over: { over: '' }, while: { over: '', while: '' } }[how.value]), true));
+    if (repeats(n.loop)) {
+      const l = n.loop;
+      const as = input(l.while);
+      as.addEventListener('change', () => change(() => (l.while = as.value.trim())));
+      return h(
+        'details',
+        { open: true },
+        h('summary', {}, 'Давталт'),
+        labelled('Хэдэн удаа хийх', how),
+        labelled('Ямар үед дахих', as, 'Давталт бүрийн дараа шалгана. Жишээ нь: !complete'),
+        tick('Эхний удаагаас өмнө ч шалгах', l, 'first', 'Биелэхгүй бол нэг ч удаа хийхгүй.'),
+        whole('Хамгийн олон удаа', l, 'most'),
+        text('Цуглуулах утга', l, 'collect', expression),
+        text('Цуглуулсны нэр', l, 'into'),
+      );
+    }
     return h(
       'details',
       { open: !!n.loop },
       h('summary', {}, 'Давталт'),
-      labelled('Жагсаалтын зүйл бүрд хийх', on),
+      labelled('Хэдэн удаа хийх', how),
       n.loop && [
         text('Юугаар', n.loop, 'over', 'Жагсаалт эсвэл тоо өгөх илэрхийлэл, жишээ нь: documents'),
         text('Зүйлийн нэр', n.loop, 'item', 'Давталт бүрд энэ нэртэй утга болно.'),
@@ -651,8 +800,9 @@ export async function designerView(view, p, go) {
       return;
     }
     if (n) {
-      const quick =
-        canLead(n) && !(n.type === 'eventBasedGateway')
+      const quick = isEdge(n, 'compensate')
+        ? [['serviceTask', { call: { connection: '', method: 'POST', path: '/' } }], ['userTask', { task: {}, fields: [] }], ['scriptTask']] // prettier-ignore
+        : canLead(n) && !(n.type === 'eventBasedGateway')
           ? [['userTask', { task: {}, fields: [] }], ['serviceTask', { call: { connection: '', method: 'GET', path: '/' } }], ['exclusiveGateway'], ['endEvent']] // prettier-ignore
           : n.type === 'eventBasedGateway'
             ? [
@@ -664,7 +814,7 @@ export async function designerView(view, p, go) {
         ...h(
           'div',
           {},
-          h('h3', {}, names[n.type], ' ', h('small', {}, n.id)),
+          h('h3', {}, called(n), ' ', h('small', {}, n.id)),
           h(
             'div',
             { className: 'row' },
@@ -673,10 +823,10 @@ export async function designerView(view, p, go) {
               paint();
               properties();
             }),
-            isActivity(n) && button('Хил дээр үйл явдал нэмэх', () => attach(n)),
+            isActivity(n) && !n.byEvent && button('Хил дээр үйл явдал нэмэх', () => attach(n)),
             button('Устгах', remove, 'quiet danger'),
           ),
-          quick.length > 0 && h('div', { className: 'row' }, 'Дараа нь:', quick.map(([type, preset]) => button(names[type], () => add(type, preset)))), // prettier-ignore
+          quick.length > 0 && h('div', { className: 'row' }, isEdge(n, 'compensate') ? 'Буцаах ажил:' : 'Дараа нь:', quick.map(([type, preset]) => button(called({ type }), () => add(type, preset)))), // prettier-ignore
           about(n),
         ).childNodes,
       );
@@ -814,7 +964,9 @@ export async function designerView(view, p, go) {
             'div',
             {},
             h('h4', {}, legend),
-            all.map(([type, preset]) => h('button', { type: 'button', className: 'quiet', onclick: () => add(type, preset) }, mini(type, preset), names[type])),
+            all.map(([type, preset]) =>
+              h('button', { type: 'button', className: 'quiet', onclick: () => add(type, preset) }, mini(type, preset), called({ type, ...preset })),
+            ),
           ),
         ),
       ),
