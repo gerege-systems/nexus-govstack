@@ -87,6 +87,7 @@ type request struct {
 	finished               *time.Time
 	certificateID          string
 	orderSealed, state     []byte
+	unasked                bool // the phone is left alone, which nobody is told
 	order                  order
 }
 
@@ -149,7 +150,8 @@ func (e *esignature) start(ctx context.Context, c blocksdk.Client, q *request, k
 	// around the limit. Until the phone has, it is nobody's, and just runs out if
 	// the block stops here.
 	q.step = "nobody"
-	if err := e.reserve(ctx, c, q); err != nil || q.order.Individual == "" {
+	q.unasked = q.unasked || q.order.Individual == ""
+	if err := e.reserve(ctx, c, q); err != nil || q.unasked {
 		return err
 	}
 	// Whoever asked may go away, and the phone rings all the same.
@@ -216,7 +218,7 @@ func (e *esignature) reserve(ctx context.Context, c blocksdk.Client, q *request)
 			q.id, q.client, q.clientName, q.kind, q.signatureType, person, q.step, q.code, q.nonce, order, state, q.expires); err != nil {
 			return err
 		}
-		if q.order.Individual != "" {
+		if !q.unasked {
 			return nil // it is audited once it was made
 		}
 		return audited(ctx, tx, c, q)

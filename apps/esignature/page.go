@@ -129,6 +129,8 @@ func (e *esignature) startOnPage(w http.ResponseWriter, r *http.Request) {
 	case q.fits(s.holder):
 		q.order.Individual, known = s.individual, s.holder
 	default:
+		// It counts for the person, as it would if they were asked.
+		q.order.Individual, q.unasked = s.individual, true
 		slog.WarnContext(r.Context(), "a person's key signs only SHA2-256, and was asked for more", "client", c.ID, "hash_type", body.HashType)
 	}
 	if err := e.start(r.Context(), *c, q, known, nil); err != nil {

@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
@@ -14,6 +17,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -918,6 +922,49 @@ func TestAPseudonymThatIsNobodysLooksLikeAnother(t *testing.T) {
 	}
 	if n := w.count(`SELECT count(DISTINCT round(extract(epoch FROM expires_at - created_at) / 10)) FROM requests WHERE kind = 'hash'`); n != 1 {
 		t.Errorf("they run out after %d different times", n)
+	}
+}
+
+func TestAHashThatAKeyCannotSignCountsForItsPerson(t *testing.T) {
+	w := newWorld(t)
+	w.page()
+	// Bold's key is on an elliptic curve, and signs SHA2-256 only.
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := w.DB().QueryRow(context.Background(), `SELECT id FROM certificates`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := w.e.sealJSON(holder{Certificate: der, Device: bold}, "certificate:"+id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(`UPDATE certificates SET sealed = $1`, sealed)
+	long := sha512.Sum512([]byte("a"))
+	for _, who := range []string{"bold", "nobody"} {
+		body := with(with(hashOf("a"), "callbackUrl", callback), "pseudonym", who)
+		start := func(status int) {
+			t.Helper()
+			raw, _ := json.Marshal(body)
+			w.Do(status, "POST", "/v1/sign/interactivePseudonym/start", "", string(raw))
+		}
+		short := body["hash"]
+		body["hash"], body["hashType"] = base64.StdEncoding.EncodeToString(long[:]), "SHA2-512"
+		for range asksInTenMinutes {
+			start(201)
+		}
+		body["hash"], body["hashType"] = short, "SHA2-256"
+		start(429)
+	}
+	if len(w.provider.asked) != 0 {
+		t.Errorf("the phone showed %q", w.provider.asked)
 	}
 }
 
