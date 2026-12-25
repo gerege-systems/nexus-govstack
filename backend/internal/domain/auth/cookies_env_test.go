@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // ENVIRONMENT=Production passes the production startup checks, so the session

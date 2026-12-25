@@ -7,7 +7,7 @@
 package auth
 
 import (
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 	"golang.org/x/time/rate"
 )
 

@@ -10,8 +10,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
 )
 
 // The provider an administrator names is the one asked, with that provider's key,

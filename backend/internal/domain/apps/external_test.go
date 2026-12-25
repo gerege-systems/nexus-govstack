@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 )
 
 // The whole external-app path, from the manifest that ships in catalog/ to the

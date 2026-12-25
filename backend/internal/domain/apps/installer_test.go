@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // The platform must not decide anything by an app's permission code.

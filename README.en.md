@@ -2,7 +2,7 @@
 
 [Монгол](README.md) · **English**
 
-[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)
+[![CI](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml)
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
 
 An open source platform for digital public services. A person or an organisation
@@ -35,7 +35,7 @@ put together.
 You need Docker with Compose, and `openssl`.
 
 ```sh
-git clone https://github.com/gerege-systems/nexus-govstack.git
+git clone https://github.com/govstack-mn/nexus-govstack.git
 cd nexus-govstack
 cp .env.example deploy/.env          # set the four secrets and the address
 docker compose -f deploy/docker-compose.yml up -d --build

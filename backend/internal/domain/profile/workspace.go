@@ -12,10 +12,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // Workspace is the workspace as a screen shows it.

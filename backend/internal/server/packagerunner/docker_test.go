@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // Against the real Engine: PACKAGE_RUNNER_DOCKER_IMAGE names a small image by

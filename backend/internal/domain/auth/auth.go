@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // ErrUnauthorized is returned when a context carries no caller.

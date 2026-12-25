@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"

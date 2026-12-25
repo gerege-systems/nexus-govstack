@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // A distribution constructs its module the way a product's main() does, and

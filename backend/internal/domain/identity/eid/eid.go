@@ -20,11 +20,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 )
 
 // PollWindow is how long the relying party holds a session poll open before it

@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // A person's connectors are other services, and what one of them returns — a

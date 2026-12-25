@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // CSRFMiddleware rejects cross-site state-changing requests authenticated by

@@ -12,6 +12,6 @@
 зөвшөөрөхгүй.
 
 Байж болохгүй зүйл болвол хариуцагчдад
-[энэ маягтаар](https://github.com/gerege-systems/nexus-govstack/security/advisories/new)
+[энэ маягтаар](https://github.com/govstack-mn/nexus-govstack/security/advisories/new)
 нууцаар мэдэгдэж, гарчгаа «Conduct» гэж эхлүүлээрэй. Хэн мэдээлснийг задруулахгүй.
 Хариуцагчид агуулгыг устгах, сануулах, төслөөс хасах эрхтэй.

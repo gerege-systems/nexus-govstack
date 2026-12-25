@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	manifest "github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	manifest "github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 const (

@@ -25,7 +25,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 var sixDigits = regexp.MustCompile(`\b[0-9]{6}\b`)

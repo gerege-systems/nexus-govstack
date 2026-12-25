@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )

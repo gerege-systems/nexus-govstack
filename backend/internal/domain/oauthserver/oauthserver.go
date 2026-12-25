@@ -28,11 +28,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // Lifetimes. Access tokens are short because they cannot be revoked mid-flight

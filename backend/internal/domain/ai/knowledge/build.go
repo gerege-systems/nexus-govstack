@@ -15,8 +15,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // maxChunk bounds one passage, in runes: enough for a section, small enough that

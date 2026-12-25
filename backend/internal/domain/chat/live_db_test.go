@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/chat"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/chat"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
 )
 
 // live is the recording the fixture's handlers use: Redis when the tests

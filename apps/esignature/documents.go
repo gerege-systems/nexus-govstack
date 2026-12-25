@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 )
 
 // maxDocument is the SDK's: a signature is added to it, and has to fit.

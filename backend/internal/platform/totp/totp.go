@@ -24,8 +24,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 
 	"github.com/pquerna/otp"
 	pqtotp "github.com/pquerna/otp/totp"

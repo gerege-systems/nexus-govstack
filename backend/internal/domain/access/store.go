@@ -13,7 +13,7 @@ import (
 	"maps"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

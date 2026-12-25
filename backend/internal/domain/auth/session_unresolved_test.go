@@ -15,7 +15,7 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 )
 
 // What a session that did not resolve is answered with.

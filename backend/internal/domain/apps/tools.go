@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/mcpclient"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/netguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/mcpclient"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/netguard"
 )
 
 // An app's tools are its third surface beside the tab and the link: an MCP

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/resilience"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/resilience"
 )
 
 func TestLoadShedder(t *testing.T) {

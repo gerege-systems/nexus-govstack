@@ -11,8 +11,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 func (h *Handlers) Middleware(next http.Handler) http.Handler {

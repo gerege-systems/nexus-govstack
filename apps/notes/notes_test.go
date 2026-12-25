@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/appsdk"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/appsdk"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

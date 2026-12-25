@@ -3,7 +3,7 @@ package catalog_test
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 func TestValidateManifest(t *testing.T) {

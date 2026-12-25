@@ -29,10 +29,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // apiRolePool is a pool whose sessions are gerege_nexus_api behind dbguard.

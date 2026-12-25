@@ -11,13 +11,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eidmongolia"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/flags"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eidmongolia"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/flags"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // A booking contract with nobody providing it is what this test used to exist

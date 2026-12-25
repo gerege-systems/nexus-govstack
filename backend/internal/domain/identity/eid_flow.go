@@ -12,12 +12,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/audit"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	eidflow "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/flow"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/audit"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	eidflow "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/flow"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 )
 
 // The e-ID session a client started, tied to that client — see

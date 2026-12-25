@@ -23,7 +23,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
 )
 
 // listedCore is registry.core_apps as last read; nil until the first read.

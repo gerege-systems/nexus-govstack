@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/chat"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/chat"
 )
 
 // A member's prompts are their own in one workspace: kept, listed by name,

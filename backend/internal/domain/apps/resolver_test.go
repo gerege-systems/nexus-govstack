@@ -3,10 +3,10 @@ package apps_test
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 func TestDependencyGraph_ResolutionAndCycleDetection(t *testing.T) {

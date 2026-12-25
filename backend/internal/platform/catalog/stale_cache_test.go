@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 )
 
 // The disk cache is the one source that can be older than the binary reading

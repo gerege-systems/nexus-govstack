@@ -14,8 +14,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/sse"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/sse"
 )
 
 // Streamer is a Generator that can say its answer as it is written. text is

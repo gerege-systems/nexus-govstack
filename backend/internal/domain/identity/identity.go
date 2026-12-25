@@ -22,11 +22,11 @@
 package identity
 
 import (
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/accounts"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	eidflow "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/flow"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/accounts"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	eidflow "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/flow"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

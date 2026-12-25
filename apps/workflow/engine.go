@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blockapi"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/federation"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/federation"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 func TestAFederatedCitizenIsFoundByTheirGeregeNumber(t *testing.T) {

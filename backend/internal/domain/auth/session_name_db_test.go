@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // An app shows who wrote what from the claims alone, so the name rides on the

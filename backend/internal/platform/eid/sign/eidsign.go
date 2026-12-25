@@ -55,8 +55,8 @@ import (
 	eid "github.com/gerege-systems/eid-mongolia-sdk-go"
 	"github.com/gerege-systems/eid-mongolia-sdk-go/pades"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	eidrp "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	eidrp "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // What can go wrong, as errors a caller can match on.

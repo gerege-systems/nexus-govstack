@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // pendingStore keeps what the relying party sent per e-ID session in

@@ -7,8 +7,8 @@
 package app
 
 import (
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // asSignatureCounter lets a module count a signature without reaching the

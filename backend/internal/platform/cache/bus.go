@@ -26,8 +26,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
 	"github.com/redis/go-redis/v9"
 )
 

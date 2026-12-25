@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthclients"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthclients/memory"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthclients"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthclients/memory"
 )
 
 // vocabulary is this deployment as the tests state it: the grants the token

@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 )
 
 // A signature says the registry wrote a document, not that it still means it.

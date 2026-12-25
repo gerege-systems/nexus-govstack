@@ -1,12 +1,12 @@
-module github.com/gerege-systems/nexus-govstack/apps/sample
+module github.com/govstack-mn/nexus-govstack/apps/sample
 
 go 1.26.0
 
 toolchain go1.26.12
 
 require (
-	github.com/gerege-systems/nexus-govstack/backend v0.0.0
 	github.com/go-chi/chi/v5 v5.5.0
+	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 )
 
@@ -56,4 +56,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/gerege-systems/nexus-govstack/backend => ../../backend
+replace github.com/govstack-mn/nexus-govstack/backend => ../../backend

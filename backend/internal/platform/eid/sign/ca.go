@@ -20,7 +20,7 @@ import (
 	"net/url"
 	"strings"
 
-	eidrp "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	eidrp "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 func randID() string {

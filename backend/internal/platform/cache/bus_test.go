@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
 )
 
 // A bus with no Redis is a supported deployment, not a broken one: it has to

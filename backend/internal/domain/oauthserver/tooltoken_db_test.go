@@ -11,7 +11,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

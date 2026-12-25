@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // A manifest's menu groups are the app's to name, and named for what is in

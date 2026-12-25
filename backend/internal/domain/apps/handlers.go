@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/access"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/access"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

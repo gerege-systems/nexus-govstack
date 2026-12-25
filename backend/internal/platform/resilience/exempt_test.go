@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/resilience"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/resilience"
 )
 
 // With every slot taken by long polls, the healthcheck still answers — and a

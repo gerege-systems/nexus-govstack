@@ -32,10 +32,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	coreeid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	coreeid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 )
 
 // bindFixture is the link fixture without the person: nobody is signed in when

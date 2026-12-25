@@ -3,7 +3,7 @@ package eid_test
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity/eid"
 )
 
 // A relying party set after boot — from /admin, or here the environment

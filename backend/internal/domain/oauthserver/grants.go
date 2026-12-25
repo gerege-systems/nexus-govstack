@@ -14,8 +14,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/httpx"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/httpx"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -16,7 +16,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
 )
 
 // derive is a key for one purpose. BLOCK_SECRET itself is used for nothing

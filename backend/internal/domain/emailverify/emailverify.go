@@ -28,10 +28,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/mailrail"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/telemetry"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/mailrail"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/telemetry"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

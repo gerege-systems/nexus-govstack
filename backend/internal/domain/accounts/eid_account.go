@@ -28,16 +28,16 @@ import (
 	"os"
 	"strings"
 
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/pgerr"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/pgerr"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // Accounts resolves, opens and links e-ID accounts.

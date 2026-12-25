@@ -54,19 +54,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/access"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/ai"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/apps"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/emailverify"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/identity"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/profile"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/access"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/apps"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/emailverify"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/identity"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/profile"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 var updateChains = flag.Bool("update", false, "rewrite testdata/route_chains.txt from the current router")
@@ -291,7 +291,7 @@ func funcName(f any) string {
 	return last
 }
 
-const modulePath = "github.com/gerege-systems/nexus-govstack/backend"
+const modulePath = "github.com/govstack-mn/nexus-govstack/backend"
 
 // diffLines lists the lines each side has and the other does not.
 func diffLines(want, got string) string {

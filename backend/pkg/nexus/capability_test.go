@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 type pricer interface{ Price() int }

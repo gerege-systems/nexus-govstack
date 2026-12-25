@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // These two came from internal/domain/integration on 2026-08-27, when the

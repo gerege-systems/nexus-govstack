@@ -3,7 +3,7 @@ package access
 import (
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // PermissionStore answers what a person may do in a workspace.

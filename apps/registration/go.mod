@@ -1,4 +1,4 @@
-module github.com/gerege-systems/nexus-govstack/apps/registration
+module github.com/govstack-mn/nexus-govstack/apps/registration
 
 go 1.26.0
 
@@ -6,9 +6,9 @@ toolchain go1.26.12
 
 require (
 	codeberg.org/go-pdf/fpdf v0.12.0
-	github.com/gerege-systems/nexus-govstack/backend v0.0.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/google/uuid v1.6.0
+	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/makiuchi-d/gozxing v0.1.1
 )
@@ -60,4 +60,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/gerege-systems/nexus-govstack/backend => ../../backend
+replace github.com/govstack-mn/nexus-govstack/backend => ../../backend

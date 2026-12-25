@@ -14,8 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 // Pre-registration: a person an administrator files by register number

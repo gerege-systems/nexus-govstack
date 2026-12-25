@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/directory"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/directory"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 )
 
 // Switching somebody's membership off revokes their open invitations in that

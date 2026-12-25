@@ -14,7 +14,7 @@ package apps
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // gatedModule and selfGatedModule stand in for the two answers a real module

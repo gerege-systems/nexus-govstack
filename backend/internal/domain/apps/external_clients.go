@@ -14,7 +14,7 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // externalClient is one client as an external app's manifest declares it.

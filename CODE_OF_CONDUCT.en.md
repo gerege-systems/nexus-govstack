@@ -12,6 +12,6 @@ respect people's privacy. Harassment, insults and publishing someone's private
 information are not accepted.
 
 If something happens that should not have, tell the maintainers privately with
-[this form](https://github.com/gerege-systems/nexus-govstack/security/advisories/new)
+[this form](https://github.com/govstack-mn/nexus-govstack/security/advisories/new)
 and begin the title with “Conduct”. They will keep who reported it to themselves,
 and may remove content, warn somebody or exclude them.

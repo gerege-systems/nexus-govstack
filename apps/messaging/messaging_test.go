@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 type testMessaging struct {

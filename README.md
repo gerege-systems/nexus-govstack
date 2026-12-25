@@ -2,7 +2,7 @@
 
 **Монгол** · [English](README.en.md)
 
-[![CI](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gerege-systems/nexus-govstack/actions/workflows/ci.yml)
+[![CI](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/govstack-mn/nexus-govstack/actions/workflows/ci.yml)
 [![Лиценз: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
 
 Төрийн болон олон нийтийн цахим үйлчилгээнд зориулсан нээлттэй эхийн платформ.
@@ -36,7 +36,7 @@ Go болон PostgreSQL дээр ажиллах API нь React вэб хууд�
 Compose-той Docker болон `openssl` хэрэгтэй.
 
 ```sh
-git clone https://github.com/gerege-systems/nexus-govstack.git
+git clone https://github.com/govstack-mn/nexus-govstack.git
 cd nexus-govstack
 cp .env.example deploy/.env          # дөрвөн нууц утга, хаягаа бөглөнө
 docker compose -f deploy/docker-compose.yml up -d --build

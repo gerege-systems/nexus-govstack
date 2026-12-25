@@ -22,8 +22,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/credentials"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/credentials"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 )
 
 // GoogleIssuer is Google's OpenID Connect issuer. It is fixed rather than

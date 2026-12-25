@@ -34,8 +34,8 @@ import (
 	"io/fs"
 	"net/http"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 //go:embed migrations/*.sql

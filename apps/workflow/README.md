@@ -49,7 +49,7 @@ BPMN нь юуны дараа юу болохыг хэлдэг. Түүний з�
 
 ```xml
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-             xmlns:nexus="https://github.com/gerege-systems/nexus-govstack/bpmn">
+             xmlns:nexus="https://github.com/govstack-mn/nexus-govstack/bpmn">
   <process id="permit" name="Building permit" isExecutable="true">
     <startEvent id="asked">
       <extensionElements><nexus:field name="area" type="number" required="true"/></extensionElements>

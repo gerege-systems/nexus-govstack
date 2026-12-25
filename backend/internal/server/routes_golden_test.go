@@ -41,9 +41,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/host/hosttest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/go-chi/chi/v5"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/host/hosttest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 var updateRoutes = flag.Bool("update", false, "rewrite testdata/routes.txt from the current router")

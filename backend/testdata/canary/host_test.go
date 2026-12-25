@@ -1,8 +1,8 @@
 package canary
 
 import (
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/host"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/host"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // A distribution's main.go, as the compiler sees it: every field of

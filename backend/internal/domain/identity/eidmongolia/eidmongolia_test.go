@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	signuc "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/sign"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	signuc "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/sign"
 )
 
 func TestFirstNonEmptySkipsBlankAndTrims(t *testing.T) {

@@ -9,8 +9,8 @@ module github.com/gerege-systems/nexus/testdata/canary
 go 1.26.0
 
 require (
-	github.com/gerege-systems/nexus-govstack/backend v0.0.0
 	github.com/go-chi/chi/v5 v5.5.0
+	github.com/govstack-mn/nexus-govstack/backend v0.0.0
 )
 
 require (
@@ -91,7 +91,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/gerege-systems/nexus-govstack/backend => ../../
+replace github.com/govstack-mn/nexus-govstack/backend => ../../
 
 // The core's e-ID signing reads PDFs through a fork, and a replace binds only
 // the main module: a distribution that runs host.Run carries the same line.

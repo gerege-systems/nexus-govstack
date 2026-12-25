@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/appsdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/appsdk"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

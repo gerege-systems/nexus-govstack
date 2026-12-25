@@ -26,7 +26,7 @@ import (
 	"testing"
 	"time"
 
-	eidrp "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/rp"
+	eidrp "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/rp"
 )
 
 // A fake e-ID that signs like the real one: a root, a citizen issuer below it,

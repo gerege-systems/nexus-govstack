@@ -7,10 +7,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/secrethash"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/secrethash"
 	"github.com/jackc/pgx/v5"
 )
 

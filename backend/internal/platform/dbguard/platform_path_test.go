@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/dbguard"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/dbguard"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // OnPlatformPath clears every marker PrepareConn binds on. A context that kept a workspace or a person scope would be bound

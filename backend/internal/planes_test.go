@@ -12,7 +12,7 @@ import (
 // floor imports no feature, so everything built on it stays free to be used
 // by any of them. Composition lives in internal/server and cmd/.
 
-const modulePrefix = "github.com/gerege-systems/nexus-govstack/backend"
+const modulePrefix = "github.com/govstack-mn/nexus-govstack/backend"
 
 // There is no operator console. The deployment is administered from inside
 // the workspace by people with registry.users.is_admin (internal/domain/admin),

@@ -9,7 +9,7 @@ package catalog_test
 import (
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // An app's tab is framed only from a site that is not the deployment's own.

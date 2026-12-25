@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	signuc "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid/sign"
+	signuc "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid/sign"
 )
 
 // The mock rail serves canned ceremonies so the screens, the demo deployment

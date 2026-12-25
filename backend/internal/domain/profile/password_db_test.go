@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/security"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 )
 
 func TestChangePasswordRequiresTheCurrentOne(t *testing.T) {

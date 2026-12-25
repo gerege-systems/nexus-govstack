@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
 	"github.com/getsentry/sentry-go"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 	"go.opentelemetry.io/otel/trace"
 )
 

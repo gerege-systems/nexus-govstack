@@ -11,9 +11,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/gemini"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/mcpclient"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/nexus"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/gemini"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/mcpclient"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
 
 // ConnectorTool is one tool of a service the person connected (an MCP

@@ -16,7 +16,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

@@ -13,9 +13,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/oauthserver"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 type tokens map[string]string

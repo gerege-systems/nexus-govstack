@@ -20,13 +20,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/testutil"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/testutil"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/cache/memo"
-	kerneleid "github.com/gerege-systems/nexus-govstack/backend/internal/platform/eid"
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/settings"
 	"github.com/google/uuid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/cache/memo"
+	kerneleid "github.com/govstack-mn/nexus-govstack/backend/internal/platform/eid"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/settings"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

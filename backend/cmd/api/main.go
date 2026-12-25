@@ -18,8 +18,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/host"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/host"
 )
 
 func main() {

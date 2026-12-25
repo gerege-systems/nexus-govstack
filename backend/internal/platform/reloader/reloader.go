@@ -19,7 +19,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/async"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/async"
 )
 
 // Interval is how far memory may trail the table on a replica nobody told:

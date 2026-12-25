@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/ai/knowledge"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/ai/knowledge"
 )
 
 func main() {

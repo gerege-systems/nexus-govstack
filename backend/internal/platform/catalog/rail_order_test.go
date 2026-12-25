@@ -11,8 +11,8 @@ import (
 	"sort"
 	"testing"
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 )
 
 // The order the shell draws the app rail in, and which app it draws as itself.

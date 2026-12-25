@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/llm/sse"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/llm/sse"
 )
 
 // StreamContent is GenerateContent, said as it is written

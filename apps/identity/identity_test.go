@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/blocksdk/blocktest"
-	"github.com/gerege-systems/nexus-govstack/backend/pkg/catalog"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk/blocktest"
+	"github.com/govstack-mn/nexus-govstack/backend/pkg/catalog"
 	"github.com/jackc/pgx/v5"
 )
 

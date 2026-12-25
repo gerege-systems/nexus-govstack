@@ -19,7 +19,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/domain/auth"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 )
 
 // refreshTokenFor runs the code flow and returns the refresh token it issued.

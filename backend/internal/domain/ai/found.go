@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/textcut"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/textcut"
 )
 
 // found is a tool's result kept from the model by the data policy.

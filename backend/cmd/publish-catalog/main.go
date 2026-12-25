@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gerege-systems/nexus-govstack/backend/internal/platform/config"
-	_ "github.com/gerege-systems/nexus-govstack/backend/internal/platform/outbound" // TLS 1.3 for the calls it makes
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
+	_ "github.com/govstack-mn/nexus-govstack/backend/internal/platform/outbound" // TLS 1.3 for the calls it makes
 
-	appcatalog "github.com/gerege-systems/nexus-govstack/backend/internal/platform/catalog"
+	appcatalog "github.com/govstack-mn/nexus-govstack/backend/internal/platform/catalog"
 )
 
 // What this is for.

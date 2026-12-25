@@ -5,7 +5,7 @@
 ## Эмзэг байдал мэдээлэх
 
 Нийтэд ил issue бүү нээгээрэй.
-[Report a vulnerability](https://github.com/gerege-systems/nexus-govstack/security/advisories/new)
+[Report a vulnerability](https://github.com/govstack-mn/nexus-govstack/security/advisories/new)
 маягтаар юу хийсэн, юу болсон, юу болох ёстой байсан, аль commit эсвэл хувилбар дээр
 гарсныг бичнэ үү. Мэдээллийг зөвхөн төслийн хариуцагчид харна. Монгол, англи аль ч
 хэлээр болно.
