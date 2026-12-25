@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,6 +281,22 @@ func TestACallIsMadeOnceAndTriedAgain(t *testing.T) {
 	// An address inside, and a path that is not one.
 	w.do(400, "PUT", "/v1/connections/x", `{"url":"ftp://a.mn"}`)
 	w.do(400, "PUT", "/v1/connections/x", `{"url":"https://user@a.mn"}`)
+}
+
+func TestACallThatFailsIsLoggedWithoutItsPath(t *testing.T) {
+	w := newWorld(t)
+	var log bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	w.do(200, "PUT", "/v1/connections/registry", `{"url":"http://127.0.0.1:1"}`)
+	w.publish("ask", "startEvent:s serviceTask:c endEvent:e", "s>c\nc>e", func(m *Model) {
+		m.byID["c"].Call = &Call{Connection: "registry", Method: "GET", Path: "=`/people/${number}`"}
+	})
+	w.start("ask", `{"number":"AA00112233"}`)
+	w.work()
+	if text := log.String(); strings.Contains(text, "AA00112233") || !strings.Contains(text, "a call failed") || !strings.Contains(text, "refused") {
+		t.Errorf("the log is %s", text)
+	}
 }
 
 func TestTheKeysOfAConnectionStayWithItsAddress(t *testing.T) {

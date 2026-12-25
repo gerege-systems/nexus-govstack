@@ -204,6 +204,11 @@ func (a API) Do(ctx context.Context, c Call) (int, any, error) {
 	client.Timeout = 0 // the context has the call's own
 	res, err := client.Do(req)
 	if err != nil {
+		// Without the address, whose path may have somebody's number in it.
+		var wrapped *url.Error
+		if errors.As(err, &wrapped) {
+			err = wrapped.Err
+		}
 		slog.WarnContext(ctx, "a call failed", "connection", c.Connection, "error", err)
 		return 0, nil, CallError{"CALL_FAILED", c.Connection + " does not answer"}
 	}
