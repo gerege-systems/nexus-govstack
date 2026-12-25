@@ -206,6 +206,8 @@ type input struct {
 	Write *content `json:"write"`
 	// ID is for copies of services that have it in their path.
 	ID string `json:"id"`
+	// Records are the ones to delete, by their numbers.
+	Records []string `json:"records"`
 }
 
 type content struct {
@@ -380,6 +382,8 @@ func (g *registries) run(u *use) (any, error) {
 		return g.validateOnly(u)
 	case "delete":
 		return g.deleteOne(u)
+	case "delete-entries":
+		return g.deleteEntries(u)
 	case "archive":
 		return g.archiveOne(u)
 	case "schema":
@@ -1100,6 +1104,86 @@ func (g *registries) deleteOne(u *use) (any, error) {
 		return nil, err
 	}
 	return status{code: http.StatusNoContent}, g.remove(u, *s, 0)
+}
+
+// deleteEntries deletes the records of a query, or those whose numbers are
+// given: all of them, or none when one cannot be.
+func (g *registries) deleteEntries(u *use) (any, error) {
+	var found []stored
+	var err error
+	if u.input.Records != nil {
+		if u.input.Query != nil {
+			return nil, invalid("the records are said by query or by records, not by both")
+		}
+		found, err = g.numbered(u, u.input.Records)
+	} else {
+		found, err = g.matching(u, u.input.Query, maxEntries+1, lockWrite+" OF r")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(found) > maxEntries {
+		return nil, conflict("MANY", fmt.Sprintf("more than %d records are meant: ask for them in parts", maxEntries))
+	}
+	count := len(found)
+	// Those that link to others among them go first, and they are mostly the
+	// newer. What is still linked to waits for the next round.
+	slices.Reverse(found)
+	for len(found) > 0 {
+		var waiting []stored
+		var why error
+		for i, s := range found {
+			err := pgx.BeginFunc(u.Context(), u.tx, func(tx pgx.Tx) error {
+				one := *u
+				one.tx = tx
+				var there bool // it may have gone with another
+				if err := tx.QueryRow(u.Context(), `SELECT EXISTS (SELECT FROM records WHERE id = $1)`, s.ID).Scan(&there); err != nil || !there {
+					return err
+				}
+				return g.remove(&one, s, 0)
+			})
+			var p problem
+			switch {
+			case errors.As(err, &p) && p.code == "LINKED":
+				waiting = append(waiting, s)
+				if why == nil {
+					why = problem{status: p.status, code: p.code, message: "record " + s.ID + ": " + p.message}
+				}
+			case err != nil:
+				return nil, inEntry(i, err)
+			}
+		}
+		if len(waiting) == len(found) {
+			return nil, why
+		}
+		found = waiting
+	}
+	return map[string]any{"count": count}, nil
+}
+
+// numbered finds records by their numbers. One that is not there is an error:
+// whoever chose it should know.
+func (g *registries) numbered(u *use, numbers []string) ([]stored, error) {
+	if len(numbers) == 0 || len(numbers) > maxEntries {
+		return nil, invalid(fmt.Sprintf("records has 1 to %d numbers", maxEntries))
+	}
+	ids := make([]string, len(numbers))
+	for i, n := range numbers {
+		id, err := uuid.Parse(n)
+		if err != nil {
+			return nil, wrong(fmt.Sprintf("records/%d", i), "is a record's number, a UUID")
+		}
+		ids[i] = id.String()
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	var a args
+	conditions := append(u.where(&a), live, `r.id = ANY (`+a.add(ids)+`::uuid[])`)
+	found, err := g.find(u, a, conditions, "", len(ids), lockWrite+" OF r")
+	if err == nil && len(found) != len(ids) {
+		err = problem{status: http.StatusNotFound, code: "NOT_FOUND", message: fmt.Sprintf("%d of the %d records are not there; none was deleted", len(ids)-len(found), len(ids))}
+	}
+	return found, err
 }
 
 const maxCascade = 5

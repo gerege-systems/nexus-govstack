@@ -439,10 +439,10 @@ func shows(group *Field) int {
 	return n
 }
 
-// kinds are the services that every database has, in the order in which they
-// are shown. GovStack's names for them are data-create and so on.
+// kinds are the services that every database has. A service's place here is its
+// number in GovStack's API, so a new one goes to the end. GovStack's names for them are data-create and so on.
 var kinds = []string{"list", "read", "exists", "read-value", "create", "create-entries", "update", "update-entries", "update-or-create",
-	"validate", "delete", "archive", "schema", "export", "upload", "download"}
+	"validate", "delete", "archive", "schema", "export", "upload", "download", "delete-entries"}
 
 var serviceName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,59}$`)
 

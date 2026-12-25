@@ -1542,6 +1542,286 @@
         }
       }
     },
+    "/data/{registryName}/{versionNumber}/deleteEntries": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete all records that match, or that are named",
+        "tags": ["data"],
+        "description": "At most 1000, all of them or none. Those that link to each other go together. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Either query or records",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "records": {
+                    "type": "array",
+                    "description": "The records' numbers",
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/data/{registryName}/{versionNumber}/delete-entries": {
+      "parameters": [
+        {
+          "name": "registryName",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "versionNumber",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete all records that match, or that are named",
+        "tags": ["data"],
+        "description": "At most 1000, all of them or none. Those that link to each other go together. Permission: registries.data.",
+        "security": [
+          {
+            "key": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "Information-Mediator-Client",
+            "in": "header",
+            "required": false,
+            "description": "The member that asks: INSTANCE/CLASS/MEMBER/SUBSYSTEM",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-User",
+            "in": "header",
+            "required": false,
+            "description": "The number of the person at the calling system who asks",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-UserName",
+            "in": "header",
+            "required": false,
+            "description": "Their name",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Basis",
+            "in": "header",
+            "required": false,
+            "description": "By what right: a case, a law",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-RegistriesBB-Consent",
+            "in": "header",
+            "required": false,
+            "description": "The consent, by its number in the Consent block",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "X-GovStack-AuthenticationToken",
+            "in": "header",
+            "required": false,
+            "description": "An access token of the Identity block with the scope registries: then the request is that person's own",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Either query or records",
+                "properties": {
+                  "query": {
+                    "$ref": "#/components/schemas/Query"
+                  },
+                  "records": {
+                    "type": "array",
+                    "description": "The records' numbers",
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["count"],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/data/{registryName}/{versionNumber}/{id}/readValue/{field}.{ext}": {
       "parameters": [
         {

@@ -98,6 +98,7 @@ func setup(b *blocksdk.Block, s settings) *registries {
 	service("PUT", "/updateEntries", "update-entries", "/update-entries")
 	service("POST", "/updateOrCreate", "update-or-create", "/update-or-create")
 	service("DELETE", "/{id}/delete", "delete")
+	service("POST", "/deleteEntries", "delete-entries", "/delete-entries")
 	service("GET", "/{id}/readValue/{field}.{ext}", "read-value", "/{id}/read-value/{field}.{ext}")
 	audit("GET", "/data/myPersonalDataUsage", g.personalDataUsage)
 	audit("GET", "/data/MyPersonalDataUsage/1.0", g.personalDataUsage)

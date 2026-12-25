@@ -146,6 +146,9 @@ func operation(s service, view *Field) (path, method string, op map[string]any) 
 			answers(200, "What is wrong", objectOf(map[string]any{"valid": kindOf("boolean"), "problems": map[string]any{"type": "array", "items": objectOf(map[string]any{"field": kindOf("string"), "message": kindOf("string")})}})))
 	case "delete":
 		path, method, op = "/{id}/delete", "delete", say("Delete a record", nil, inPath("id"), answers(204, "Deleted", nil))
+	case "delete-entries":
+		path, method, op = "/deleteEntries", "post", say("Delete records: those that match, or those whose numbers are given", map[string]any{"oneOf": []any{objectOf(query, "query"),
+			objectOf(map[string]any{"records": map[string]any{"type": "array", "items": kindOf("string"), "minItems": 1, "maxItems": maxEntries}}, "records")}}, nil, answers(200, "How many", counted))
 	case "archive":
 		path, method, op = "/{id}/archive", "post", say("Archive a record", nil, append(inPath("id"), inQuery("undo")...), answers(204, "Archived", nil))
 	case "schema":

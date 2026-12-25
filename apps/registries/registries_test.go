@@ -236,6 +236,52 @@ func TestARecordIsWrittenAndFound(t *testing.T) {
 	w.do(404, "DELETE", births+"/"+id+"/delete", "")
 }
 
+func TestManyAreDeletedOrNone(t *testing.T) {
+	w := newWorld(t)
+	for i := range 4 {
+		w.birth(fmt.Sprint("Child ", i), "AA00000001", `,"District":"North"`)
+	}
+	south := w.birth("Bold", "AA00000002", `,"District":"South"`)
+	w.do(201, "POST", "/v1/databases", `{"code":"cards","name":"Cards","schema":{"type":"object","properties":{"Child":{"type":"string","link":{"database":"births","field":"ID"}}}}}`)
+	w.do(200, "POST", "/v1/databases/cards/publish", `{}`)
+	card := w.do(200, "POST", "/data/cards/1.0/create", `{"write":{"content":{"Child":"MCTS32"}}}`).str("content", keyRecord)
+
+	const north = `{"query":{"content":{"District":"North"}}}`
+	w.do(400, "POST", births+"/deleteEntries", `{"query":{"content":{}}}`)
+	w.do(400, "POST", births+"/deleteEntries", `{}`)
+	w.do(400, "POST", births+"/deleteEntries", `{"records":[]}`)
+	w.do(400, "POST", births+"/deleteEntries", `{"records":["`+south+`"],"query":{"content":{"District":"North"}}}`)
+	// One is linked to, so all of them stay.
+	if o := w.do(409, "POST", births+"/deleteEntries", north); o.str("code") != "LINKED" || w.count(`SELECT count(*) FROM records`) != 6 {
+		t.Errorf("answered %v", o)
+	}
+	if w.count(`SELECT count(*) FROM log WHERE action = 'delete'`) != 0 {
+		t.Error("the log has a deletion that did not happen")
+	}
+	w.do(404, "POST", births+"/deleteEntries", `{"records":["`+south+`","00000000-0000-0000-0000-000000000009"]}`)
+	key := w.client(`{"services":["data-delete-entries"],"filter":{"field":"District","logic":"==","value":"North"}}`)
+	w.as(key, nil, 404, "POST", births+"/deleteEntries", `{"records":["`+south+`"]}`)
+	w.do(200, "POST", "/data/cards/1.0/delete-entries", `{"records":["`+card+`"]}`)
+	if o := w.read(w.as(key, nil, 200, "POST", births+"/deleteEntries", north)); o.get("count") != 4.0 {
+		t.Errorf("deleted %v", o)
+	}
+	if w.count(`SELECT count(*) FROM records`) != 1 || w.count(`SELECT count(*) FROM log WHERE action = 'delete'`) != 5 {
+		t.Error("not the four, or not each of them in the log")
+	}
+	if o := w.do(200, "POST", births+"/deleteEntries", north); o.get("count") != 0.0 {
+		t.Errorf("asked again: %v", o)
+	}
+
+	// Those that link to each other go together, whichever is older.
+	w.do(201, "POST", "/v1/databases", `{"code":"units","name":"Units","schema":{"type":"object","properties":{"Code":{"type":"string","primaryKey":true},"Kind":{"type":"string"},"Under":{"type":"string","link":{"database":"units","field":"Code"}}}}}`)
+	w.do(200, "POST", "/v1/databases/units/publish", `{}`)
+	w.do(201, "POST", "/data/units/1.0/createEntries", `{"write":[{"content":{"Code":"A","Kind":"x"}},{"content":{"Code":"B","Kind":"x","Under":"A"}},{"content":{"Code":"C","Kind":"x","Under":"B"}}]}`)
+	w.do(200, "PUT", "/data/units/1.0/update", `{"query":{"content":{"Code":"A"}},"write":{"content":{"Under":"A"}}}`)
+	if o := w.do(200, "POST", "/data/units/1.0/deleteEntries", `{"query":{"content":{"Kind":"x"}}}`); o.get("count") != 3.0 {
+		t.Errorf("deleted %v", o)
+	}
+}
+
 func TestWhatIsWrongIsRefused(t *testing.T) {
 	w := newWorld(t)
 	for _, content := range []string{
