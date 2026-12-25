@@ -167,6 +167,9 @@ curl https://registration.example.mn/v1/work/tasks/$TASK/decision -H "Authorizat
   -d '{"decision": "approved"}'
 ```
 
+With the header a system says which official it asks for, and gets only what has a task of their groups:
+also from GovStack's `/applications` and `/tasks`. Without it, it processes for all.
+
 When the role that `gives` a result approves, the certificate is numbered, made from its template
 as a PDF, and handed over. While a fee is due it waits, as it was made, and is handed over when the
 fee is paid. The QR code on it leads to `/verify`, which says whether it is valid,

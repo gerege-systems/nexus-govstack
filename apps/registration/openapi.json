@@ -466,7 +466,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "A key without registration.process gets what came through it, without the fields of roles and the results that were not handed over. Permission: registration.apply or registration.process.",
+        "description": "A key without registration.process gets what came through it, without a result that was not handed over. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []
@@ -513,7 +513,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "Permission: registration.process.",
+        "description": "An operator who is named sees what their groups have a task of. Permission: registration.process.",
         "security": [
           {
             "key": []
@@ -631,7 +631,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "A key without registration.process gets what came through it. Permission: registration.apply or registration.process.",
+        "description": "An operator who is named sees what their groups have a task of. A key without registration.process gets what came through it, without the fields of roles and the results that were not handed over. Permission: registration.apply or registration.process.",
         "security": [
           {
             "key": []
@@ -680,7 +680,7 @@
         "tags": [
           "govstack"
         ],
-        "description": "What was there is kept beside it. Permission: registration.process.",
+        "description": "An operator who is named needs a task whose role corrects. What was there is kept beside it. Permission: registration.process.",
         "security": [
           {
             "key": []

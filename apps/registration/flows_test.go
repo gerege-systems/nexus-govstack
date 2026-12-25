@@ -1540,3 +1540,52 @@ func TestARoleThatCorrectsStaysWithItsRegistrations(t *testing.T) {
 	w.person("registrar@example.mn", 200, "DELETE", registrar+"/documents/"+document("charter"), "")
 	w.person("inspector@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("inspector")+"/originals/health", `{"seen":true}`)
 }
+
+func TestAnOperatorWhoIsNamedSeesTheApplicationsOfTheirGroups(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(nil)
+	id := w.draft("a")
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	_, office := w.Key(permProcess)
+	at := "/applications/" + id
+	as := func(who string, status int, method, path, body string) object {
+		t.Helper()
+		return w.read(w.as(office, headers{headerPerson: who}, status, method, path, body))
+	}
+	change := func(name string) string {
+		return `{"applicantId":"a","formData":{"data":{"` + name + `":"8800-1111"}}}`
+	}
+	for who, status := range map[string]int{"inspector@example.mn": 404, "nobody@example.mn": 404} {
+		as(who, status, "GET", at, "")
+	}
+	as("nobody@example.mn", 403, "PUT", at, change("phone"))
+	as("inspector@example.mn", 404, "PUT", at, change("phone"))
+	if o := as("inspector@example.mn", 200, "GET", "/applications", ""); o.len("all") != 0 {
+		t.Fatalf("%v", o)
+	}
+	if o := as("front@example.mn", 200, "GET", "/applications", ""); o.len("all") != 1 {
+		t.Fatalf("%v", o)
+	}
+	as("front@example.mn", 200, "GET", at, "")
+	as("front@example.mn", 200, "PUT", at, change("phone"))
+	as("front@example.mn", 403, "PUT", at, change("clean")) // the inspector's own field
+
+	front := "/v1/work/tasks/" + w.task("front")
+	w.person("front@example.mn", 200, "POST", front+"/cash", `{"receipt":"R1"}`)
+	w.person("front@example.mn", 200, "POST", front+"/decision", `{"decision":"approved"}`)
+	as("front@example.mn", 200, "GET", at, "") // they had it
+	as("front@example.mn", 403, "PUT", at, change("phone"))
+	link := as("inspector@example.mn", 200, "GET", at, "").str("applicationData", "documentUrls", 0)
+	as("inspector@example.mn", 200, "GET", link, "")
+	as("inspector@example.mn", 403, "PUT", at, change("phone")) // their role does not correct
+	w.as(office, nil, 200, "PUT", at, change("phone"))          // for nobody in particular
+	w.as(office, nil, 200, "GET", at, "")
+
+	// A key that also applies may name an applicant, and sees what is theirs.
+	own := w.person("b", 200, "POST", "/documents", `{"file":"aGVsbG8="}`).str("url")
+	w.publish(simple(human("desk", theEnd)))
+	id = w.person("b", 200, "POST", "/services/simple/applications", `{"applicantId":"b","documentUrls":["`+own+`"]}`).str("fileId")
+	w.person("b", 200, "GET", "/applications/"+id, "")
+	w.person("b", 200, "GET", own, "")
+}
