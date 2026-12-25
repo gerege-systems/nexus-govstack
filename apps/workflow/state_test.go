@@ -526,3 +526,104 @@ func TestTheFirstRuleThatHoldsDecides(t *testing.T) {
 		}
 	}
 }
+
+func TestAnEventSubProcessEndsWhatIsAroundIt(t *testing.T) {
+	m := drawn(t, `startEvent:s parallelGateway:f userTask:look serviceTask:ask endEvent:e endEvent:e2
+		subProcess:back startEvent:back.s userTask:back.u endEvent:back.e`, `
+		s>f
+		f>look
+		f>ask
+		look>e
+		ask>e2
+		back.s>back.u
+		back.u>back.e`, func(m *Model) {
+		m.byID["ask"].Call = &Call{Connection: "tax", Method: "GET", Path: "/"}
+		m.byID["back"].ByEvent = true
+		m.byID["back.s"].Event, m.byID["back.s"].Outputs = &Event{Kind: kindMessage, Name: "withdrawn", Key: "number"}, []Value{{"why", "message.why"}}
+	})
+	x := begun(t, m, map[string]any{"number": 7.0})
+	x.standsAt(t, "ask/call", "look/task")
+	if len(x.st.Waits) != 1 || x.st.Waits[0].Key != "7" {
+		t.Fatalf("it waits for %+v", x.st.Waits)
+	}
+	x.effects = nil
+	x.come(t, "back.s", map[string]any{"why": "moved away"})
+	x.standsAt(t, "back.u/task", "back/scope")
+	if len(x.effects) != 3 || x.effects[0].kind != "drop" || x.effects[1].kind != "drop" || len(x.st.Waits) != 0 || x.value("why") != "moved away" {
+		t.Errorf("the rest is not over: %+v, %+v, %v", x.effects, x.st.Waits, x.st.Scopes[root].Vars)
+	}
+	x.do(t, "back.u", nil, nil)
+	x.isOver(t, "completed")
+
+	// A process that is over listens to nothing any more.
+	x = begun(t, m, map[string]any{"number": 7.0})
+	x.do(t, "look", nil, nil)
+	x.do(t, "ask", nil, nil)
+	if x.isOver(t, "completed"); len(x.st.Waits) != 0 {
+		t.Errorf("it still waits for %+v", x.st.Waits)
+	}
+}
+
+func TestAnEventSubProcessBesideWhatGoesOn(t *testing.T) {
+	m := drawn(t, `startEvent:s subProcess:sub startEvent:sub.s userTask:sub.u endEvent:sub.e endEvent:e
+		subProcess:sub.nag startEvent:sub.nag.s sendTask:sub.nag.mail endEvent:sub.nag.e`, `
+		s>sub
+		sub.s>sub.u
+		sub.u>sub.e
+		sub>e
+		sub.nag.s>sub.nag.mail
+		sub.nag.mail>sub.nag.e`, func(m *Model) {
+		for _, id := range []string{"sub.nag.s", "sub.nag.mail", "sub.nag.e"} {
+			m.byID[id].Parent = "sub.nag"
+		}
+		m.byID["sub.nag"].ByEvent = true
+		m.byID["sub.nag.s"].Event, m.byID["sub.nag.s"].KeepsRunning = &Event{Kind: kindTimer, Every: "R2/P1D"}, true
+		m.byID["sub.nag.mail"].Event, m.byID["sub.nag.mail"].Send = &Event{Kind: kindMessage, Name: "nag"}, &Send{Connection: "messaging", Path: "/v1/messages"}
+	})
+	x := begun(t, m, nil)
+	x.standsAt(t, "sub.u/task", "sub/scope")
+	x.come(t, "sub.nag.s", nil)
+	x.standsAt(t, "sub.nag.mail/call", "sub.nag/scope", "sub.u/task", "sub/scope")
+	x.come(t, "sub.nag.s", nil)
+	if len(x.st.Waits) != 0 {
+		t.Errorf("a third would come: %+v", x.st.Waits)
+	}
+	x.do(t, "sub.nag.mail", nil, nil)
+	x.do(t, "sub.u", nil, nil)
+	x.standsAt(t, "sub.nag.mail/call", "sub.nag/scope", "sub/scope") // the sub-process waits for the one that is left
+	x.do(t, "sub.nag.mail", nil, nil)
+	x.isOver(t, "completed")
+	if len(x.st.Scopes) != 1 {
+		t.Errorf("scopes are left: %v", x.st.Scopes)
+	}
+	x = begun(t, m, nil)
+	x.do(t, "sub.u", nil, nil)
+	if x.isOver(t, "completed"); len(x.st.Waits) != 0 {
+		t.Errorf("it is over and waits for %+v", x.st.Waits)
+	}
+}
+
+func TestAnErrorGoesToAnEventSubProcess(t *testing.T) {
+	m := drawn(t, `startEvent:s scriptTask:t endEvent:bad boundaryEvent:poor endEvent:e
+		subProcess:oops startEvent:oops.s scriptTask:oops.t endEvent:oops.e`, `
+		s>t
+		t>bad
+		poor>e
+		oops.s>oops.t
+		oops.t>oops.e`, func(m *Model) {
+		script(m, "t", "if (vars.code) throw {code: vars.code}")
+		script(m, "oops.t", "vars.seen = error.code; if (error.code === 'WORSE') throw {code: 'AGAIN'}")
+		m.byID["bad"].Event = &Event{Kind: kindError, Name: "END"}
+		m.byID["poor"].AttachedTo, m.byID["poor"].Event = "t", &Event{Kind: kindError, Name: "POOR"}
+		m.byID["oops"].ByEvent, m.byID["oops.s"].Event = true, &Event{Kind: kindError}
+	})
+	for code, seen := range map[string]any{"": "END", "POOR": nil, "RICH": "RICH"} {
+		x := begun(t, m, map[string]any{"code": code})
+		if x.isOver(t, "completed"); x.value("seen") != seen {
+			t.Errorf("%q: the event sub-process saw %v and not %v", code, x.value("seen"), seen)
+		}
+	}
+	// It does not take its own errors.
+	x := begun(t, m, map[string]any{"code": "WORSE"})
+	x.standsAt(t, "oops.t/repair", "oops/scope")
+}

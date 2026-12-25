@@ -41,7 +41,8 @@ type Node struct {
 
 	Event        *Event `json:"event,omitempty"`
 	AttachedTo   string `json:"attachedTo,omitempty"`
-	KeepsRunning bool   `json:"keepsRunning,omitempty"` // a boundary event that does not end its activity
+	KeepsRunning bool   `json:"keepsRunning,omitempty"` // a boundary event that does not end its activity, or a start that does not end what is around its event sub-process
+	ByEvent      bool   `json:"byEvent,omitempty"`      // a sub-process that an event starts, and no arrow
 	Default      string `json:"default,omitempty"`      // the flow taken when no condition holds
 
 	Script  string  `json:"script,omitempty"`
@@ -224,6 +225,24 @@ func (m *Model) starts(parent string) []*Node {
 	return out
 }
 
+// eventual are the start events of the event sub-processes in the process, or in
+// a sub-process.
+func (m *Model) eventual(parent string) []*Node {
+	var out []*Node
+	for _, n := range m.Nodes {
+		if n.ByEvent && n.Parent == parent {
+			out = append(out, m.starts(n.ID)...)
+		}
+	}
+	return out
+}
+
+// startsByEvent reports whether an element is the start of an event sub-process.
+func (m *Model) startsByEvent(n *Node) bool {
+	up := m.byID[n.Parent]
+	return n.Type == "startEvent" && up != nil && up.ByEvent
+}
+
 // plainStart is where the process begins when somebody asks for it.
 func (m *Model) plainStart(parent string) *Node {
 	for _, n := range m.starts(parent) {
@@ -333,6 +352,8 @@ func (m *Model) checkFlow(f *Flow, say sayer) {
 		return
 	case from.drawn() || to.drawn():
 		say(f.ID, "a sequence flow connects events, activities and gateways")
+	case from.ByEvent || to.ByEvent:
+		say(f.ID, "no arrow leads to an event sub-process, or out of one")
 	case from.Parent != to.Parent:
 		say(f.ID, "a sequence flow does not cross the edge of a sub-process")
 	case to.Type == "startEvent" || to.Type == "boundaryEvent":
@@ -399,7 +420,7 @@ func (m *Model) checkNode(n *Node, say sayer) {
 		}
 	}
 	caught := n.Type == "intermediateCatchEvent" && n.event(kindLink)
-	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught {
+	if len(in) == 0 && n.Type != "startEvent" && n.Type != "boundaryEvent" && !caught && !n.ByEvent {
 		bad("nothing leads to it")
 	}
 	if len(out) == 0 && (n.Type == "startEvent" || n.Type == "boundaryEvent" || isGateway || caught) {
@@ -475,9 +496,18 @@ func (m *Model) checkNode(n *Node, say sayer) {
 			textOr("due", n.Task.Due, func(s string) error { _, err := moment(s, time.Now()); return err })
 		}
 	case "subProcess":
-		if s := m.starts(n.ID); len(s) != 1 || s[0].Event != nil {
+		s := m.starts(n.ID)
+		switch {
+		case !n.ByEvent && (len(s) != 1 || s[0].Event != nil):
 			bad("it has one start event, which waits for nothing")
+		case n.ByEvent && (len(s) != 1 || s[0].Event == nil):
+			bad("it has one start event, which says what starts it")
+		case n.ByEvent && (n.Loop != nil || len(m.on[n.ID]) > 0):
+			bad("an event sub-process has no loop and no boundary events")
 		}
+	}
+	if n.ByEvent && n.Type != "subProcess" {
+		bad("only a sub-process is started by an event")
 	}
 
 	names := []string{}
@@ -525,6 +555,10 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
 	}[n.Type]
+	inside := m.startsByEvent(n)
+	if inside {
+		allowed = []string{kindTimer, kindMessage, kindSignal, kindError}
+	}
 	e := n.Event
 	if e == nil {
 		e = &Event{}
@@ -544,6 +578,9 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		if n.KeepsRunning && e.Kind == kindError {
 			bad("an error always ends its activity")
 		}
+	}
+	if inside && n.KeepsRunning && e.Kind == kindError {
+		bad("an error always ends what is around it")
 	}
 	expression("key", e.Key)
 	switch e.Kind {
@@ -578,10 +615,10 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		textOr("moment", e.At, func(s string) error { _, err := moment(s, time.Now()); return err })
 		textOr("duration", e.After, func(s string) error { _, err := duration(s); return err })
 		textOr("cycle", e.Every, func(s string) error { _, _, err := cycle(s, time.Now(), -1); return err })
-		if e.Every != "" && (n.Type == "intermediateCatchEvent" || n.Type == "boundaryEvent" && !n.KeepsRunning) {
-			bad("a cycle is for a start event, or for a boundary event that does not end its activity")
+		if e.Every != "" && (n.Type == "intermediateCatchEvent" || (n.Type == "boundaryEvent" || inside) && !n.KeepsRunning) {
+			bad("a cycle is for the start of a process, or for an event that ends nothing")
 		}
-		if n.Type == "startEvent" && (strings.HasPrefix(e.At, "=") || strings.HasPrefix(e.Every, "=") || e.After != "") {
+		if n.Type == "startEvent" && !inside && (strings.HasPrefix(e.At, "=") || strings.HasPrefix(e.Every, "=") || e.After != "") {
 			bad("a process is started at a moment or in a cycle, as a text")
 		}
 	}

@@ -54,12 +54,17 @@ func everything(t *testing.T) *Model {
 // extended has one of each of BPMN's extended elements that run here.
 func extended(t *testing.T) *Model {
 	t.Helper()
-	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e`, `
+	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e
+		subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
 		s>again
 		again>off
 		on>fee
-		fee>e`, func(m *Model) {
+		fee>e
+		back.s>back.e
+		nag.s>nag.e`, func(m *Model) {
 		at := m.byID
+		at["back"].ByEvent, at["back"].Inputs, at["back.s"].Event = true, []Value{{"mine", "1"}}, &Event{Kind: kindMessage, Name: "withdrawn", Key: "id"}
+		at["nag"].ByEvent, at["nag.s"].KeepsRunning, at["nag.s"].Event = true, true, &Event{Kind: kindTimer, Every: "R/P1D"}
 		m.Description, m.Type, m.Closed = "Rarer", "Public", true
 		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
 		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
@@ -117,16 +122,16 @@ func TestWhatCannotBeRunIsRefused(t *testing.T) {
 	}
 	for inner, want := range map[string]string{
 
-		`<complexGateway id="a"/>`:                                 "complexGateway",
-		`<adHocSubProcess id="a"/>`:                                "adHocSubProcess",
-		`<transaction id="a"/>`:                                    "transaction",
-		`<somethingElse id="a"/>`:                                  "somethingElse",
-		`<choreographyTask id="a"/>`:                               "choreographyTask",
-		`<eventSubProcess id="a"/>`:                                "eventSubProcess",
-		`<complexBehaviour id="a"/>`:                               "complexBehaviour",
-		`<ioSpecificationX id="a"/>`:                               "ioSpecificationX",
-		`<subProcess id="a" triggeredByEvent="true"/>`:             "event sub-process",
-		`<endEvent id="a"><compensateEventDefinition/></endEvent>`: "compensateEventDefinition",
+		`<complexGateway id="a"/>`:   "complexGateway",
+		`<adHocSubProcess id="a"/>`:  "adHocSubProcess",
+		`<transaction id="a"/>`:      "transaction",
+		`<somethingElse id="a"/>`:    "somethingElse",
+		`<choreographyTask id="a"/>`: "choreographyTask",
+		`<eventSubProcess id="a"/>`:  "eventSubProcess",
+		`<complexBehaviour id="a"/>`: "complexBehaviour",
+		`<ioSpecificationX id="a"/>`: "ioSpecificationX",
+
+		`<endEvent id="a"><compensateEventDefinition/></endEvent>`:                                        "compensateEventDefinition",
 		`<endEvent id="a"><messageEventDefinition messageRef="m"/><terminateEventDefinition/></endEvent>`: "several kinds",
 
 		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`: "groovy",
@@ -189,16 +194,24 @@ func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
 		"in two places": func(m *Model) {
 			m.Nodes = append(m.Nodes, &Node{ID: "z", Type: "intermediateCatchEvent", Event: &Event{Kind: kindLink, Name: "<2>"}})
 		},
-		"a link stands in for an arrow":  func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "off", To: "e"}) },
-		"for an arrow":                   func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "on"}) },
-		"or on as long as a condition":   func(m *Model) { m.byID["again"].Loop.Over = "people" },
-		"or as long as what it goes on":  func(m *Model) { m.byID["again"].Loop = &Loop{} },
-		"it has 1 to 100 rules":          func(m *Model) { m.byID["fee"].Rules = nil },
-		"rule 1 always holds":            func(m *Model) { m.byID["fee"].Rules[0].When = "" },
-		"rule 2: Unexpected":             func(m *Model) { m.byID["fee"].Rules[1].When = "area <" },
-		"rule 3: \"a b\" is not a name":  func(m *Model) { m.byID["fee"].Rules[2].Set[0].Name = "a b" },
-		"a loop has at most 1000 rounds": func(m *Model) { m.byID["again"].Loop.Most = 1001 },
-		"loop: ":                         func(m *Model) { m.byID["again"].Loop.While = "a b" },
+		"a link stands in for an arrow":          func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "off", To: "e"}) },
+		"for an arrow":                           func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "on"}) },
+		"or on as long as a condition":           func(m *Model) { m.byID["again"].Loop.Over = "people" },
+		"or as long as what it goes on":          func(m *Model) { m.byID["again"].Loop = &Loop{} },
+		"it has 1 to 100 rules":                  func(m *Model) { m.byID["fee"].Rules = nil },
+		"rule 1 always holds":                    func(m *Model) { m.byID["fee"].Rules[0].When = "" },
+		"rule 2: Unexpected":                     func(m *Model) { m.byID["fee"].Rules[1].When = "area <" },
+		"rule 3: \"a b\" is not a name":          func(m *Model) { m.byID["fee"].Rules[2].Set[0].Name = "a b" },
+		"no arrow leads to an event sub-process": func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "back"}) },
+		"which says what starts it":              func(m *Model) { m.byID["back.s"].Event = nil },
+		"which waits for nothing":                func(m *Model) { m.byID["back"].ByEvent = false },
+		"no loop and no boundary":                func(m *Model) { m.byID["back"].Loop = &Loop{Over: "2"} },
+		"only a sub-process is started":          func(m *Model) { m.byID["fee"].ByEvent = true },
+		"for an event that ends nothing":         func(m *Model) { m.byID["nag.s"].KeepsRunning = false },
+		"ends what is around it":                 func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindError} },
+		"it cannot be for a terminate":           func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindTerminate} },
+		"a loop has at most 1000 rounds":         func(m *Model) { m.byID["again"].Loop.Most = 1001 },
+		"loop: ":                                 func(m *Model) { m.byID["again"].Loop.While = "a b" },
 	} {
 		m := extended(t)
 		change(m)

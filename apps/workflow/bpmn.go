@@ -123,6 +123,7 @@ type reading struct {
 	names   map[string]string // of messages, signals and errors, by id
 	shapes  map[string][4]int
 	edges   map[string][][2]int
+	byEvent map[string]bool // whether a sub-process is started by an event
 	unknown []string
 }
 
@@ -150,7 +151,7 @@ func readBPMN(from io.Reader) (*Model, error) {
 	}
 	r := reading{m: &Model{Key: process.attr("id"), Name: process.attr("name"), Type: process.attr("processType"), Executable: process.attr("isExecutable") == "true",
 		Closed: process.attr("isClosed") == "true", Description: process.inner(nsBPMN, "documentation"), Nodes: []*Node{}, Flows: []*Flow{}},
-		names: map[string]string{}, shapes: map[string][4]int{}, edges: map[string][][2]int{}}
+		names: map[string]string{}, shapes: map[string][4]int{}, edges: map[string][][2]int{}, byEvent: map[string]bool{}}
 	for _, e := range root.kids {
 		switch e.name {
 		case "message", "signal":
@@ -266,10 +267,7 @@ func (r *reading) inside(e *element, parent string) {
 		case "dataObjectReference", "dataStoreReference":
 			r.add(&Node{ID: k.attr("id"), Type: k.name, Name: k.attr("name"), Parent: parent})
 		default:
-			if k.name == "subProcess" && k.attr("triggeredByEvent") == "true" {
-				r.unknown = append(r.unknown, "event sub-process")
-				continue
-			}
+
 			if !slices.Contains(activities, k.name) && !slices.Contains(events, k.name) && !slices.Contains(gateways, k.name) {
 				r.unknown = append(r.unknown, k.name)
 				continue
@@ -280,7 +278,7 @@ func (r *reading) inside(e *element, parent string) {
 }
 
 func (r *reading) node(e *element, parent string) {
-	n := &Node{ID: e.attr("id"), Type: e.name, Name: e.attr("name"), Parent: parent, AttachedTo: local(e.attr("attachedToRef")), KeepsRunning: e.attr("cancelActivity") == "false",
+	n := &Node{ID: e.attr("id"), Type: e.name, Name: e.attr("name"), Parent: parent, AttachedTo: local(e.attr("attachedToRef")), KeepsRunning: e.attr("cancelActivity") == "false" || e.attr("isInterrupting") == "false" && r.byEvent[parent], ByEvent: e.attr("triggeredByEvent") == "true",
 		Default: local(e.attr("default")), Script: strings.TrimSpace(e.inner(nsBPMN, "script")), Calls: local(e.attr("calledElement"))}
 	own := e.one(nsBPMN, "extensionElements")
 	r.add(n)
@@ -331,6 +329,7 @@ func (r *reading) node(e *element, parent string) {
 	}
 	r.ours(own, n)
 	if e.name == "subProcess" {
+		r.byEvent[n.ID] = n.ByEvent
 		r.inside(e, n.ID)
 	}
 }
@@ -599,9 +598,12 @@ func (m *Model) writeInside(w *writer, parent string, refs map[string]string) {
 
 func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	pairs := []string{"id", n.ID, "name", n.Name, "attachedToRef", n.AttachedTo, "default", n.Default, "calledElement", n.Calls}
-	if n.KeepsRunning {
+	if n.KeepsRunning && n.Type == "startEvent" {
+		pairs = append(pairs, "isInterrupting", "false")
+	} else if n.KeepsRunning {
 		pairs = append(pairs, "cancelActivity", "false")
 	}
+	pairs = append(pairs, "triggeredByEvent", yes(n.ByEvent))
 	if n.Type == "scriptTask" {
 		pairs = append(pairs, "scriptFormat", "javascript")
 	}
