@@ -53,7 +53,7 @@ var mistakes = map[mistake]string{
 	"invalid_uri":              "logoUri has to be an https address",
 	"invalid_redirect_uri":     "redirectUris has to have https addresses, each once and without a fragment",
 	"invalid_grant_type":       "the one grant type is authorization_code",
-	"invalid_client_auth":      "the one way for a client to authenticate is private_key_jwt",
+	"invalid_client_auth":      "clientAuthMethods is private_key_jwt with a publicKey, or client_secret_basic and client_secret_post with a random clientSecret of 43 to 200 characters",
 	"invalid_transaction_id":   "no such transaction, or it is over",
 	"invalid_transaction":      "the transaction cannot do this now",
 	"invalid_link_code":        "no such code, or it has run out",
@@ -117,9 +117,23 @@ type clientBody struct {
 	AuthContextRefs   []string        `json:"authContextRefs"`
 	GrantTypes        []string        `json:"grantTypes"`
 	ClientAuthMethods []string        `json:"clientAuthMethods"`
+	// ClientSecret is instead of a key, for software that has only a secret.
+	ClientSecret string `json:"clientSecret"`
 }
 
 func length(s string, most int) bool { return s != "" && utf8.RuneCountInString(s) <= most }
+
+var secretMethods = []string{"client_secret_basic", "client_secret_post"}
+
+// bySecret reports whether the client is one that has a secret and no key.
+func (c clientBody) bySecret() bool {
+	return len(c.ClientAuthMethods) > 0 && subset(c.ClientAuthMethods, secretMethods)
+}
+
+// goodSecret is one that was made at random: 32 bytes are 43 characters.
+func goodSecret(s string) bool {
+	return len(s) >= 43 && len(s) <= 200 && !strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' })
+}
 
 func only(list []string, one string) bool { return len(list) == 1 && list[0] == one }
 
@@ -136,7 +150,7 @@ func (i *identity) profile(c clientBody) error {
 		return mistake("invalid_claim")
 	case !only(c.GrantTypes, "authorization_code"):
 		return mistake("invalid_grant_type")
-	case !only(c.ClientAuthMethods, "private_key_jwt"):
+	case !only(c.ClientAuthMethods, "private_key_jwt") && !c.bySecret():
 		return mistake("invalid_client_auth")
 	case len(c.RedirectURIs) == 0 || len(c.RedirectURIs) > 20 || slices.ContainsFunc(c.RedirectURIs, func(u string) bool { return !i.address(u) }),
 		len(slices.Compact(slices.Sorted(slices.Values(c.RedirectURIs)))) != len(c.RedirectURIs):
@@ -209,21 +223,20 @@ func (i *identity) insertClient(ctx context.Context, owner blocksdk.Client, c cl
 	if err := i.profile(c); err != nil {
 		return err
 	}
+	if slices.Contains(c.UserClaims, claimNumber) && !owner.Can(permIntrospect) {
+		return mistake("invalid_claim")
+	}
 	if there, err := i.sameClient(ctx, owner, c); err != nil || there {
 		return err
 	}
-	key, err := publicKey(c.PublicKey)
-	if err != nil {
-		return err
-	}
-	kept, err := key.MarshalJSON()
+	kept, secretHash, err := c.proof()
 	if err != nil {
 		return err
 	}
 	return pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO clients (id, owner_id, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, c.ClientID, owner.ID, strings.TrimSpace(c.ClientName), c.RelyingPartyID, c.LogoURI,
-			c.RedirectURIs, c.AuthContextRefs, c.UserClaims, string(kept))
+		_, err := tx.Exec(ctx, `INSERT INTO clients (id, owner_id, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key, secret_hash)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, c.ClientID, owner.ID, strings.TrimSpace(c.ClientName), c.RelyingPartyID, c.LogoURI,
+			c.RedirectURIs, c.AuthContextRefs, c.UserClaims, kept, secretHash)
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
 			return mistake("duplicate_client_id")
@@ -240,25 +253,59 @@ func (i *identity) insertClient(ctx context.Context, owner blocksdk.Client, c cl
 // system that got no answer may ask again. Any other client of that id is a
 // mistake.
 func (i *identity) sameClient(ctx context.Context, owner blocksdk.Client, c clientBody) (bool, error) {
-	var ownerID, kept string
+	var ownerID string
+	var kept *string
+	var secretHash []byte
 	there := clientBody{ClientID: c.ClientID}
-	err := i.DB().QueryRow(ctx, `SELECT owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key::text FROM clients WHERE id = $1`, c.ClientID).
-		Scan(&ownerID, &there.ClientName, &there.RelyingPartyID, &there.LogoURI, &there.RedirectURIs, &there.AuthContextRefs, &there.UserClaims, &kept)
+	err := i.DB().QueryRow(ctx, `SELECT owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key::text, secret_hash FROM clients WHERE id = $1`, c.ClientID).
+		Scan(&ownerID, &there.ClientName, &there.RelyingPartyID, &there.LogoURI, &there.RedirectURIs, &there.AuthContextRefs, &there.UserClaims, &kept, &secretHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	a, errA := publicKey(json.RawMessage(kept))
-	b, errB := publicKey(c.PublicKey)
-	same := errA == nil && errB == nil && ownerID == owner.ID && reflect.DeepEqual(a.Key, b.Key) && there.ClientName == strings.TrimSpace(c.ClientName) &&
+	same := ownerID == owner.ID && c.proves(kept, secretHash) && there.ClientName == strings.TrimSpace(c.ClientName) &&
 		there.RelyingPartyID == c.RelyingPartyID && there.LogoURI == c.LogoURI && slices.Equal(there.RedirectURIs, c.RedirectURIs) &&
 		slices.Equal(there.AuthContextRefs, c.AuthContextRefs) && slices.Equal(there.UserClaims, c.UserClaims)
 	if !same {
 		return false, mistake("duplicate_client_id")
 	}
 	return true, nil
+}
+
+// proof is what is kept to know the client by: its key, or its secret's hash.
+func (c clientBody) proof() (key *string, secretHash []byte, err error) {
+	if c.bySecret() {
+		if !goodSecret(c.ClientSecret) || len(c.PublicKey) > 0 && string(c.PublicKey) != "null" {
+			return nil, nil, mistake("invalid_client_auth")
+		}
+		return nil, hashed(c.ClientSecret), nil
+	}
+	if c.ClientSecret != "" {
+		return nil, nil, mistake("invalid_client_auth")
+	}
+	k, err := publicKey(c.PublicKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := k.MarshalJSON()
+	text := string(raw)
+	return &text, nil, err
+}
+
+// proves reports whether that is the same as what is kept.
+func (c clientBody) proves(kept *string, secretHash []byte) bool {
+	key, hash, err := c.proof()
+	if err != nil || (key == nil) != (kept == nil) || !bytes.Equal(hash, secretHash) {
+		return false
+	}
+	if key == nil {
+		return true
+	}
+	a, errA := publicKey(json.RawMessage(*kept))
+	b, errB := publicKey(json.RawMessage(*key))
+	return errA == nil && errB == nil && reflect.DeepEqual(a.Key, b.Key)
 }
 
 // updateClient changes a client's profile. Its key and its relying party stay:
@@ -269,6 +316,9 @@ func (i *identity) updateClient(w http.ResponseWriter, r *http.Request, owner bl
 	err := read(r, &c)
 	if err == nil {
 		err = i.profile(c)
+	}
+	if err == nil && slices.Contains(c.UserClaims, claimNumber) && !owner.Can(permIntrospect) {
+		err = mistake("invalid_claim")
 	}
 	if err == nil && c.Status != "active" && c.Status != "inactive" {
 		err = mistake("invalid_input")
@@ -294,20 +344,24 @@ func (i *identity) updateClient(w http.ResponseWriter, r *http.Request, owner bl
 type client struct {
 	id, owner, name, party, logo string
 	redirects, acrs, claims      []string
-	key                          jose.JSONWebKey
+	key                          jose.JSONWebKey // or
+	secret                       []byte          // its hash
 }
 
 // clientByID gives nil for one that is not there or not active.
 func (i *identity) clientByID(ctx context.Context, id string) (*client, error) {
 	var c client
 	var key []byte
-	err := i.DB().QueryRow(ctx, `SELECT id, owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key FROM clients WHERE id = $1 AND active`, id).
-		Scan(&c.id, &c.owner, &c.name, &c.party, &c.logo, &c.redirects, &c.acrs, &c.claims, &key)
+	err := i.DB().QueryRow(ctx, `SELECT id, owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key, secret_hash FROM clients WHERE id = $1 AND active`, id).
+		Scan(&c.id, &c.owner, &c.name, &c.party, &c.logo, &c.redirects, &c.acrs, &c.claims, &key, &c.secret)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if key == nil {
+		return &c, nil
 	}
 	return &c, c.key.UnmarshalJSON(bytes.TrimSpace(key))
 }

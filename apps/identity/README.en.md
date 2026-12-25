@@ -51,7 +51,10 @@ Put the block behind a proxy that limits requests by address: `/authorize` and
 
 The block is an OpenID Connect provider, and `/.well-known/openid-configuration` says all a
 library needs. A service is registered with its public key, and proves itself with a JWT it
-signs (`private_key_jwt`), so there is no shared secret:
+signs (`private_key_jwt`), so there is no shared secret. Software that knows no keys, as GitLab
+and Nextcloud, is registered with a random `clientSecret` (43 characters or more) in place of
+`publicKey` and `"clientAuthMethods": ["client_secret_basic", "client_secret_post"]`. It has to use
+PKCE, and gets `/oidc/userinfo` as plain JSON. The block keeps only the secret's hash:
 
 ```sh
 curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bearer $KEY" \
@@ -77,7 +80,15 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
   says so, and the history keeps who learned it.
 - The block's bare address shows a page that says how signing in works, for somebody who typed it.
   In the platform's frame the same address is the block's administration.
-- No sign-in is kept, so `prompt=none` always answers `login_required`.
+- In a browser where somebody has signed in, the next service does not ask their phone again: the
+  block remembers them for eight hours, or until the browser is closed. What a service gets is asked
+  the first time only; the scopes `esignature` and `registries` are asked every time. `prompt=login`
+  and `max_age` ask the phone again, and `prompt=none` says whether it can go without a question.
+- `/oidc/logout` ends that (`id_token_hint`, `post_logout_redirect_uri`). The address to go back to is
+  on the site of one of the service's `redirectUris`. Services that are open are signed out of one by one.
+- `individual_id`, the civil number, is only for a service registered with a key that has
+  `identity.introspect` too, and the person agrees to it. The platform itself signs people in here with
+  it, to find the account they already have.
 
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With
 eidmongolia.mn its one challenge is `WLA`: the person is asked by the e-ID application, and a PIN
@@ -122,7 +133,8 @@ verified by it, and its tokens stop working.
 ## What it keeps
 
 National numbers, virtual ids, aliases and attributes are encrypted in the database. Attributes
-stay only until the token ends, half an hour at most. The history of an identity is append-only,
+stay until the token and the browser's sign-in end, eight hours at most. What a person agreed to for
+which service is kept. The history of an identity is append-only,
 and reading it for a case is itself in it.
 
 The whole API is at `/openapi.json`. GovStack's tests, and what of its specification is not here:

@@ -115,7 +115,15 @@ type Config struct {
 	// operator locked out by an unreachable provider needs a documented way
 	// back in, and this is it.
 	LocalLogin bool
+
+	// EID says the provider is a GovStack Identity block in front of the
+	// national e-ID: it says who somebody is by their civil number, so the
+	// account they have from this deployment's own e-ID sign-in is found by it.
+	EID bool
 }
+
+// eidClaims asks for no more than finding or opening an account takes.
+const eidClaims = `{"userinfo":{"individual_id":{"essential":true},"name":{"essential":true},"given_name":{"essential":true},"family_name":{"essential":true}}}`
 
 // Enabled reports whether this deployment is a client of a provider.
 //
@@ -185,6 +193,12 @@ func ConfigFromEnv() Config {
 	// openid is not optional — it is what makes this OpenID Connect rather than
 	// bare OAuth2, and without it no id_token comes back at all.
 	cfg.Scopes = strings.Fields(os.Getenv("SSO_CLIENT_SCOPES"))
+	if cfg.EID = strings.EqualFold(strings.TrimSpace(os.Getenv("SSO_CLIENT_EID")), "true"); cfg.EID {
+		cfg.AuthParams = map[string]string{"claims": eidClaims}
+		if len(cfg.Scopes) == 0 {
+			cfg.Scopes = []string{"openid"}
+		}
+	}
 	if len(cfg.Scopes) == 0 {
 		cfg.Scopes = []string{"openid", "profile", "email"}
 	}
@@ -329,6 +343,17 @@ func (c *Client) BeginAuthorization(ctx context.Context) (*AuthorizationRequest,
 
 	req.URL = target.String()
 	return req, nil
+}
+
+// AskAgain makes the request one that the provider's own remembered sign-in
+// does not answer: the person proves who they are now.
+func (r *AuthorizationRequest) AskAgain() {
+	if target, err := url.Parse(r.URL); err == nil {
+		q := target.Query()
+		q.Set("prompt", "login")
+		target.RawQuery = q.Encode()
+		r.URL = target.String()
+	}
 }
 
 // EndSessionURL is where to send the browser to sign out at the provider.

@@ -52,7 +52,7 @@ describe('Security', () => {
     renderWith(<Security />);
     await userEvent.click(await screen.findByRole('button', { name: 'Тохируулах' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Дахин нэвтрэх' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login?next=%2Fsettings%2Fsecurity'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login?again=1&next=%2Fsettings%2Fsecurity'));
     expect(fetch.mock.calls.some(([u]) => u === '/api/v1/auth/logout')).toBe(true);
   });
 });

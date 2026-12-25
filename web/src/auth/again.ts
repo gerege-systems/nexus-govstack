@@ -9,5 +9,5 @@ export async function signInAgain() {
   here.searchParams.delete('link_error');
   // Signed in still, /login would only send the browser back here (App).
   await request('POST', '/auth/logout').catch(() => undefined);
-  window.location.assign(`/login?next=${encodeURIComponent(here.pathname + here.search + here.hash)}`);
+  window.location.assign(`/login?again=1&next=${encodeURIComponent(here.pathname + here.search + here.hash)}`);
 }

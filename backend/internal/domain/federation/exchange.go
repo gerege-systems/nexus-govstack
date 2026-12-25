@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // Identity is who the provider says somebody is.
@@ -37,6 +38,16 @@ type Identity struct {
 	// IDToken is the raw token, kept so it can be presented back to the
 	// provider as an id_token_hint when this person signs out.
 	IDToken string
+
+	// CivilNumber is the person's own, from a provider that is in front of the
+	// national e-ID (Config.EID). It is not among Claims, which are kept and
+	// shown as they are.
+	CivilNumber string
+	// Possession says the provider's word that the person proved it with
+	// something they hold: their e-ID application and its PIN.
+	Possession bool
+	// AuthenticatedAt is when they did, which can be hours before now.
+	AuthenticatedAt time.Time
 
 	// Claims is everything the provider actually said, verified, before this
 	// struct picked the handful of fields a sign-in needs. It is kept because
@@ -154,6 +165,16 @@ func (c *Client) Exchange(ctx context.Context, code, codeVerifier, nonce string)
 	// an opaque subject identifier.
 	if identity.Email == "" || identity.Name == "" {
 		c.fillFromUserInfo(ctx, meta, tokens.AccessToken, identity)
+	}
+	if at, ok := claims["auth_time"].(float64); ok && at > 0 {
+		identity.AuthenticatedAt = time.Unix(int64(at), 0)
+	}
+	if c.cfg.EID {
+		identity.Possession = strings.HasPrefix(stringClaim(claims, "acr"), "idbb:acr:linked-wallet")
+		if said, ok := claims["userinfo"].(map[string]any); ok {
+			identity.CivilNumber = stringClaim(said, "individual_id")
+			delete(said, "individual_id")
+		}
 	}
 	return identity, nil
 }

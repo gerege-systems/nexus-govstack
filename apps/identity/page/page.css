@@ -489,3 +489,9 @@ button:disabled {
     animation: none;
   }
 }
+.known {
+  margin: 1.25rem 0 0.75rem;
+}
+.known a {
+  color: var(--link);
+}

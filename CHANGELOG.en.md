@@ -7,6 +7,12 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- The Identity block is a single sign-on now: a browser in which somebody has signed in by phone is not asked again
+  by the next service for eight hours, and `/oidc/logout` ends that. Software such as GitLab and Nextcloud connects
+  with a `clientSecret`. One migration.
+- The platform itself can sign people in through the Identity block: `SSO_CLIENT_ISSUER`, `SSO_CLIENT_ID`,
+  `SSO_CLIENT_SECRET`, `SSO_CLIENT_EID=true`. Accounts opened by e-ID, and what they may do, stay. Should the block
+  be down, `SSO_CLIENT_LOCAL_LOGIN=true` opens the platform's own sign-in again.
 - The platform, the applicants' portal and the blocks have one look: one blue, the typefaces
   Montserrat and Fira Sans, light and dark. The colours are in `web/src/styles.css` and
   `backend/pkg/blocksdk/look`.

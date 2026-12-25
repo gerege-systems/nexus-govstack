@@ -177,7 +177,19 @@ func AsFreshSignInChecker(s *SessionStore) nexus.FreshSignInChecker { return s }
 // person holds something besides a password: a passkey, or the e-ID card or
 // app. A password counts with them only when the account had a confirmed
 // second factor before the session was opened, so the login asked for it.
-var PossessionSignInMethods = []string{"passkey", "eid", "eid-app", "bind-eid"}
+var PossessionSignInMethods = []string{"passkey", "eid", "eid-app", "bind-eid", MethodSSOWithEID}
+
+// MethodSSOWithEID is a sign-in at a provider that asked the person's e-ID
+// application and said so.
+const MethodSSOWithEID = "sso-eid"
+
+// SignedInAt moves back when a new session's person proved who they are, to
+// when they did at the provider. It never makes a session newer.
+func (h *Handlers) SignedInAt(ctx context.Context, token string, at time.Time) error {
+	_, err := h.sessions.db.Exec(nexus.WithoutWorkspace(ctx),
+		`UPDATE workspace.sessions SET created_at = LEAST(created_at, $2) WHERE token_hash = $1`, secrethash.Hex(token), at)
+	return err
+}
 
 // Standing is how a session was opened, for a guard stricter than a person's
 // own pages: the deployment's administration.

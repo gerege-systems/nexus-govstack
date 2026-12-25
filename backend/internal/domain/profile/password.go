@@ -55,7 +55,7 @@ const FreshSignInRequiredCode = "fresh_sign_in_required"
 // opened and entered at all (auth_method, as auth.IssueSession records it).
 // Not "password" — an account that signed in with one has one, and login marks
 // it so — and not "staff-pin", which proves a device and a short PIN.
-var firstPasswordSignInMethods = []string{"eid", "eid-app", "bind-eid", "sso", "google", "apple", "facebook", "x", "github", "passkey"}
+var firstPasswordSignInMethods = []string{"eid", "eid-app", "bind-eid", "sso", auth.MethodSSOWithEID, "google", "apple", "facebook", "x", "github", "passkey"}
 
 // HandleChangePassword changes the caller's own password, and only the
 // caller's own.
