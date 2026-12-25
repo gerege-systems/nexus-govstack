@@ -374,6 +374,38 @@ func TestAllServicesAreNotTheDatabaseItself(t *testing.T) {
 	w.as(key, nil, 200, "POST", "/v1/databases/mine/publish", `{}`)
 }
 
+func TestAMaskedGroupIsNotSearched(t *testing.T) {
+	w := newWorld(t)
+	w.do(201, "POST", "/v1/databases", `{"code":"homes","name":"Homes","schema":{"type":"object","properties":{"No":{"type":"string","primaryKey":true},
+		"Home":{"type":"object","properties":{"Street":{"type":"string"},"Phone":{"type":"string"},"Flat":{"type":"object","properties":{"Door":{"type":"string"}}}}}}}}`)
+	w.do(200, "POST", "/v1/databases/homes/publish", `{}`)
+	w.do(200, "POST", "/data/homes/1.0/create", `{"write":{"content":{"No":"1","Home":{"Street":"Peace","Phone":"99112233","Flat":{"Door":"17a"}}}}}`)
+	c, limited := w.Key(permData)
+	w.do(200, "PUT", "/v1/databases/homes/grants/client:"+c.ID, `{"services":["data-list","data-exists"],"masked":["Home"]}`)
+	c, all := w.Key(permData)
+	w.do(200, "PUT", "/v1/databases/homes/grants/client:"+c.ID, `{"services":["*"]}`)
+	try := func(key string) {
+		t.Helper()
+		if o := w.read(w.as(key, nil, 200, "GET", "/data/homes/1.0", "")); o.str("results", 0, "Home") != "••••" || o.str("results", 0, "No") != "1" {
+			t.Errorf("shown is %v", o)
+		}
+		for _, query := range []string{"filter=Home/Phone&search=9.*", "query.Home/Phone=99112233", "orderBy=Home/Phone", "filter=Home/Flat/Door&search=1.*"} {
+			w.as(key, nil, 400, "GET", "/data/homes/1.0?"+query, "")
+		}
+		for _, search := range []string{"99112233", "Peace", "9911.*", "17a"} {
+			if o := w.read(w.as(key, nil, 200, "GET", "/data/homes/1.0?search="+search, "")); o.get("count") != 0.0 {
+				t.Errorf("%s is found", search)
+			}
+		}
+		w.as(key, nil, 400, "POST", "/data/homes/1.0/exists", `{"query":{"content":{"Home":{"Phone":"99112233"}}}}`)
+	}
+	try(limited)
+	// The same when it is the service that masks it.
+	w.do(200, "PUT", "/v1/databases/homes/services/data-list", `{"masked":["Home"]}`)
+	w.do(200, "PUT", "/v1/databases/homes/services/data-exists", `{"masked":["Home"]}`)
+	try(all)
+}
+
 func TestAPersonSeesTheirOwn(t *testing.T) {
 	w := newWorld(t)
 	w.birth("Bat", "AA00000001", "")

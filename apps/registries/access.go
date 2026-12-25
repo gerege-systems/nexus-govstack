@@ -325,7 +325,7 @@ func (s scope) of(group *Field, whole bool) *Field {
 			if !all {
 				continue
 			}
-			one.masked = true
+			one = *f.hidden()
 		case f.isGroup():
 			one = *s.of(f, all)
 			if len(one.Properties) == 0 {
@@ -341,6 +341,23 @@ func (s scope) of(group *Field, whole bool) *Field {
 			continue
 		}
 		out.Properties[name] = &one
+	}
+	return &out
+}
+
+// hidden is a masked field. What is in it is masked too, so that nobody
+// searches or orders by it.
+func (f *Field) hidden() *Field {
+	out := *f
+	out.masked = true
+	if f.Properties != nil {
+		out.Properties = map[string]*Field{}
+		for name, one := range f.Properties {
+			out.Properties[name] = one.hidden()
+		}
+	}
+	if f.Items != nil {
+		out.Items = f.Items.hidden()
 	}
 	return &out
 }
