@@ -380,6 +380,51 @@ func TestAllServicesAreNotTheDatabaseItself(t *testing.T) {
 	w.as(key, nil, 200, "POST", "/v1/databases/mine/publish", `{}`)
 }
 
+func TestEventsAreForWhoReadsTheWholeDatabase(t *testing.T) {
+	w := newWorld(t)
+	system := func(grant string) string {
+		t.Helper()
+		c, key := w.Key(permData, blocksdk.PermWebhooks)
+		w.do(200, "PUT", "/v1/databases/births/grants/client:"+c.ID, grant)
+		w.as(key, nil, 201, "POST", "/webhooks", `{"url":"https://example.mn/hook","events":["record.changed","database.published"]}`)
+		return c.ID
+	}
+	listing, all := system(`{"services":["data-list"]}`), system(`{"services":["*"]}`)
+	both, manager := system(`{"services":["data-list","data-read"]}`), system(`{"services":["manage"]}`)
+	some := system(`{"services":["*"],"filter":{"field":"District","logic":"==","value":"South"}}`)
+	check := func(want ...string) {
+		t.Helper()
+		for name, id := range map[string]string{"listing": listing, "all": all, "both": both, "manager": manager, "some": some} {
+			n := w.count(`SELECT count(*) FROM block_deliveries d JOIN block_subscriptions s ON s.id = d.subscription_id WHERE s.client_id::text = $1`, id)
+			if (n > 0) != slices.Contains(want, name) {
+				t.Errorf("%s was told %d times", name, n)
+			}
+		}
+		if _, err := w.DB().Exec(context.Background(), `DELETE FROM block_deliveries`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	told := func(want ...string) {
+		t.Helper()
+		w.birth("Bat", "AA00000001", `,"District":"South"`)
+		check(want...)
+	}
+	const north = `{"filter":{"field":"District","logic":"==","value":"North"}}`
+	told("listing", "all", "both", "manager")
+	w.do(200, "PUT", "/v1/databases/births/services/data-list", north)
+	told("all", "both", "manager")
+	w.do(200, "PUT", "/v1/databases/births/services/data-read", north)
+	told("manager")
+	// That there is a new version says nothing of a record.
+	w.do(200, "PUT", "/v1/databases/births/schema", strings.Replace(string(encode(w.do(200, "GET", "/v1/databases/births/schema", ""))), `"properties":{`, `"properties":{"New":{"type":"string"},`, 1))
+	w.do(200, "POST", "/v1/databases/births/publish", `{}`)
+	check("listing", "all", "both", "manager")
+	w.do(200, "PUT", "/v1/databases/births/services/data-read", `{"visible":false}`)
+	told("manager")
+	w.do(200, "PUT", "/v1/databases/births/services/data-list", `{"fields":["ID"]}`)
+	told("listing", "all", "both", "manager")
+}
+
 func TestADatabaseIsNotMadeInAPersonsName(t *testing.T) {
 	w := newWorld(t)
 	w.people["hers"] = "AA00000001 registries"
