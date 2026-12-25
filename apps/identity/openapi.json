@@ -1162,7 +1162,8 @@
                     "description": "A JWT signed with the client's key: iss and sub are the client, aud this address or the issuer, exp soon"
                   },
                   "code_verifier": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "When /authorize was given a code_challenge, and only then"
                   }
                 }
               }

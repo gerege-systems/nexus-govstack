@@ -259,8 +259,10 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		if f.Get("redirect_uri") != g.redirect {
 			return mistake("invalid_redirect_uri")
 		}
-		if g.challenge != "" {
-			sum := sha256.Sum256([]byte(f.Get("code_verifier")))
+		// A verifier for a code that was asked for without a challenge: the code is
+		// not from the sign-in that the client began (RFC 9700, 2.1.1).
+		if verifier := f.Get("code_verifier"); g.challenge != "" || verifier != "" {
+			sum := sha256.Sum256([]byte(verifier))
 			if subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(g.challenge)) != 1 {
 				return mistake("invalid_transaction")
 			}

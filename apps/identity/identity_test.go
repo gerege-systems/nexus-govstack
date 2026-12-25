@@ -407,6 +407,16 @@ func TestAPersonSignsInAndChoosesWhatTheClientGets(t *testing.T) {
 	w.Do(401, "GET", "/oidc/userinfo", tokens.text("access_token"), "")
 }
 
+func TestACodeAskedForWithoutAChallengeTakesNoVerifier(t *testing.T) {
+	w := newWorld(t)
+	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
+	code := w.signIn(person, nil, nil).Get("code")
+	if got := w.exchange(400, code, url.Values{"code_verifier": {strings.Repeat("v", 43)}}).text("error"); got != "invalid_transaction" {
+		t.Errorf("got %s", got)
+	}
+	w.exchange(200, code, nil) // and a service without PKCE goes on as before
+}
+
 func TestAnotherRelyingPartyKnowsThePersonByAnotherName(t *testing.T) {
 	w := newWorld(t)
 	w.govstack("", "POST", "/client-mgmt/oidc-client", w.profile(nil))
