@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -416,6 +417,20 @@ func (a *application) stale(values map[string]any, chosen []string) []string {
 	return out
 }
 
+// mostRows is how long a table can be. A form is judged at every change, and a
+// column's formula may go over all rows for each of them.
+const mostRows = 500
+
+// notTooLong refuses a table that is too long, or gets longer when it was already.
+func notTooLong(name string, v, was any) error {
+	now, _ := v.([]any)
+	had, _ := was.([]any)
+	if len(now) > max(mostRows, len(had)) {
+		return problem{Status: 400, Code: "TOO_MANY_ROWS", Message: name + " has at most " + strconv.Itoa(mostRows) + " rows"}
+	}
+	return nil
+}
+
 // fillIn takes the answers that were sent. Those that are not sent stay, and
 // null takes one away. Only names that are the applicant's to fill in are
 // looked at when strict; GovStack's API keeps others as they came.
@@ -429,6 +444,11 @@ func (a *application) fillIn(values map[string]any, strict bool) error {
 			}
 			if !identifier.MatchString(name) {
 				return invalid(name + " is not a name")
+			}
+		}
+		if known[name] != nil {
+			if err := notTooLong(name, v, a.Values[name]); err != nil {
+				return err
 			}
 		}
 		if v == nil {

@@ -444,6 +444,9 @@ func (d *desk) putValues(values map[string]any, by string) error {
 		}
 	})
 	for name, v := range values {
+		if err := notTooLong(name, v, d.a.Values[name]); err != nil {
+			return err
+		}
 		if own[name] == nil {
 			if theirs[name] == nil || !d.role.Edits {
 				return invalid(name + " is not for this role to fill in")

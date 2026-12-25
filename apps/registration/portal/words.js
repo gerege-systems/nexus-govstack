@@ -109,6 +109,7 @@ const all = {
     problems: {
       SENT: 'Өргөдлийг аль хэдийн илгээсэн байна.',
       INCOMPLETE: 'Дутуу зүйл байна.',
+      TOO_MANY_ROWS: 'Хүснэгт хамгийн ихдээ 500 мөртэй байна.',
       FILE_TYPE: 'Энэ төрлийн файл авахгүй.',
       FILE_SIZE: 'Файл хэт том байна.',
       TOO_LARGE: 'Файл хэт том байна.',
@@ -243,6 +244,7 @@ const all = {
     problems: {
       SENT: 'The application was sent already.',
       INCOMPLETE: 'Something is missing.',
+      TOO_MANY_ROWS: 'A table has at most 500 rows.',
       FILE_TYPE: 'Files of this type are not taken.',
       FILE_SIZE: 'The file is too large.',
       TOO_LARGE: 'The file is too large.',

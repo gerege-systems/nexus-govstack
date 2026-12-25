@@ -444,6 +444,11 @@ func (g *registration) govUpdate(r request) (any, error) {
 				if f := fields[name]; f == nil && !identifier.MatchString(name) || f != nil && f.Formula != "" {
 					return invalid(cut(name, 100) + " is not to be filled in")
 				}
+				if fields[name] != nil {
+					if err := notTooLong(name, v, a.Values[name]); err != nil {
+						return err
+					}
+				}
 				if fields[name] != nil && !equal(a.Values[name], v) {
 					if a.Changed == nil {
 						a.Changed = map[string]change{}

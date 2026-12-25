@@ -151,7 +151,7 @@ curl https://registration.example.mn/v1/my/applications/$APPLICATION/send -H "Au
 ```
 
 An answer says what is still missing, what is to be paid and which screens there are. Sending is
-refused as long as something is missing.
+refused as long as something is missing. A table has at most 500 rows.
 
 ## Process
 

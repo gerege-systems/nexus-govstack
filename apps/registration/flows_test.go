@@ -1343,3 +1343,44 @@ func TestAnAnswerIsOnlyOfWhatWasAsked(t *testing.T) {
 		t.Fatalf("the answer comes too late: %v", o)
 	}
 }
+
+func TestATableHasAnEnd(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		each(s.screenElements(), func(e *Element) {
+			if e.ID == "owners" {
+				e.Elements = append(e.Elements, &Element{ID: "part", Type: typeNumber, Label: Text{"": "Part"}, Formula: "row.share / SUM(owners.share)"})
+			}
+		})
+	})
+	rows := func(n int) string {
+		return `{"values":{"owners":[` + strings.TrimSuffix(strings.Repeat(`{"share":1},`, n), ",") + `]}}`
+	}
+	id := w.draft("a")
+	mine := "/v1/my/applications/" + id
+	began := time.Now()
+	w.person("a", 200, "PATCH", mine, rows(mostRows))
+	t.Logf("%d rows with a formula over all of them took %s", mostRows, time.Since(began))
+	if o := w.person("a", 400, "PATCH", mine, rows(mostRows+1)); o.str("code") != "TOO_MANY_ROWS" {
+		t.Fatalf("%v", o)
+	}
+
+	// One that is longer from before can be read, and made shorter.
+	if err := w.g.InTx(context.Background(), func(tx pgx.Tx) error {
+		a, err := w.g.application(context.Background(), tx, id, forUpdate)
+		if err != nil {
+			return err
+		}
+		a.Values["owners"] = append(a.Values["owners"].([]any), map[string]any{}, map[string]any{})
+		return w.g.save(context.Background(), tx, a)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.person("a", 200, "PATCH", mine, rows(mostRows+1))
+	w.person("a", 400, "PATCH", mine, rows(mostRows+2))
+	w.person("a", 200, "PATCH", mine, answered)
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	w.person("front@example.mn", 400, "PATCH", "/v1/work/tasks/"+w.task("front"), rows(mostRows+1))
+	w.do(400, "PUT", "/applications/"+id, `{"applicantId":"a","formData":{"data":`+strings.TrimSuffix(strings.TrimPrefix(rows(mostRows+1), `{"values":`), `}`)+`}}`)
+}

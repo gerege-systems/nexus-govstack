@@ -3,6 +3,9 @@
 import { base64, button, fill, h, inLang, money, newID } from './dom.js';
 import { words } from './words.js';
 
+// The block takes no more rows in a table.
+const mostRows = 500;
+
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 const asNumber = (text) => {
@@ -205,13 +208,14 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
       };
       return row;
     };
+    const add = !off && button(w.addRow, () => tell([...value, {}]));
     const el = h(
       'section',
       { className: 'table' },
       h('h3', {}, inLang(e.label, lang), e.required && !off && h('span', { className: 'must' }, ' *')),
       e.hint && h('p', { className: 'hint' }, inLang(e.hint, lang)),
       body,
-      !off && button(w.addRow, () => tell([...value, {}])),
+      add,
       wrong,
       was,
     );
@@ -220,6 +224,7 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
       focus: () => (rows[0]?.cells[0][1].focus ?? (() => el.querySelector('button')?.focus()))(),
       update(v, columns) {
         value = Array.isArray(v) ? v : [];
+        if (add) add.hidden = value.length >= mostRows;
         if (rows.length !== value.length) {
           rows = value.map(() => null);
           for (let i = 0; i < rows.length; i++) rows[i] = make(i);
