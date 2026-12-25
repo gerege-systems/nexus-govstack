@@ -107,6 +107,5 @@ func (b *Block) adminRoutes(r chi.Router) {
 		files := http.FileServerFS(b.opts.Web)
 		r.Get("/", files.ServeHTTP)
 		r.Get("/web/*", http.StripPrefix("/web/", files).ServeHTTP)
-		r.Get("/look/{file}", lookFile)
 	}
 }

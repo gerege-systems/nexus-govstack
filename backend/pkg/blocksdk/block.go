@@ -241,6 +241,8 @@ func (b *Block) routes() {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(b.openapi)
 	})
+	// Also without a platform: a page for the public has the same look.
+	r.Get("/look/{file}", lookFile)
 	b.webhookRoutes(r)
 	if b.people != nil {
 		b.adminRoutes(r)
