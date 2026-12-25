@@ -594,6 +594,19 @@ func (x *running) keepFrom(t *token, n *Node, scope string) error {
 }
 
 func (x *running) startLoop(t *token, n *Node) error {
+	if n.Loop.repeats() {
+		x.log(n.ID, "loop", nil)
+		t.Loop, t.For = &loop{Out: []any{}}, forScope
+		if n.Loop.First {
+			if on, err := x.goesOn(t, n, t.Scope); err != nil {
+				return err
+			} else if !on {
+				return x.loopDone(t, n)
+			}
+		}
+		x.round(t, n)
+		return nil
+	}
 	over, err := x.eval(n.Loop.Over, t.Scope, nil)
 	if err != nil {
 		return named(err, "the loop")
@@ -630,6 +643,24 @@ func (x *running) startLoop(t *token, n *Node) error {
 	return nil
 }
 
+// goesOn is whether a loop that has a condition has one more round.
+func (x *running) goesOn(t *token, n *Node, scope string) (bool, error) {
+	l := t.Loop
+	if n.Loop.Most > 0 && l.Done >= n.Loop.Most {
+		return false, nil
+	}
+	if n.Loop.While != "" {
+		v, err := x.eval(n.Loop.While, scope, map[string]any{"done": l.Done, "collected": l.Out})
+		if err != nil || !truthy(v) {
+			return false, named(err, "as long as what the loop goes on")
+		}
+	}
+	if l.Done >= maxRounds {
+		return false, thrown{"LOOP", fmt.Sprintf("the loop has more than %d rounds", maxRounds)}
+	}
+	return true, nil
+}
+
 func (x *running) round(t *token, n *Node) {
 	values := map[string]any{"round": float64(t.Loop.Next + 1)}
 	if n.Loop.Item != "" {
@@ -650,6 +681,13 @@ func (x *running) roundDone(t *token, n *Node, id string) error {
 		l.Out = append(l.Out, v)
 	}
 	over := l.Done == len(l.Items)
+	if n.Loop.repeats() {
+		on, err := x.goesOn(t, n, id)
+		if err != nil {
+			return x.trouble(t, err)
+		}
+		over = !on
+	}
 	if n.Loop.Until != "" && !over {
 		v, err := x.eval(n.Loop.Until, id, map[string]any{"done": l.Done, "collected": l.Out})
 		if err != nil {
@@ -661,7 +699,7 @@ func (x *running) roundDone(t *token, n *Node, id string) error {
 	if over {
 		return x.loopDone(t, n)
 	}
-	if n.Loop.Sequential {
+	if n.Loop.Sequential || n.Loop.repeats() {
 		x.round(t, n)
 	}
 	return nil

@@ -103,7 +103,8 @@ type Value struct {
 	Value string `json:"value"`
 }
 
-// Loop runs an activity once for every item of a list.
+// Loop runs an activity once for every item of a list, or as long as a
+// condition holds.
 type Loop struct {
 	Over       string `json:"over"` // an expression: a list, or how many times
 	Item       string `json:"item,omitempty"`
@@ -111,7 +112,15 @@ type Loop struct {
 	Collect    string `json:"collect,omitempty"` // an expression, of each round
 	Into       string `json:"into,omitempty"`
 	Until      string `json:"until,omitempty"`
+	// Instead of a list: a condition, looked at after each round and with First
+	// before it too, and how many rounds there are at most.
+	While string `json:"while,omitempty"`
+	First bool   `json:"first,omitempty"`
+	Most  int    `json:"most,omitempty"`
 }
+
+// repeats reports whether the loop goes over no list.
+func (l *Loop) repeats() bool { return l.Over == "" && (l.While != "" || l.Most > 0) }
 
 // Flow is an arrow. Kind is "" for a sequence flow, association, or message
 // between pools.
@@ -463,12 +472,19 @@ func (m *Model) checkNode(n *Node, say sayer) {
 		names = append(names, f.Name)
 	}
 	if l := n.Loop; l != nil {
-		if !n.activity() || l.Over == "" {
-			bad("a loop is for an activity, and says what it goes over")
+		if !n.activity() || l.Over == "" && !l.repeats() {
+			bad("a loop is for an activity, and says what it goes over, or as long as what it goes on")
+		}
+		if l.Over != "" && (l.While != "" || l.First || l.Most != 0) || l.repeats() && (l.Item != "" || l.Sequential || l.Until != "") {
+			bad("a loop goes over a list, or on as long as a condition holds, and not both")
+		}
+		if l.Most < 0 || l.Most > maxRounds {
+			bad("a loop has at most %d rounds", maxRounds)
 		}
 		expression("loop", l.Over)
 		expression("loop", l.Collect)
 		expression("loop", l.Until)
+		expression("loop", l.While)
 		if l.Item != "" && !valueName.MatchString(l.Item) || (l.Collect == "") != (l.Into == "") || l.Into != "" && !valueName.MatchString(l.Into) {
 			bad("a loop has a name for its item, and for what it collects")
 		}

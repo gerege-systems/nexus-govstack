@@ -51,8 +51,28 @@ func everything(t *testing.T) *Model {
 	return m
 }
 
+// extended has one of each of BPMN's extended elements that run here.
+func extended(t *testing.T) *Model {
+	t.Helper()
+	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on endEvent:e`, `
+		s>again
+		again>off
+		on>e`, func(m *Model) {
+		at := m.byID
+		m.Description, m.Type, m.Closed = "Rarer", "Public", true
+		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
+		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
+	})
+}
+
 func TestAModelComesBackFromBPMN(t *testing.T) {
-	m := everything(t)
+	for _, m := range []*Model{everything(t), extended(t)} {
+		comesBack(t, m)
+	}
+}
+
+func comesBack(t *testing.T, m *Model) {
+	t.Helper()
 	file := m.writeBPMN()
 	back, err := readBPMN(bytes.NewReader(file))
 	if err != nil {
@@ -106,8 +126,8 @@ func TestWhatCannotBeRunIsRefused(t *testing.T) {
 		`<subProcess id="a" triggeredByEvent="true"/>`:             "event sub-process",
 		`<endEvent id="a"><compensateEventDefinition/></endEvent>`: "compensateEventDefinition",
 		`<endEvent id="a"><messageEventDefinition messageRef="m"/><terminateEventDefinition/></endEvent>`: "several kinds",
-		`<task id="a"><standardLoopCharacteristics/></task>`:                                              "standardLoop",
-		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`:                        "groovy",
+
+		`<scriptTask id="a" scriptFormat="groovy"><script>1</script></scriptTask>`: "groovy",
 		`<task id="a">`: "XML",
 	} {
 		if _, err := read(inner); err == nil || !strings.Contains(err.Error(), want) {
@@ -149,6 +169,32 @@ func TestFaultsAreNamed(t *testing.T) {
 		"started at a moment or in": func(m *Model) { m.byID["due"].Event = &Event{Kind: kindTimer, After: "PT1M"} },
 	} {
 		m := everything(t)
+		change(m)
+		found := false
+		for _, f := range m.check() {
+			found = found || strings.Contains(f.Message, want)
+		}
+		if !found {
+			t.Errorf("%q is not among %v", want, m.check())
+		}
+	}
+}
+
+func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
+	for want, change := range map[string]func(*Model){
+		"no link 3 is caught here": func(m *Model) { m.byID["off"].Event.Name = "3" },
+		"the link has no name":     func(m *Model) { m.byID["off"].Event.Name = "" },
+		"in two places": func(m *Model) {
+			m.Nodes = append(m.Nodes, &Node{ID: "z", Type: "intermediateCatchEvent", Event: &Event{Kind: kindLink, Name: "<2>"}})
+		},
+		"a link stands in for an arrow":  func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "off", To: "e"}) },
+		"for an arrow":                   func(m *Model) { m.Flows = append(m.Flows, &Flow{ID: "z", From: "again", To: "on"}) },
+		"or on as long as a condition":   func(m *Model) { m.byID["again"].Loop.Over = "people" },
+		"or as long as what it goes on":  func(m *Model) { m.byID["again"].Loop = &Loop{} },
+		"a loop has at most 1000 rounds": func(m *Model) { m.byID["again"].Loop.Most = 1001 },
+		"loop: ":                         func(m *Model) { m.byID["again"].Loop.While = "a b" },
+	} {
+		m := extended(t)
 		change(m)
 		found := false
 		for _, f := range m.check() {

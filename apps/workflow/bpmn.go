@@ -258,7 +258,7 @@ func (r *reading) inside(e *element, parent string) {
 		}
 		switch k.name {
 		case "documentation", "extensionElements", "incoming", "outgoing", "ioSpecification", "property", "dataObject", "textAnnotation", "group", "association",
-			"multiInstanceLoopCharacteristics", "dataInputAssociation", "dataOutputAssociation", "resourceRole", "potentialOwner", "humanPerformer":
+			"multiInstanceLoopCharacteristics", "standardLoopCharacteristics", "dataInputAssociation", "dataOutputAssociation", "resourceRole", "potentialOwner", "humanPerformer":
 		case "laneSet":
 			r.lanes(k)
 		case "sequenceFlow":
@@ -308,9 +308,7 @@ func (r *reading) node(e *element, parent string) {
 	if e.name == "sendTask" || e.name == "receiveTask" {
 		n.Event = &Event{Kind: kindMessage, Name: r.names[local(e.attr("messageRef"))]}
 	}
-	if e.one(nsBPMN, "standardLoopCharacteristics") != nil {
-		r.unknown = append(r.unknown, "standardLoopCharacteristics")
-	}
+
 	if e.name == "scriptTask" {
 		if format := strings.ToLower(e.attr("scriptFormat")); format != "" && !strings.Contains(format, "javascript") && !strings.Contains(format, "ecmascript") {
 			r.unknown = append(r.unknown, "a script in "+format)
@@ -323,6 +321,12 @@ func (r *reading) node(e *element, parent string) {
 				n.Loop.Over = o.attr("over")
 			}
 			n.Loop.Item, n.Loop.Collect, n.Loop.Into = o.attr("item"), o.attr("collect"), o.attr("into")
+		}
+	}
+	if l := e.one(nsBPMN, "standardLoopCharacteristics"); l != nil {
+		n.Loop = &Loop{While: l.inner(nsBPMN, "loopCondition"), First: l.attr("testBefore") == "true", Most: number(l.attr("loopMaximum"))}
+		if o := own.one(nsOwn, "loop"); o != nil {
+			n.Loop.Collect, n.Loop.Into = o.attr("collect"), o.attr("into")
 		}
 	}
 	r.ours(own, n)
@@ -613,7 +617,11 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 	for _, f := range m.out[n.ID] {
 		w.text("bpmn:outgoing", f.ID)
 	}
-	if l := n.Loop; l != nil {
+	if l := n.Loop; l != nil && l.repeats() {
+		w.begin("bpmn:standardLoopCharacteristics", "testBefore", yes(l.First), "loopMaximum", count(l.Most))
+		w.text("bpmn:loopCondition", l.While)
+		w.end()
+	} else if l != nil {
 		w.begin("bpmn:multiInstanceLoopCharacteristics", "isSequential", yes(l.Sequential))
 		w.text("bpmn:completionCondition", l.Until)
 		w.end()

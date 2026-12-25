@@ -438,3 +438,55 @@ func TestALinkGoesOnWhereItIsCaught(t *testing.T) {
 	x = begun(t, m, map[string]any{"c": true})
 	x.isOver(t, "completed")
 }
+
+func TestALoopGoesOnAsLongAsItsConditionHolds(t *testing.T) {
+	m := drawn(t, "startEvent:s userTask:ask endEvent:e", "s>ask\nask>e", func(m *Model) {
+		m.byID["ask"].Loop = &Loop{While: "!complete", Collect: "note", Into: "notes"}
+	})
+	x := begun(t, m, map[string]any{"complete": true})
+	x.standsAt(t, "ask/scope", "ask/task") // it is asked once whatever the condition says
+	round := func(values map[string]any) {
+		t.Helper()
+		for _, k := range x.st.Tokens {
+			if k.Round {
+				if err := x.answered(k, nil, values); err != nil {
+					t.Fatal(err)
+				}
+				x.on(t)
+				return
+			}
+		}
+		t.Fatalf("no round goes on: %v", x.at())
+	}
+	round(map[string]any{"complete": false, "note": "a page is missing"})
+	x.standsAt(t, "ask/scope", "ask/task")
+	round(map[string]any{"complete": true, "note": "all there"})
+	x.isOver(t, "completed")
+	if want := []any{"a page is missing", "all there"}; !reflect.DeepEqual(x.value("notes"), want) {
+		t.Errorf("it collected %v", x.value("notes"))
+	}
+
+	m.byID["ask"].Loop = &Loop{While: "!complete", First: true, Most: 2}
+	x = begun(t, m, map[string]any{"complete": true})
+	x.isOver(t, "completed")
+	x = begun(t, m, map[string]any{"complete": false})
+	round(nil)
+	round(nil)
+	x.isOver(t, "completed") // twice is enough
+
+	count := drawn(t, "startEvent:s scriptTask:t endEvent:e", "s>t\nt>e", func(m *Model) {
+		script(m, "t", "vars.n = (vars.n || 0) + round")
+		m.byID["t"].Loop = &Loop{Most: 4}
+	})
+	if x = begun(t, count, nil); x.value("n") != 10.0 {
+		t.Errorf("four rounds make %v", x.value("n"))
+	}
+	count.byID["t"].Loop = &Loop{While: "true"}
+	if x = begun(t, count, nil); x.at()[0] != "t/repair" {
+		t.Errorf("a loop without end stands at %v", x.at())
+	}
+	count.byID["t"].Loop = &Loop{While: "nothing.here"}
+	if x = begun(t, count, nil); x.at()[0] != "t/repair" {
+		t.Errorf("a loop with a broken condition stands at %v", x.at())
+	}
+}
