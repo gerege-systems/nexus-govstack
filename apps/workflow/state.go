@@ -18,6 +18,8 @@ type state struct {
 	Tokens []*token          `json:"tokens"`
 	Scopes map[string]*scope `json:"scopes"`
 	Waits  []*wait           `json:"waits"`
+
+	changed bool // since the conditions that are waited for were last looked at
 }
 
 // token is a place where the process is.
@@ -73,6 +75,10 @@ type wait struct {
 	Key   string    `json:"key,omitempty"`
 	Due   time.Time `json:"due,omitzero"`
 	Left  int       `json:"left,omitempty"`
+	// Of a condition: whether it held when it was last looked at, and whether
+	// it could not be.
+	Held   bool `json:"held,omitempty"`
+	Broken bool `json:"broken,omitempty"`
 }
 
 func (s *state) number() string {
@@ -114,6 +120,7 @@ func (s *state) vars(id string) map[string]any {
 
 // set writes a value where it is, or else as one of the whole process.
 func (s *state) set(id, name string, v any) {
+	s.changed = true
 	for at := id; at != ""; at = s.Scopes[at].Parent {
 		c := s.Scopes[at]
 		if _, there := c.Vars[name]; there || c.Parent == "" {
@@ -124,6 +131,7 @@ func (s *state) set(id, name string, v any) {
 }
 
 func (s *state) unset(id, name string) {
+	s.changed = true
 	for at := id; at != ""; at = s.Scopes[at].Parent {
 		if _, there := s.Scopes[at].Vars[name]; there {
 			delete(s.Scopes[at].Vars, name)
@@ -214,7 +222,17 @@ func (x *running) again(t *token) {
 // run enters elements until there is nothing more to enter.
 func (x *running) run() error {
 	for x.ended == "" {
+		came, err := x.conditions()
+		if err != nil {
+			return err
+		}
+		if x.ended != "" {
+			return nil
+		}
 		if len(x.queue) == 0 {
+			if x.count++; came && x.count < maxSteps {
+				continue
+			}
 			if !x.joinInclusive() {
 				return nil
 			}
@@ -236,6 +254,40 @@ func (x *running) run() error {
 		}
 	}
 	return nil
+}
+
+// conditions looks whether one that is waited for has become true. Only a value
+// that changes makes it so: the clock does not.
+func (x *running) conditions() (bool, error) {
+	if !x.st.changed {
+		return false, nil
+	}
+	for _, w := range slices.Clone(x.st.Waits) {
+		if w.Kind != kindCondition || x.st.wait(w.ID) == nil {
+			continue
+		}
+		scope := w.Scope
+		if t := x.st.token(w.Token); t != nil {
+			scope = t.Scope
+		}
+		v, err := x.eval(x.m.byID[w.Node].Event.When, scope, nil)
+		if e := (thrown{}); errors.As(err, &e) {
+			// It may be of a value that is not there yet, and then holds later.
+			if !w.Broken {
+				x.log(w.Node, "condition failed", map[string]any{"code": e.Code})
+			}
+			w.Broken = true
+		} else if err != nil {
+			return false, err
+		}
+		if held := w.Held; truthy(v) != held {
+			if w.Held = !held; w.Held {
+				return true, x.happened(w, map[string]any{})
+			}
+		}
+	}
+	x.st.changed = false
+	return false, nil
 }
 
 func (x *running) enter(t *token) error {
@@ -453,6 +505,8 @@ func (x *running) await(w *wait, n *Node, scope string) error {
 		if w.Due, err = moment(text, x.now); err != nil {
 			return thrown{"TIMER", err.Error()}
 		}
+	case e.Kind == kindCondition:
+		x.st.changed = true // it may hold already
 	case e.Kind == kindMessage && e.Key != "":
 		v, err := x.eval(e.Key, scope, nil)
 		if err != nil {

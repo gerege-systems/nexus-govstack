@@ -298,6 +298,8 @@ func (r *reading) node(e *element, parent string) {
 			n.Event.Name = r.names[local(k.attr(kind+"Ref"))]
 		case kindLink:
 			n.Event.Name = k.attr("name")
+		case kindCondition:
+			n.Event.When = k.inner(nsBPMN, "condition")
 		case kindTerminate:
 		default:
 			r.unknown = append(r.unknown, k.name)
@@ -648,6 +650,10 @@ func (m *Model) writeNode(w *writer, n *Node, refs map[string]string) {
 			w.leaf(name)
 		case kindLink:
 			w.leaf(name, "name", e.Name)
+		case kindCondition:
+			w.begin(name)
+			w.text("bpmn:condition", e.When)
+			w.end()
 		default:
 			w.leaf(name, e.Kind+"Ref", ref)
 		}

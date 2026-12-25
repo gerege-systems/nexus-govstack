@@ -340,6 +340,9 @@ func (g *workflow) keepWaits(ctx context.Context, tx pgx.Tx, i *instance, before
 	b := &pgx.Batch{}
 	b.Queue(`DELETE FROM waits WHERE instance_id = $1`, i.ID)
 	for _, w := range after {
+		if w.Kind == kindCondition {
+			continue // nobody outside the instance makes it come
+		}
 		var due *time.Time
 		var key []byte
 		if w.Kind == kindTimer {

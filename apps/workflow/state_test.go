@@ -627,3 +627,72 @@ func TestAnErrorGoesToAnEventSubProcess(t *testing.T) {
 	x := begun(t, m, map[string]any{"code": "WORSE"})
 	x.standsAt(t, "oops.t/repair", "oops/scope")
 }
+
+func TestAConditionComesWhenAValueMakesItTrue(t *testing.T) {
+	m := drawn(t, `startEvent:s parallelGateway:f intermediateCatchEvent:both userTask:a scriptTask:quick endEvent:e endEvent:e2
+		boundaryEvent:big userTask:chief endEvent:e3 subProcess:stop startEvent:stop.s endEvent:stop.e`, `
+		s>f
+		f>both
+		f>a
+		both>e
+		a>quick
+		quick>e2
+		big>chief
+		chief>e3
+		stop.s>stop.e`, func(m *Model) {
+		m.byID["both"].Event = &Event{Kind: kindCondition, When: "one && two"}
+		m.byID["big"].AttachedTo, m.byID["big"].KeepsRunning, m.byID["big"].Event = "a", true, &Event{Kind: kindCondition, When: "vars.amount > 1000"}
+		m.byID["stop"].ByEvent, m.byID["stop.s"].Event, m.byID["stop.s"].Outputs = true, &Event{Kind: kindCondition, When: "vars.found"}, []Value{{"stopped", "true"}}
+		script(m, "quick", "vars.found = vars.finds")
+	})
+	set := func(x *running, name string, v any) {
+		t.Helper()
+		x.st.set(root, name, v)
+		x.on(t)
+	}
+	x := begun(t, m, map[string]any{"one": true})
+	x.standsAt(t, "a/task", "both/wait") // two is not there yet, which is no trouble
+	set(x, "two", false)
+	x.standsAt(t, "a/task", "both/wait")
+	set(x, "two", true)
+	x.standsAt(t, "a/task")
+
+	// One that ends nothing comes each time that its condition becomes true.
+	for i, amount := range []float64{500, 2000, 3000, 10, 5000} {
+		set(x, "amount", amount)
+		if want := []int{0, 1, 1, 1, 2}[i]; len(x.at())-1 != want {
+			t.Errorf("after %v it stands at %v", amount, x.at())
+		}
+	}
+
+	// What a script sets is seen before the process gets to its end.
+	x.st.set(root, "finds", true)
+	x.do(t, "a", nil, nil)
+	if x.isOver(t, "completed"); x.value("stopped") != true {
+		t.Errorf("the condition was missed: %v", x.st.Scopes[root].Vars)
+	}
+
+	// One that holds from the beginning comes at once.
+	x = begun(t, m, map[string]any{"found": 1.0})
+	if x.isOver(t, "completed"); x.value("stopped") != true {
+		t.Errorf("the condition did not hold: %v", x.st.Scopes[root].Vars)
+	}
+}
+
+// A condition that makes itself true again does not go round for ever.
+func TestAConditionWithoutEndIsStopped(t *testing.T) {
+	m := drawn(t, `startEvent:s userTask:u endEvent:e subProcess:a startEvent:a.s scriptTask:a.off scriptTask:a.on endEvent:a.e`, `
+		s>u
+		u>e
+		a.s>a.off
+		a.off>a.on
+		a.on>a.e`, func(m *Model) {
+		m.byID["a"].ByEvent, m.byID["a.s"].KeepsRunning, m.byID["a.s"].Event = true, true, &Event{Kind: kindCondition, When: "vars.on"}
+		script(m, "a.off", "vars.on = false")
+		script(m, "a.on", "vars.on = true")
+	})
+	x := begun(t, m, map[string]any{"on": true})
+	if !slices.ContainsFunc(x.st.Tokens, func(t *token) bool { return t.For == forRepair }) {
+		t.Errorf("it stands at %v", x.at())
+	}
+}

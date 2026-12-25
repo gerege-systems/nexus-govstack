@@ -55,16 +55,20 @@ func everything(t *testing.T) *Model {
 func extended(t *testing.T) *Model {
 	t.Helper()
 	return drawn(t, `startEvent:s userTask:again intermediateThrowEvent:off intermediateCatchEvent:on businessRuleTask:fee endEvent:e
-		subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
+		boundaryEvent:rich intermediateCatchEvent:ready endEvent:e2 subProcess:back startEvent:back.s endEvent:back.e subProcess:nag startEvent:nag.s endEvent:nag.e`, `
 		s>again
 		again>off
 		on>fee
 		fee>e
 		back.s>back.e
-		nag.s>nag.e`, func(m *Model) {
+		nag.s>nag.e
+		rich>ready
+		ready>e2`, func(m *Model) {
 		at := m.byID
 		at["back"].ByEvent, at["back"].Inputs, at["back.s"].Event = true, []Value{{"mine", "1"}}, &Event{Kind: kindMessage, Name: "withdrawn", Key: "id"}
 		at["nag"].ByEvent, at["nag.s"].KeepsRunning, at["nag.s"].Event = true, true, &Event{Kind: kindTimer, Every: "R/P1D"}
+		at["rich"].AttachedTo, at["rich"].KeepsRunning, at["rich"].Event = "fee", true, &Event{Kind: kindCondition, When: "fee > 100 && why !== \"\""}
+		at["ready"].Event = &Event{Kind: kindCondition, When: "paid"}
 		m.Description, m.Type, m.Closed = "Rarer", "Public", true
 		at["again"].Loop = &Loop{While: "!complete && round < 5", First: true, Most: 9, Collect: "note", Into: "notes"}
 		at["off"].Event, at["on"].Event = &Event{Kind: kindLink, Name: "<2>"}, &Event{Kind: kindLink, Name: "<2>"}
@@ -210,6 +214,9 @@ func TestFaultsOfExtendedElementsAreNamed(t *testing.T) {
 		"for an event that ends nothing":         func(m *Model) { m.byID["nag.s"].KeepsRunning = false },
 		"ends what is around it":                 func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindError} },
 		"it cannot be for a terminate":           func(m *Model) { m.byID["nag.s"].Event = &Event{Kind: kindTerminate} },
+		"which condition it waits for":           func(m *Model) { m.byID["ready"].Event.When = "" },
+		"condition: Unexpected":                  func(m *Model) { m.byID["ready"].Event.When = "paid >" },
+		"it cannot be for a conditional":         func(m *Model) { m.byID["s"].Event = &Event{Kind: kindCondition, When: "true"} },
 		"a loop has at most 1000 rounds":         func(m *Model) { m.byID["again"].Loop.Most = 1001 },
 		"loop: ":                                 func(m *Model) { m.byID["again"].Loop.While = "a b" },
 	} {

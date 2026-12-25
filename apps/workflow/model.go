@@ -66,6 +66,7 @@ type Event struct {
 	At    string `json:"at,omitempty"`    // a moment
 	After string `json:"after,omitempty"` // a duration, PT15M
 	Every string `json:"every,omitempty"` // R3/PT10M, or a cron line
+	When  string `json:"when,omitempty"`  // the expression that has to become true
 }
 
 // Call is an HTTP request to a connection.
@@ -149,6 +150,7 @@ const (
 	kindError     = "error"
 	kindTerminate = "terminate"
 	kindLink      = "link"
+	kindCondition = "conditional"
 
 	flowAssociation = "association"
 	flowMessage     = "message"
@@ -549,15 +551,15 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 	allowed := map[string][]string{
 		"startEvent":             {"", kindTimer, kindMessage, kindSignal},
 		"endEvent":               {"", kindMessage, kindSignal, kindError, kindTerminate},
-		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindLink},
+		"intermediateCatchEvent": {kindTimer, kindMessage, kindSignal, kindCondition, kindLink},
 		"intermediateThrowEvent": {"", kindMessage, kindSignal, kindLink},
-		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindError},
+		"boundaryEvent":          {kindTimer, kindMessage, kindSignal, kindCondition, kindError},
 		"sendTask":               {kindMessage},
 		"receiveTask":            {kindMessage},
 	}[n.Type]
 	inside := m.startsByEvent(n)
 	if inside {
-		allowed = []string{kindTimer, kindMessage, kindSignal, kindError}
+		allowed = []string{kindTimer, kindMessage, kindSignal, kindCondition, kindError}
 	}
 	e := n.Event
 	if e == nil {
@@ -588,6 +590,11 @@ func (m *Model) checkEvent(n *Node, bad func(string, ...any), expression func(st
 		if e.Name == "" {
 			bad("the %s has no name", e.Kind)
 		}
+	case kindCondition:
+		if e.When == "" {
+			bad("it does not say which condition it waits for")
+		}
+		expression("condition", e.When)
 	case kindLink:
 		switch to := m.landing(n); {
 		case e.Name == "":
