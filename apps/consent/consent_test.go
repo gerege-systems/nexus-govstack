@@ -547,6 +547,46 @@ func TestRevisionsCannotBeTamperedWith(t *testing.T) {
 	}
 }
 
+func TestASharedRevisionIsComparedWithTheKeptOne(t *testing.T) {
+	w := newWorld(t, nil)
+	w.as(w.person, 200, "POST", "/service/individual/record/data-agreement/1/", "")
+	shared := func(schema string) map[string]any {
+		t.Helper()
+		return w.do(200, "GET", "/audit/revisions/?schemaName="+schema, "").get("revisions", 0).(map[string]any)
+	}
+	verify := func(what string, want bool, revision map[string]any) {
+		t.Helper()
+		if o := w.do(200, "POST", "/audit/verification/", toJSON(t, map[string]any{"revision": revision})); o.get("valid") != want {
+			t.Errorf("%s: %v", what, o)
+		}
+	}
+	verify("as it was given", true, shared("ConsentRecord"))
+	bare := shared("ConsentRecord")
+	delete(bare, "serializedSnapshot")
+	verify("without what was hashed", false, bare)
+	agreement := shared("DataAgreement")
+	delete(agreement, "serializedSnapshot")
+	agreement["schemaName"] = "ConsentRecord"
+	verify("an agreement that is called a record", false, agreement)
+
+	// Once the person is forgotten, there is less to compare with.
+	before := shared("ConsentRecord")
+	w.as(w.person, 200, "DELETE", "/service/individual/record/", "")
+	verify("from before the person was forgotten", true, before)
+	verify("from after", true, shared("ConsentRecord"))
+	for field, value := range map[string]any{"objectId": "22222222-2222-2222-2222-222222222222", "timestamp": "2001-01-01T00:00:00Z",
+		"authorizedByOther": "Somebody else", "authorizedByIndividual": map[string]any{"id": w.person}, "predecessorHash": "x"} {
+		changed := shared("ConsentRecord")
+		changed[field] = value
+		verify("another "+field, false, changed)
+	}
+	// It may have been shared before the object changed.
+	w.do(200, "PUT", "/config/policy/1/", `{"policy":{"name":"Privacy","version":"2","url":"https://example.mn/privacy/2"}}`)
+	old := w.do(200, "GET", "/audit/revisions/?schemaName=Policy&sort=timestamp", "").get("revisions", 0).(map[string]any)
+	delete(old, "successor")
+	verify("from before a change", true, old)
+}
+
 func TestAnAuditorFiltersAndSorts(t *testing.T) {
 	w := newWorld(t, nil)
 	w.do(200, "PUT", "/config/policy/1/", `{"policy":{"name":"Privacy","version":"2","url":"https://example.mn/privacy/2"}}`)

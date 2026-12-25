@@ -2417,7 +2417,7 @@
         "tags": [
           "audit"
         ],
-        "description": "Not in GovStack's document. Permission: consent.audit.",
+        "description": "Not in GovStack's document. Send it whole, as it was given: every field is compared, except successor. Permission: consent.audit.",
         "security": [
           {
             "key": []
