@@ -21,3 +21,12 @@ func TestTheLookIsServedAndNothingBesideIt(t *testing.T) {
 	want(t, call(b, "GET", "/look/", "", ""), 404)
 	want(t, call(b, "GET", "/look/none.css", "", ""), 404)
 }
+
+// A block that does not know the platform still has pages, such as the portal.
+func TestTheLookNeedsNoPlatform(t *testing.T) {
+	b := testBlock(t)
+	b.people = nil
+	b.routes()
+	want(t, call(b, "GET", "/look/look.css", "", ""), 200)
+	want(t, call(b, "GET", "/config.json", "", ""), 404)
+}
