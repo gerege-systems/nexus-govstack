@@ -161,7 +161,8 @@ curl https://registration.example.mn/v1/work/tasks/$TASK/decision -H "Authorizat
 ```
 
 When the role that `gives` a result approves, the certificate is numbered, made from its template
-as a PDF, and handed over. The QR code on it leads to `/verify`, which says whether it is valid,
+as a PDF, and handed over. While a fee is due it waits, as it was made, and is handed over when the
+fee is paid. The QR code on it leads to `/verify`, which says whether it is valid,
 and shows the file's SHA-256 and nothing personal. A `signed` result waits until the official
 has uploaded the signed file.
 

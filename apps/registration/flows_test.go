@@ -772,3 +772,274 @@ func TestSigningInAtThePortal(t *testing.T) {
 	w.as("", in, 204, "POST", "/portal/api/signout", "")
 	w.as("", in, 401, "GET", "/portal/api/applications", "")
 }
+
+// certified makes the only registration give a certificate, which says a value.
+func certified(s *Service) {
+	s.Documents = append(s.Documents, &Document{ID: "paper", Name: Text{"": "Paper"}})
+	s.Templates = []*Template{{ID: "t", Name: Text{"": "T"}, Items: []*Item{{Type: "text", Text: Text{"": "{certificate.number} {number_of}"}}}}}
+	s.Registrations[0].Results = []*Result{{Document: "paper", Template: "t"}}
+}
+
+func fee(id, before string, amount float64) *Fee {
+	return &Fee{ID: id, Name: Text{"": id}, Currency: "MNT", Amount: amount, Before: before}
+}
+
+// results are the certificates that an applicant has. Each of them counts.
+func (w *world) results(who, id string) []object {
+	w.t.Helper()
+	out := []object{}
+	all, _ := w.person(who, 200, "GET", "/v1/my/applications/"+id, "").get("documents").([]any)
+	for _, one := range all {
+		d := object(one.(map[string]any))
+		if d.get("result") != true {
+			continue
+		}
+		if c := w.read(w.as("", nil, 200, "GET", "/v1/verify/"+d.str("code"), "")); c.str("state") != "valid" {
+			w.t.Fatalf("%v", c)
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// pay notes a payment that came in, and lets the application go on.
+func (w *world) pay(id, fee, currency string, amount int) {
+	w.t.Helper()
+	w.exec(`INSERT INTO payments (application_id, fees, currency, amount, method, state, created_by, paid_at) VALUES ($1, $2, $3, $4, 'online', 'paid', 'test', now())`, id, fmt.Sprintf(`[{"fee":%q,"registration":"only","amount":%d}]`, fee, amount), currency, amount)
+	if err := w.g.InTx(context.Background(), func(tx pgx.Tx) error {
+		a, err := w.g.application(context.Background(), tx, id, forUpdate)
+		if err != nil {
+			return err
+		}
+		return w.g.paidUp(context.Background(), tx, a, itself)
+	}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) sendBack(role string) {
+	w.t.Helper()
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task(role)+"/decision", `{"decision":"sentBack","note":"?"}`)
+}
+
+func TestACertificateIsHandedOverWhenItIsPaidFor(t *testing.T) {
+	for name, gives := range map[string][]string{"by a role": {"paper"}, "at the end": nil} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.people()
+			w.publish(func(s *Service) {
+				desk := human("desk", theEnd)
+				desk.Cash, desk.Gives = true, gives
+				simple(desk)(s)
+				certified(s)
+				euros := fee("second", theEnd, 5)
+				euros.Currency = "EUR"
+				s.Registrations[0].Fees = []*Fee{fee("first", theEnd, 5000), euros}
+			})
+			id := w.apply("a", `{"number_of":3}`)
+			task := "/v1/work/tasks/" + w.task("desk")
+			w.approve("desk")
+			var code string
+			var print []byte
+			made := func() {
+				t.Helper()
+				var c string
+				var p []byte
+				if err := w.DB().QueryRow(context.Background(), `SELECT code, sha256 FROM documents WHERE application_id = $1 AND result`, id).Scan(&c, &p); err != nil {
+					t.Fatal(err)
+				}
+				if code != "" && (c != code || !bytes.Equal(p, print)) {
+					t.Fatal("it is made once")
+				}
+				code, print = c, p
+			}
+			made()
+			for _, currency := range []string{"MNT", "EUR"} {
+				if got := w.state("a", id); got != statePayment || len(w.results("a", id)) != 0 {
+					t.Fatalf("%s is not paid, it is %s, and the certificate is there", currency, got)
+				}
+				w.as("", nil, 404, "GET", "/v1/verify/"+code, "")
+				if o := w.person("a", 200, "GET", "/v1/my/applications/"+id, ""); o.get("due", "currency") != currency {
+					t.Fatalf("%v", o.get("due"))
+				}
+				w.person("front@example.mn", 200, "POST", task+"/cash", `{"receipt":"R-1"}`)
+				made()
+			}
+			if all := w.results("a", id); w.state("a", id) != stateApproved || len(all) != 1 || all[0].str("code") != code {
+				t.Fatalf("it is paid: %v", all)
+			}
+			if n := w.count(`SELECT count(*) FROM log WHERE application_id = $1 AND action = 'result given'`, id); n != 1 {
+				t.Fatalf("it is handed over once, not %d times", n)
+			}
+		})
+	}
+}
+
+func TestACertificateThatWaitedIsWhatTheRoleGave(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		first := human("first", "second")
+		first.Gives = []string{"paper"}
+		simple(first, human("second", theEnd))(s)
+		certified(s)
+		s.Registrations[0].Fees = []*Fee{fee("last", theEnd, 5)}
+	})
+	print := func(id string) (p []byte) {
+		t.Helper()
+		if err := w.DB().QueryRow(context.Background(), `SELECT sha256 FROM documents WHERE application_id = $1 AND result`, id).Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	id := w.apply("a", `{"number_of":3}`)
+	w.approve("first")
+	was := print(id)
+	if o := w.person("a", 200, "GET", "/v1/my/applications/"+id, ""); o.get("due", "amount") != 5.0 || len(w.results("a", id)) != 0 {
+		t.Fatalf("it can be paid now that a certificate waits for it: %v", o.get("due"))
+	}
+	w.sendBack("second")
+	w.person("a", 200, "PATCH", "/v1/my/applications/"+id, `{"values":{"number_of":4}}`)
+	w.pay(id, "last", "MNT", 5) // while it is with the applicant
+	if len(w.results("a", id)) != 0 {
+		t.Fatal("it goes on when it is sent")
+	}
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	if len(w.results("a", id)) != 1 || !bytes.Equal(print(id), was) {
+		t.Fatal("it is handed over as it was when the role gave it")
+	}
+	w.approve("second")
+	if w.state("a", id) != stateApproved || !bytes.Equal(print(id), was) {
+		t.Fatal("and it stays so")
+	}
+
+	// Another role rejects it, and what was given is paid for after that.
+	id = w.apply("b", `{}`)
+	w.approve("first")
+	w.person("front@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("second")+"/decision", `{"decision":"rejected","note":"no"}`)
+	if len(w.results("b", id)) != 0 {
+		t.Fatal("it is not paid")
+	}
+	w.pay(id, "last", "MNT", 5)
+	if len(w.results("b", id)) != 1 || w.state("b", id) != stateRejected {
+		t.Fatal("it is paid")
+	}
+}
+
+func TestACertificateWaitsForEveryFeeThatIsDue(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		first, office, desk := human("first", "office", "desk"), human("office", "last"), human("desk", "last")
+		office.Gives, desk.Cash = []string{"paper"}, true
+		last := human("last", theEnd)
+		last.WaitForOthers = true
+		simple(first, office, desk, last)(s)
+		certified(s)
+		middle := &Fee{ID: "middle", Name: Text{"": "Middle"}, Currency: "MNT", Formula: "number_of", Before: "office"}
+		some := fee("some", "", 7)
+		some.When = &Condition{Field: "number_of", Op: ">", Value: 100}
+		s.Registrations[0].Fees = []*Fee{middle, some, fee("later", "last", 9)}
+	})
+	id := w.apply("a", `{"number_of":10}`)
+	w.approve("first")
+	w.pay(id, "middle", "MNT", 10)
+	w.sendBack("office")
+	// More is asked for than was paid, before a role that had it, and a fee that did not apply does now.
+	w.person("a", 200, "PATCH", "/v1/my/applications/"+id, `{"values":{"number_of":200}}`)
+	w.person("a", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	if got := w.open(); got != "desk" {
+		t.Fatalf("the office waits for the rest: %s", got)
+	}
+	w.pay(id, "middle", "MNT", 190)
+	w.approve("office")
+	if len(w.results("a", id)) != 0 {
+		t.Fatal("the desk has not had its money")
+	}
+	w.pay(id, "some", "MNT", 7)
+	if len(w.results("a", id)) != 1 || w.open() != "desk" {
+		t.Fatal("what is to be paid before a later role does not hold it up")
+	}
+	w.approve("desk")
+	w.pay(id, "later", "MNT", 9)
+	w.approve("last")
+	if got := w.state("a", id); got != stateApproved {
+		t.Fatal(got)
+	}
+
+	// A role that had it is not asked again, and its fee grew.
+	id = w.apply("b", `{"number_of":10}`)
+	w.approve("first")
+	w.pay(id, "middle", "MNT", 10)
+	w.approve("office")
+	w.approve("desk")
+	w.pay(id, "later", "MNT", 9)
+	w.sendBack("last")
+	w.person("b", 200, "PATCH", "/v1/my/applications/"+id, `{"values":{"number_of":30}}`)
+	w.person("b", 200, "POST", "/v1/my/applications/"+id+"/send", `{"confirmed":true}`)
+	w.approve("last")
+	if o := w.person("b", 200, "GET", "/v1/my/applications/"+id, ""); o.str("application", "state") != statePayment || o.get("due", "amount") != 20.0 {
+		t.Fatalf("the rest can be paid: %v", o.get("due"))
+	}
+	w.pay(id, "middle", "MNT", 20)
+	if got := w.state("b", id); got != stateApproved || len(w.results("b", id)) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func TestAFeeThatNobodyCanWorkOutKeepsItFromEnding(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(func(s *Service) {
+		desk := human("desk", theEnd)
+		simple(desk)(s)
+		certified(s)
+		desk.Elements = []*Element{{ID: "size", Type: typeNumber, Label: Text{"": "Size"}}}
+		s.Registrations[0].Fees = []*Fee{{ID: "last", Name: Text{"": "Last"}, Currency: "MNT", Formula: "size * 2", Before: theEnd}}
+	})
+	id := w.apply("a", `{}`)
+	task := "/v1/work/tasks/" + w.task("desk")
+	if o := w.person("front@example.mn", 422, "POST", task+"/decision", `{"decision":"approved"}`); o.get("details", 0, "code") != "FEE" {
+		t.Fatalf("%v", o)
+	}
+	w.person("front@example.mn", 200, "POST", task+"/decision", `{"decision":"approved","values":{"size":4}}`)
+	if got := w.state("a", id); got != statePayment {
+		t.Fatal(got)
+	}
+	// Another system corrects it, and there is nothing to pay.
+	w.do(200, "PUT", "/applications/"+id, `{"applicantId":"a","formData":{"data":{"size":0}}}`)
+	if got := w.state("a", id); got != stateApproved || len(w.results("a", id)) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func TestTheExampleGivesNothingWhileItsFeeIsDue(t *testing.T) {
+	w := newWorld(t)
+	w.people()
+	w.publish(nil)
+	id := w.draft("a")
+	mine := "/v1/my/applications/" + id
+	w.person("a", 200, "PATCH", mine, `{"values":{"area":1}}`)
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	front := "/v1/work/tasks/" + w.task("front")
+	w.person("front@example.mn", 200, "POST", front+"/cash", `{"receipt":"R1"}`)
+	w.person("front@example.mn", 200, "POST", front+"/decision", `{"decision":"approved"}`)
+	registrar := "/v1/work/tasks/" + w.task("registrar")
+	w.person("registrar@example.mn", 200, "POST", registrar+"/claim", "")
+	w.person("registrar@example.mn", 200, "POST", registrar+"/decision", `{"decision":"approved"}`)
+	w.person("inspector@example.mn", 200, "POST", "/v1/work/tasks/"+w.task("inspector")+"/decision", `{"decision":"sentBack","note":"?"}`)
+	w.person("a", 200, "PATCH", mine, `{"values":{"area":1000}}`)
+	w.person("a", 200, "POST", mine+"/send", `{"confirmed":true}`)
+	inspector := "/v1/work/tasks/" + w.task("inspector")
+	w.person("inspector@example.mn", 200, "POST", inspector+"/originals/health", `{"seen":true}`)
+	w.person("inspector@example.mn", 200, "POST", inspector+"/documents", upload("food_permit", "permit.pdf", pdf))
+	w.person("inspector@example.mn", 200, "POST", inspector+"/decision", `{"decision":"approved","values":{"inspected_on":"2026-01-05","clean":true}}`)
+	if got := w.state("a", id); got != statePayment || len(w.results("a", id)) != 1 {
+		t.Fatalf("the company's certificate was paid for, and the permit was not: %s", got)
+	}
+	w.person("front@example.mn", 200, "POST", front+"/cash", `{"receipt":"R2"}`)
+	if got := w.state("a", id); got != stateApproved || len(w.results("a", id)) != 2 {
+		t.Fatal(got)
+	}
+	w.person("a", 200, "GET", mine, "")
+}

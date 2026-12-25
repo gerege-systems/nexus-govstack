@@ -470,6 +470,10 @@ func (g *registration) govUpdate(r request) (any, error) {
 		if err := g.note(r.Context(), tx, r.By, &a.ID, a.service.Key, "values changed", nil); err != nil {
 			return err
 		}
+		if a.State == statePayment {
+			// With other values there may be nothing to pay any more.
+			return g.paidUp(r.Context(), tx, a, r.By)
+		}
 		return g.save(r.Context(), tx, a)
 	}); err != nil {
 		return nil, err

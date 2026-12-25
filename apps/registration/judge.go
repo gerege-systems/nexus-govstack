@@ -32,6 +32,7 @@ type situation struct {
 	application map[string]any  // its number and dates
 	documents   map[string]bool // that are there; false is that it has to be given again
 	paid        map[string]float64
+	been        map[string]bool // the roles that have had it
 }
 
 // State is the judgement.
@@ -75,6 +76,8 @@ type FeeState struct {
 	Before       string   `json:"before"`
 	Paid         bool     `json:"paid"`
 	Due          float64  `json:"due"` // what is left to pay
+
+	late bool // the role that it is to be paid before has had the application
 }
 
 // ResultState is what the applicant will get.
@@ -492,7 +495,7 @@ func (in *situation) requirements(st *State) {
 			if !f.When.holds(s, st.sc) {
 				continue
 			}
-			fee := FeeState{ID: f.ID, Registration: id, Currency: f.Currency, Before: f.Before}
+			fee := FeeState{ID: f.ID, Registration: id, Currency: f.Currency, Before: f.Before, late: in.been[f.Before]}
 			amount, known := f.Amount, true
 			if f.Formula != "" {
 				amount, known = numeric(formula(f.Formula, st.sc))

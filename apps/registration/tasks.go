@@ -191,11 +191,11 @@ func (g *registration) anyDesk(r request, db querier, change, money bool) (*desk
 	return d, nil
 }
 
-// owing is whether the application was decided, and the desk still takes the
-// money for it.
+// owing is whether the application was decided, or a result waits for a payment,
+// and the desk still takes the money for it.
 func (d *desk) owing() bool {
 	role := d.a.service.role(d.Role)
-	return role != nil && role.Cash && d.State == approved && d.a.State == statePayment
+	return role != nil && role.Cash && d.State == approved && (d.a.State == statePayment || len(d.a.Flow.Unpaid) > 0)
 }
 
 func (d *desk) name() string { return d.me.Name }
@@ -835,10 +835,24 @@ func (g *registration) complete(r request, tx pgx.Tx, d *desk) error {
 			faults = append(faults, FieldFault{d.Role, n.Document, code, say(in.lang, code, n.Name.in(in.lang))})
 		}
 	}
+	// After the last decision nobody can fill in what a fee is worked out from.
+	ends := slices.Contains(d.role.Approved.To, theEnd) && len(d.a.Flow.Waiting) == 0
+	if ends {
+		if err := tx.QueryRow(r.Context(), `SELECT NOT EXISTS (SELECT 1 FROM tasks WHERE application_id = $1 AND state = 'open' AND id <> $2)`, d.a.ID, d.ID).Scan(&ends); err != nil {
+			return err
+		}
+	}
 	for _, f := range st.Fees {
-		if d.role.Cash && f.Before == "" && f.Due > 0 {
+		code := ""
+		switch {
+		case d.role.Cash && f.Before == "" && f.Due > 0:
+			code = "UNPAID"
+		case ends && f.Amount == nil && f.owed():
+			code = "FEE"
+		}
+		if code != "" {
 			name := byID(d.a.service.registration(f.Registration).Fees, f.ID, func(f *Fee) string { return f.ID }).Name.in(in.lang)
-			faults = append(faults, FieldFault{d.Role, f.ID, "UNPAID", say(in.lang, "UNPAID", name)})
+			faults = append(faults, FieldFault{d.Role, f.ID, code, say(in.lang, code, name)})
 		}
 	}
 	if len(faults) > 0 {

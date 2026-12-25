@@ -53,9 +53,11 @@ func (st *State) due(a *application) (fees []paidFee, currency string, sum float
 			now = append(now, w.Role)
 		}
 	}
+	// What is due at the end can be paid as soon as a result waits for it.
+	last := a.State == statePayment || len(a.Flow.Unpaid) > 0
 	cents := 0.0
 	for _, f := range st.Fees {
-		if f.Paid || f.Amount == nil || !slices.Contains(now, f.Before) || f.Before == theEnd && a.State != statePayment || currency != "" && f.Currency != currency {
+		if f.Paid || f.Amount == nil || !slices.Contains(now, f.Before) && (!f.late || a.open()) || f.Before == theEnd && !last || currency != "" && f.Currency != currency {
 			continue
 		}
 		currency = f.Currency

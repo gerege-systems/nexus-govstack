@@ -217,7 +217,7 @@ func (g *registration) begin(ctx context.Context, tx pgx.Tx, by who, service, ve
 // situation gathers what an application is judged by.
 func (g *registration) situation(ctx context.Context, db querier, a *application, lang string) (*situation, error) {
 	in := &situation{service: a.service, lang: lang, today: today(), values: a.Values, chosen: a.Chosen, claims: a.claims(), application: a.facts(),
-		documents: map[string]bool{}, paid: map[string]float64{}}
+		documents: map[string]bool{}, paid: map[string]float64{}, been: map[string]bool{}}
 	var err error
 	if in.catalogs, err = g.catalogs(ctx, db, a.service); err != nil {
 		return nil, err
@@ -232,6 +232,16 @@ func (g *registration) situation(ctx context.Context, db querier, a *application
 	}
 	for _, d := range there {
 		in.documents[d] = !slices.ContainsFunc(a.Marks, func(m Mark) bool { return m.Document == d })
+	}
+	if rows, err = db.Query(ctx, `SELECT DISTINCT role FROM tasks WHERE application_id = $1`, a.ID); err != nil {
+		return nil, err
+	}
+	been, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, role := range been {
+		in.been[role] = true
 	}
 	paid, err := g.payments(ctx, db, a.ID)
 	if err != nil {

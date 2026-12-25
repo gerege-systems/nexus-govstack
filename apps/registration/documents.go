@@ -235,27 +235,44 @@ func (g *registration) prepare(ctx context.Context, tx pgx.Tx, a *application, s
 // needsHand is a result that no template can make by itself.
 func (r *Result) needsHand() bool { return r.Template == "" || r.Signed }
 
-// give hands a result over. One that an operator has to put there and did not
-// is left out: their decision was not let through without it.
-func (g *registration) give(ctx context.Context, tx pgx.Tx, a *application, st *State, res ResultState, by who) error {
-	d, err := g.resultOf(ctx, tx, a, res.Document)
+// give hands a result over, or puts it by until what is owed is paid: it is made
+// now, so that it says what the role saw that gave it. One that an operator has
+// to put there and did not is left out: their decision was not let through
+// without it. anew is that a role gives it now, with the values as they are.
+func (m *mover) give(ctx context.Context, res ResultState, anew bool) error {
+	flow := &m.a.Flow
+	d, err := m.g.resultOf(ctx, m.tx, m.a, res.Document)
+	waits := d != nil && slices.Contains(flow.Unpaid, d.ID)
 	switch {
 	case err != nil:
 		return err
 	case d != nil && d.HandedAt != nil:
 		return nil
-	case d == nil || !d.Signed:
+	case d == nil || !d.Signed && (anew || !waits):
 		if res.result.needsHand() {
 			return nil
 		}
-		if d, err = g.prepare(ctx, tx, a, st, res, nil, by); err != nil {
+		if waits {
+			flow.Unpaid = slices.DeleteFunc(flow.Unpaid, func(id string) bool { return id == d.ID })
+			waits = false
+		}
+		if d, err = m.g.prepare(ctx, m.tx, m.a, m.st, res, nil, m.by); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE documents SET handed_at = now(), valid_until = $2 WHERE id = $1`, d.ID, res.result.until()); err != nil {
+	if m.owed() {
+		if waits {
+			return nil
+		}
+		flow.Unpaid = append(flow.Unpaid, d.ID)
+		_, err := m.tx.Exec(ctx, `UPDATE documents SET valid_until = $2 WHERE id = $1`, d.ID, res.result.until())
 		return err
 	}
-	return g.note(ctx, tx, by, &a.ID, a.service.Key, "result given", map[string]any{"document": res.Document, "number": *d.Number})
+	flow.Unpaid = slices.DeleteFunc(flow.Unpaid, func(id string) bool { return id == d.ID })
+	if _, err := m.tx.Exec(ctx, `UPDATE documents SET handed_at = now(), valid_until = coalesce(valid_until, $2) WHERE id = $1`, d.ID, res.result.until()); err != nil {
+		return err
+	}
+	return m.g.note(ctx, m.tx, m.by, &m.a.ID, m.a.service.Key, "result given", map[string]any{"document": res.Document, "number": *d.Number})
 }
 
 // verify says whether a certificate is real, to whoever has its code. It says
