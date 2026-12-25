@@ -106,3 +106,47 @@ func TestProvisioningNeverTakesOverAnAccountByItsAddress(t *testing.T) {
 		t.Fatalf("the second sign-in resolved to %q (%v), want %q", again, err, userID)
 	}
 }
+
+// Only an address the provider says it verified becomes the account's: blocks
+// and invitations know a person by it. One it did not verify opens the account
+// under a synthetic address, leaves the address to whoever proves it, and is
+// put in place the day the provider vouches for it.
+func TestAnAddressTheProviderDidNotVerifyIsNotTheAccounts(t *testing.T) {
+	server, _, pool := ssoModeServer(t, settings.AccessPublic)
+	ctx := context.Background()
+	stamp := time.Now().UnixNano()
+	config := federation.Config{Issuer: "https://provider.example"}
+	signIn := func(subject, email string, verified bool) (userID, accountEmail string) {
+		t.Helper()
+		userID, _, err := server.resolveOrProvisionSSOUser(ctx, config, &federation.Identity{
+			Subject: fmt.Sprintf("%s-%d", subject, stamp), Email: email, EmailVerified: verified, Name: "Somebody"})
+		if err != nil {
+			t.Fatalf("%s could not sign in: %v", subject, err)
+		}
+		t.Cleanup(func() {
+			_, _ = pool.Exec(context.Background(), `DELETE FROM registry.users WHERE id = $1::uuid`, userID)
+		})
+		if err := pool.QueryRow(ctx,
+			`SELECT email FROM registry.users WHERE id = $1::uuid`, userID).Scan(&accountEmail); err != nil {
+			t.Fatal(err)
+		}
+		return userID, accountEmail
+	}
+
+	address := fmt.Sprintf("clerk-%d@agency.example", stamp)
+	typed, got := signIn("typed-it", address, false)
+	if !strings.HasSuffix(got, "@identity.invalid") {
+		t.Errorf("an unverified address opened an account under %q, want the synthetic address", got)
+	}
+	owner, got := signIn("proved-it", address, true)
+	if owner == typed || got != address {
+		t.Errorf("the address's owner landed in %s under %q, want an account of their own under %q", owner, got, address)
+	}
+
+	later := fmt.Sprintf("later-%d@agency.example", stamp)
+	before, _ := signIn("verified-later", later, false)
+	after, got := signIn("verified-later", later, true)
+	if after != before || got != later {
+		t.Errorf("once verified, the address of %s is %q on %s, want %q", before, got, after, later)
+	}
+}

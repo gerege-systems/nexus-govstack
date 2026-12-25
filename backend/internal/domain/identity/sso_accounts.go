@@ -167,13 +167,21 @@ func (h *Handlers) provisionSSOUser(ctx context.Context, cfg federation.Config, 
 		}
 	}
 
-	// A synthetic, non-routable address when the provider sent none. The column
+	// A synthetic, non-routable address when the provider sent none, or one it
+	// does not say it verified: the address is what blocks and invitations know a
+	// person by, so one that somebody only typed must not become the account's.
+	// Once it is vouched for, adoptProvidedEmail puts it in place. The column
 	// is unique and NOT NULL, and a shared placeholder would collide on the
 	// second person; keying it on the subject makes it as unique as the subject
 	// is. It is deliberately at .invalid (RFC 2606) so nothing ever tries to
 	// deliver to it.
 	synthetic := "sso+" + ssoSubjectHandle(issuer, identity.Subject) + "@identity.invalid"
 	email := strings.ToLower(strings.TrimSpace(identity.Email))
+	if email != "" && !identity.EmailVerified {
+		slog.Info("the provider did not verify a federated identity's address; opening the account under a synthetic one",
+			"issuer", issuer)
+		email = ""
+	}
 	if email == "" {
 		email = synthetic
 	}
@@ -204,10 +212,8 @@ func (h *Handlers) provisionSSOUser(ctx context.Context, cfg federation.Config, 
 	//
 	// This was ON CONFLICT (email) DO UPDATE ... RETURNING id, and on a
 	// collision RETURNING answered with the row that was already there: a
-	// provider identity whose address matched somebody's account — an address
-	// the provider never said it verified, since a verified one is adopted
-	// above and never reaches here — was signed in as that person, and their
-	// name was overwritten on the way. Adopting an account by address is
+	// provider identity whose address matched somebody's account was signed in
+	// as that person, and their name was overwritten on the way. Adopting an account by address is
 	// resolveOrProvisionSSOUser's decision, made only on email_verified; this
 	// function must not make it a second time by accident.
 	//
