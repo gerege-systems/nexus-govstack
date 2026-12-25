@@ -89,9 +89,10 @@ type wait struct {
 	Due   time.Time `json:"due,omitzero"`
 	Left  int       `json:"left,omitempty"`
 	// Of a condition: whether it held when it was last looked at, and whether
-	// it could not be.
+	// it could not be. One that went past a limit is left alone from then on.
 	Held   bool `json:"held,omitempty"`
 	Broken bool `json:"broken,omitempty"`
+	Over   bool `json:"over,omitempty"`
 }
 
 func (s *state) number() string {
@@ -276,7 +277,7 @@ func (x *running) conditions() (bool, error) {
 		return false, nil
 	}
 	for _, w := range slices.Clone(x.st.Waits) {
-		if w.Kind != kindCondition || x.st.wait(w.ID) == nil {
+		if w.Kind != kindCondition || w.Over || x.st.wait(w.ID) == nil {
 			continue
 		}
 		scope := w.Scope
@@ -286,7 +287,8 @@ func (x *running) conditions() (bool, error) {
 		v, err := x.eval(x.m.byID[w.Node].Event.When, scope, nil)
 		if e := (thrown{}); errors.As(err, &e) {
 			// It may be of a value that is not there yet, and then holds later.
-			if !w.Broken {
+			w.Over = pastLimit(e)
+			if !w.Broken || w.Over {
 				x.log(w.Node, "condition failed", map[string]any{"code": e.Code})
 			}
 			w.Broken = true

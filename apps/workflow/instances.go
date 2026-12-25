@@ -530,6 +530,9 @@ func (g *workflow) changeValues(r request) (any, error) {
 	return map[string]any{"changed": names}, g.InTx(r.Context(), func(tx pgx.Tx) error {
 		_, err := g.move(r.Context(), tx, a.ID, r.By, func(x *running) error {
 			x.st.changed = true
+			for _, w := range x.st.Waits {
+				w.Over = false // it may be what made a condition go past a limit
+			}
 			for name, v := range in.Values {
 				if v == nil {
 					delete(x.st.Scopes[root].Vars, name)

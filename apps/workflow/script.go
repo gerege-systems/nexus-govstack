@@ -80,6 +80,19 @@ func bound(vm *goja.Runtime) {
 	})
 }
 
+// What is said of a script that went past a limit.
+const (
+	tooLong    = "it took longer than a second"
+	tooMuch    = "it took too much memory"
+	tooLongFor = "a regular expression took longer than a second"
+)
+
+// pastLimit reports whether an error is that a script went past a limit, which
+// it would do again.
+func pastLimit(e thrown) bool {
+	return e.Code == "SCRIPT" && slices.Contains([]string{tooLong, tooMuch, tooLongFor}, e.Message)
+}
+
 // thrown is an error with a code, which a boundary event can catch.
 type thrown struct{ Code, Message string }
 
@@ -206,11 +219,11 @@ func watch(vm *goja.Runtime, done chan struct{}) {
 		case <-done:
 			return
 		case <-end:
-			vm.Interrupt("it took longer than a second")
+			vm.Interrupt(tooLong)
 			return
 		case <-tick.C:
 			if now := heap(); now > before && now-before > scriptMemory {
-				vm.Interrupt("it took too much memory")
+				vm.Interrupt(tooMuch)
 				return
 			}
 		}
@@ -232,7 +245,7 @@ func scriptError(vm *goja.Runtime, err error) error {
 		}
 		text := ex.Value().String()
 		if strings.Contains(text, "match timeout after") { // what follows is the text that it was tried on
-			text = "a regular expression took longer than a second"
+			text = tooLongFor
 		}
 		return thrown{"SCRIPT", cut(text, 500)}
 	}

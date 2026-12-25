@@ -121,7 +121,8 @@ What the rarer elements do here:
   escalation. The key of a message is worked out when the process or sub-process around it begins.
 - **Condition.** It is looked at each time that a value changes, and comes when it becomes true.
   Time alone does not make it come: that is what timers are for. One that names a value which is not
-  there yet does not hold. A process cannot start by a condition.
+  there yet does not hold, and one that goes past a limit of scripts is not looked at again until
+  somebody changes the values by hand. A process cannot start by a condition.
 - **Escalation.** Tells whoever is responsible without ending the work. It is caught within one
   process, by the edge of a sub-process or an event sub-process, and nobody has to.
 - **Compensation.** An association leads from the compensation event of a step to what undoes it, such as

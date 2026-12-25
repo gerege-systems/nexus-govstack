@@ -899,3 +899,70 @@ func TestATransactionThatIsCancelledUndoesWhatItDid(t *testing.T) {
 		t.Errorf("the values are %v", x.st.Scopes[root].Vars)
 	}
 }
+
+// The limits of scripts and of dates hold for the rarer elements as well.
+func TestTheRarerElementsKeepToTheLimits(t *testing.T) {
+	slow, pattern := "(function () { for (;;) {} })()", "/^(?!-)([A-Za-z]+[ -]?)+$/.test('"+strings.Repeat("a", 60)+"!')"
+	stuck := func(x *running, node string) {
+		t.Helper()
+		if !slices.Contains(x.at(), node+"/repair") {
+			t.Errorf("it stands at %v", x.at())
+		}
+		encode(x.st) // which a date after the year 9999 would not let it
+	}
+	for _, when := range []string{slow, pattern} {
+		began := time.Now()
+		rule := drawn(t, "startEvent:s businessRuleTask:r endEvent:e", "s>r\nr>e", func(m *Model) { m.byID["r"].Rules = []Rule{{When: when}, {}} })
+		stuck(begun(t, rule, nil), "r")
+		loop := drawn(t, "startEvent:s task:r endEvent:e", "s>r\nr>e", func(m *Model) { m.byID["r"].Loop = &Loop{While: when} })
+		stuck(begun(t, loop, nil), "r")
+
+		// A condition is looked at once, however often a value changes.
+		m := drawn(t, "startEvent:s scriptTask:t userTask:u endEvent:e subProcess:a startEvent:a.s endEvent:a.e", "s>t\nt>u\nu>e\na.s>a.e", func(m *Model) {
+			script(m, "t", "vars.n = (vars.n || 0) + 1")
+			m.byID["t"].Loop = &Loop{Most: 50}
+			m.byID["a"].ByEvent, m.byID["a.s"].Event = true, &Event{Kind: kindCondition, When: when}
+		})
+		x := begun(t, m, nil)
+		x.standsAt(t, "u/task")
+		if got := x.logged("condition failed"); len(got) != 1 || !x.st.Waits[0].Over {
+			t.Errorf("the condition failed %d times", len(got))
+		}
+		if took := time.Since(began); took > 10*time.Second {
+			t.Errorf("it took %v", took)
+		}
+	}
+
+	late := drawn(t, "startEvent:s userTask:u endEvent:e subProcess:a startEvent:a.s endEvent:a.e", "s>u\nu>e\na.s>a.e", func(m *Model) {
+		m.byID["a"].ByEvent, m.byID["a.s"].KeepsRunning, m.byID["a.s"].Event = true, true, &Event{Kind: kindTimer, Every: "=every"}
+	})
+	stuck(begun(t, late, map[string]any{"every": "R/P9000Y"}), "s")
+	x := begun(t, late, map[string]any{"every": "R/P5000Y"})
+	x.standsAt(t, "u/task")
+	x.come(t, "a.s", nil)
+	if stuck(x, "a"); len(x.st.Waits) != 0 {
+		t.Errorf("it is still due: %+v", x.st.Waits[0])
+	}
+}
+
+// A draft may be anything that the designer or a system sends: it is said what
+// is wrong with it, and it is written as a file or refused.
+func TestDraftsOfTheRarerElementsMayBeBroken(t *testing.T) {
+	for i := range 3 {
+		for _, n := range extended(t).Nodes {
+			m := extended(t)
+			at := m.byID[n.ID]
+			switch i {
+			case 0:
+				at.Event, at.Loop, at.AttachedTo, at.Rules = nil, &Loop{}, "", []Rule{{}}
+			case 1:
+				at.Parent, at.AttachedTo, at.ByEvent, at.Transaction, at.Undoes = at.ID, at.ID, true, true, true
+			case 2:
+				at.Event = &Event{Kind: "nothing"}
+				m.Nodes = slices.DeleteFunc(m.Nodes, func(o *Node) bool { return o.Parent == n.ID || o.ID == n.AttachedTo })
+			}
+			m.check()
+			m.index().writeBPMN()
+		}
+	}
+}
