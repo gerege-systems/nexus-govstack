@@ -362,7 +362,11 @@ func (g *registration) uploadLoose(r request) (any, error) {
 	if len(f.Content) > maxFileMB<<20 || len(f.Name) > 255 {
 		return nil, problem{Status: http.StatusBadRequest, Code: "FILE_SIZE", Message: "a file is at most 10 MB"}
 	}
-	id, err := g.keep(r.Context(), g.DB(), nil, f, documentMeta{About: cut(r.URL.Query().Get("additionalMetadata"), 1000)}, false, false, r.By)
+	by, err := g.noted(r)
+	if err != nil {
+		return nil, err
+	}
+	id, err := g.keep(r.Context(), g.DB(), nil, f, documentMeta{About: cut(r.URL.Query().Get("additionalMetadata"), 1000)}, false, false, by)
 	return map[string]any{"code": 200, "type": f.Type, "message": "the document is kept until an application has it", "url": g.address() + "/documents/" + id}, err
 }
 

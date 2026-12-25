@@ -493,6 +493,26 @@ func TestNothingPersonalIsKeptAsItIs(t *testing.T) {
 			t.Errorf("%s says who the applicant is", table)
 		}
 	}
+	// The same through GovStack's API.
+	t.Setenv(envAddress, "https://register.example.mn")
+	w.publish(simple(human("desk", theEnd)))
+	_, portal := w.Key(permApply)
+	for _, key := range []string{portal, w.key} {
+		as := headers{headerPerson: "УБ-CITIZEN-88"}
+		link := w.read(w.as(key, as, 200, "POST", "/documents", `{"file":"aGVsbG8="}`)).str("url")
+		w.as(key, as, 200, "GET", link, "")
+		w.as(key, as, 200, "POST", "/services/simple/applications", `{"applicantId":"УБ-CITIZEN-88","applicationName":"x","documentUrls":["`+link+`"]}`)
+		w.as(key, as, 200, "GET", link, "")
+	}
+	for _, table := range []string{"applications", "documents", "tasks", "log"} {
+		if n := w.count(`SELECT count(*) FROM ` + table + ` t WHERE t::text LIKE '%CITIZEN-88%'`); n > 0 {
+			t.Errorf("%s says who the applicant is", table)
+		}
+	}
+	link := w.person("front@example.mn", 200, "POST", "/documents", `{"file":"aGVsbG8="}`).str("url")
+	if w.count(`SELECT count(*) FROM documents WHERE created_by = 'front@example.mn' AND id::text = $1`, link[len(link)-36:]) != 1 {
+		t.Error("an official is known by their user name")
+	}
 	for _, sql := range []string{`UPDATE log SET actor = 'x'`, `DELETE FROM log`, `TRUNCATE log`} {
 		if _, err := w.DB().Exec(context.Background(), sql); err == nil {
 			t.Errorf("%s went through", sql)

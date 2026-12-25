@@ -310,9 +310,10 @@ func (g *registration) govSubmit(r request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	by := applying(r)
 	var id string
 	if err := g.InTx(r.Context(), func(tx pgx.Tx) error {
-		a, err := g.begin(r.Context(), tx, r.By, service, version, false, file{Applicant: in.Applicant, Name: cut(in.Name, 200), Created: in.Created})
+		a, err := g.begin(r.Context(), tx, by, service, version, false, file{Applicant: in.Applicant, Name: cut(in.Name, 200), Created: in.Created})
 		if err != nil {
 			return err
 		}
@@ -323,10 +324,10 @@ func (g *registration) govSubmit(r request) (any, error) {
 			}
 			a.Chosen = chosenIn(s, in.Form.Data)
 		}
-		if err := g.attach(r.Context(), tx, a, in.Documents, false, r.By); err != nil {
+		if err := g.attach(r.Context(), tx, a, in.Documents, false, by); err != nil {
 			return err
 		}
-		return g.sendChecked(r.Context(), tx, a, "en", r.By)
+		return g.sendChecked(r.Context(), tx, a, "en", by)
 	}); err != nil {
 		return nil, err
 	}
@@ -396,6 +397,22 @@ func (g *registration) govRead(r request) (any, error) {
 }
 
 type mayProcess struct{}
+
+// noted is what is kept of who asks where a portal and an office both may: an
+// operator who was provisioned by their user name, and nobody else as they are.
+func (g *registration) noted(r request) (who, error) {
+	if r.Admin || r.By.Person == "" {
+		return r.By, nil
+	}
+	if r.Context().Value(mayProcess{}) != nil {
+		_, err := g.Person(r, g.DB())
+		var unknown problem
+		if err == nil || !errors.As(err, &unknown) {
+			return r.By, err
+		}
+	}
+	return applying(r), nil
+}
 
 // maySee is whether the caller may see an application, and whether as the office
 // that processes it or as the system that it came through. An operator who is
@@ -470,7 +487,9 @@ func (g *registration) govDocument(r request) (any, error) {
 		return nil, err
 	} else if !office && d.Result && d.HandedAt == nil {
 		return nil, missing("document")
-	} else if err := g.note(r.Context(), g.DB(), r.By, d.application, "", "document read", map[string]any{"document": d.Document}); err != nil {
+	} else if by, err := g.noted(r); err != nil {
+		return nil, err
+	} else if err := g.note(r.Context(), g.DB(), by, d.application, "", "document read", map[string]any{"document": d.Document}); err != nil {
 		return nil, err
 	}
 	return g.contents(r.Context(), g.DB(), d)
