@@ -132,7 +132,7 @@ that they began with.
 The block has a portal of its own. It signs people in at the [Identity](../identity/README.en.md) block or any
 other OpenID Connect provider that takes `private_key_jwt`: register the `redirectUri` and the
 `publicKey` that `GET /v1/settings` shows there, and write the issuer and the client's id on the
-settings page. Drafts are saved as they are filled in.
+settings page. Drafts are saved as they are filled in. One person can make 240 requests a minute there.
 
 A field with a `claim` has there what the sign-in says, and nobody types it. When it is required and
 did not come, because the person did not agree to share it, they are asked to sign in again. So give

@@ -1452,3 +1452,22 @@ func TestAPDFTakesThePlaceOfTheOneBefore(t *testing.T) {
 		there(3) // the applicant's stay
 	}
 }
+
+func TestOnePersonDoesNotKeepThePortalBusy(t *testing.T) {
+	w := newWorld(t)
+	op := w.provider()
+	in := w.atPortal(op, map[string]any{})
+	for range perMinute {
+		w.as("", in, 200, "GET", "/portal/api/applications", "")
+	}
+	w.as("", in, 429, "GET", "/portal/api/applications", "")
+	w.as("", w.atPortal(op, map[string]any{}), 429, "GET", "/portal/api/applications", "") // signed in again
+	w.as("", nil, 200, "GET", "/portal/api/services", "")
+	now := time.Now()
+	if !w.g.paces.within("person-2", now) || w.g.paces.within("person-1", now) {
+		t.Fatal("others go on")
+	}
+	if !w.g.paces.within("person-1", now.Add(time.Minute)) || len(w.g.paces.by) != 1 {
+		t.Fatal("and after a minute so do they, and nobody else is remembered")
+	}
+}
