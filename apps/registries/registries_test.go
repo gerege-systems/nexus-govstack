@@ -957,6 +957,50 @@ func TestSharedLinks(t *testing.T) {
 	w.as("", nil, 404, "GET", path, "")
 }
 
+func TestWithoutAKeyEachHasALimitOfItsOwn(t *testing.T) {
+	t.Setenv(blocksdk.EnvRate, "60") // ten at once
+	w := newWorld(t)
+	w.do(200, "PUT", "/v1/databases/births", `{"name":"Births","classification":"open","sharing":true}`)
+	w.do(200, "PUT", "/v1/databases/births/grants/anyone", `{"services":["data-list"]}`)
+	id := w.birth("Bat", "AA00000001", "")
+	_, key := w.Key(permManage, permData)
+	w.as(key, nil, 201, "POST", "/v1/databases", `{"code":"news","name":"News","classification":"open","schema":{"type":"object","properties":{"Text":{"type":"string"}}}}`)
+	w.as(key, nil, 200, "POST", "/v1/databases/news/publish", `{}`)
+	w.as(key, nil, 200, "PUT", "/v1/databases/news/grants/anyone", `{"services":["data-list"]}`)
+	link := func() string {
+		t.Helper()
+		return strings.TrimPrefix(w.do(201, "POST", "/v1/databases/births/shares", `{"record":"`+id+`","fields":["District"],"hours":2}`).str("url"), "https://registries.example.mn")
+	}
+	one, other := link(), link()
+	// spend asks until it is too much. Another address, as the headers have it,
+	// is no way around.
+	spend := func(path string) int {
+		t.Helper()
+		for i := range 30 {
+			req := httptest.NewRequest("GET", path, nil)
+			req.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", i))
+			rec := httptest.NewRecorder()
+			w.Router.ServeHTTP(rec, req)
+			if rec.Code == 429 {
+				return i
+			}
+		}
+		t.Errorf("%s has no limit", path)
+		return 0
+	}
+	spend("/share/guess")
+	spend("/data/nothing/1.0")
+	w.as("", nil, 200, "GET", one, "")
+	w.as("", nil, 200, "GET", births, "")
+	spend(one)
+	spend(births)
+	if n := spend("/data/BIRTHS/1.0"); n > 5 {
+		t.Errorf("by another spelling there are %d more", n)
+	}
+	w.as("", nil, 200, "GET", other, "")
+	w.as("", nil, 200, "GET", "/data/news/1.0", "")
+}
+
 func TestAutomations(t *testing.T) {
 	t.Setenv("INTEGRATION_ALLOW_PRIVATE_TARGETS", "1") // the address outside is this test
 	w := newWorld(t)

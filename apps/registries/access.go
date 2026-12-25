@@ -205,17 +205,36 @@ func (g *registries) route(permission string, h handler) http.HandlerFunc {
 		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		switch {
 		case key == "" && permission == permData && strings.HasPrefix(r.URL.Path, "/data/"):
-			if !g.Within(blocksdk.Client{ID: subjectAnyone}) {
-				blocksdk.TooMany(w)
+			// An open database has a limit of its own, so that one that is asked too
+			// much does not take the others with it.
+			anyone := request{r, w, caller{subject: subjectAnyone, actor: "anonymous", name: "Anonymous"}}
+			if !g.within(anyone, subjectAnyone, `SELECT d.id::text FROM databases d JOIN grants g ON g.database_id = d.id AND g.subject = 'anyone'
+				WHERE lower(d.code) = lower($1) AND d.deleted_at IS NULL AND d.classification = 'open'`, anyone.param("registryName")) {
 				return
 			}
-			g.answer(request{r, w, caller{subject: subjectAnyone, actor: "anonymous", name: "Anonymous"}}, h)
+			g.answer(anyone, h)
 		case byAdmin != nil && key != "" && !strings.HasPrefix(key, "blk_"):
 			byAdmin(w, r)
 		default:
 			byKey(w, r)
 		}
 	}
+}
+
+// within counts a request without a key in the limit of the one thing that it
+// asks for, which sql finds the id of, and answers it when that is over. What
+// is not there has one limit for all.
+func (g *registries) within(r request, kind, sql string, arg any) bool {
+	var id string
+	if err := g.DB().QueryRow(r.Context(), sql, arg).Scan(&id); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		blocksdk.Broken(r.w, r.Request, err)
+		return false
+	}
+	if !g.Within(blocksdk.Client{ID: kind + ":" + id}) {
+		blocksdk.TooMany(r.w)
+		return false
+	}
+	return true
 }
 
 func (c *caller) fill(r *http.Request) error {

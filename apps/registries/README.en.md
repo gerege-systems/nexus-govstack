@@ -87,7 +87,8 @@ Besides `client:<id of a key>`, a grant can be for:
 
 - `people`: whoever signed in with Identity. With `"own": true`, only the records about themselves.
 - `anyone`: also without a key. Only to read, only in a database whose `classification` is
-  `open`, and never personal data or secrets.
+  `open`, and never personal data or secrets. Together they have as many requests a minute as one
+  key has, for each open database apart, and so has each link that is shared.
 
 A service can be limited in the same way, hidden or deleted, and more can be made from the
 sixteen that a database has (`PUT …/services/{name}`).
