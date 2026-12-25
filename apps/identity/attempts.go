@@ -70,6 +70,8 @@ type request struct {
 	// individual is who is asked on their phone. Empty shows a QR code instead.
 	individual string
 	text       string // on the phone
+	// callback is where the application comes back to on the phone that has the page.
+	callback string
 }
 
 // ask starts an attempt. For somebody who is not known it looks the same as for
@@ -119,7 +121,7 @@ func (i *identity) ask(ctx context.Context, r request) (string, error) {
 	ctx = context.WithoutCancel(ctx)
 	b, err := begun{}, errNoSuchPerson
 	if r.individual == "" {
-		b, err = i.provider.show(ctx, r.text)
+		b, err = i.provider.show(ctx, r.text, r.callback)
 	} else if to.known {
 		b, err = i.provider.ask(ctx, to.national, r.text)
 	}
@@ -260,7 +262,7 @@ func (i *identity) approve(ctx context.Context, a *attempt, who *evidence) error
 		if err := tx.QueryRow(ctx, `SELECT target_print FROM attempts WHERE id = $1 FOR UPDATE`, a.id).Scan(&target); err != nil {
 			return err
 		}
-		if target != nil && !bytes.Equal(target, i.print("national", who.id)) {
+		if target != nil && !bytes.Equal(target, i.print("national", who.id)) && (who.register == "" || !bytes.Equal(target, i.print("national", who.register))) {
 			slog.WarnContext(ctx, "somebody else approved than was asked", "log_type", "security")
 			_, err := tx.Exec(ctx, `UPDATE attempts SET status = 'refused', provider_state = NULL WHERE id = $1`, a.id)
 			return err

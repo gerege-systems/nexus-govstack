@@ -37,6 +37,8 @@ type fakeEID struct {
 	status int
 	person map[string]any
 	tamper bool
+
+	noCallback bool
 }
 
 const civil = "100000000017"
@@ -74,6 +76,11 @@ func newFakeEID(t *testing.T) *fakeEID {
 		if strings.Contains(r.URL.Path, "/authentication/") {
 			f.path = r.URL.Path
 			_ = json.NewDecoder(r.Body).Decode(&f.sent)
+			if f.noCallback && f.sent["initialCallbackUrl"] != nil {
+				f.sent = nil
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			w.WriteHeader(f.status)
 			_ = json.NewEncoder(w).Encode(map[string]any{"sessionID": "s-1", "sessionToken": "token", "sessionSecret": base64.StdEncoding.EncodeToString([]byte("secret")),
 				"deviceLinkBase": "https://eidmongolia.mn/device-link", "vc": map[string]any{"type": "alphaNumeric5", "value": "04899"}})
@@ -90,7 +97,7 @@ func (f *fakeEID) session() map[string]any {
 		return map[string]any{"state": "COMPLETE", "result": map[string]any{"endResult": f.end}}
 	}
 	random := base64.StdEncoding.EncodeToString([]byte("123456789012345678901234"))
-	users := base64.RawURLEncoding.EncodeToString([]byte("abcdefghijklmnopqrstuvwxyz012345"))
+	users := eid.UserChallengeOf(proof)
 	str := func(k string) string { s, _ := f.sent[k].(string); return s }
 	challenge := str("rpChallenge")
 	if p, ok := f.sent["signatureProtocolParameters"].(map[string]any); ok {
@@ -100,14 +107,78 @@ func (f *fakeEID) session() map[string]any {
 		challenge = random
 	}
 	digest := sha512.Sum512(eid.BuildACSPV2Payload(eid.ACSPV2Params{ServerRandom: random, RPChallenge: challenge, UserChallenge: users,
-		RelyingPartyName: str("relyingPartyName"), Interactions: str("interactions"), InteractionTypeUsed: "displayTextAndPIN", FlowType: f.flow}))
+		RelyingPartyName: str("relyingPartyName"), Interactions: str("interactions"), InteractionTypeUsed: "displayTextAndPIN", FlowType: f.flow, InitialCallbackURL: f.callback()}))
 	sig, _ := rsa.SignPSS(rand.Reader, f.key, stdcrypto.SHA512, digest[:], &rsa.PSSOptions{SaltLength: 64})
 	return map[string]any{"state": "COMPLETE", "signatureProtocol": "ACSP_V2", "interactionTypeUsed": "displayTextAndPIN", "person": f.person,
 		"result": map[string]any{"endResult": "OK", "documentNumber": "DOC-1"},
 		"cert":   map[string]any{"value": base64.StdEncoding.EncodeToString(f.cert.Raw), "certificateLevel": "QUALIFIED"},
-		"signature": map[string]any{"value": base64.StdEncoding.EncodeToString(sig), "serverRandom": random, "userChallenge": users, "flowType": f.flow,
+		"signature": map[string]any{"value": base64.StdEncoding.EncodeToString(sig), "serverRandom": random, "userChallenge": users, "flowType": f.flow, "initialCallbackUrl": f.callback(),
 			"signatureAlgorithm": "rsassa-pss", "signatureAlgorithmParameters": map[string]any{"hashAlgorithm": "SHA-512", "saltLength": 64, "trailerField": "0xbc",
 				"maskGenAlgorithm": map[string]any{"algorithm": "id-mgf1", "parameters": map[string]any{"hashAlgorithm": "SHA-512"}}}}}
+}
+
+// proof is what the application comes back with.
+const proof = "abcdefghijklmnopqrstuvwxyz012345"
+
+func (f *fakeEID) callback() string {
+	if f.flow != "Web2App" {
+		return ""
+	}
+	s, _ := f.sent["initialCallbackUrl"].(string)
+	return s
+}
+
+func TestAnApprovalOnTheSamePhoneNeedsItsProof(t *testing.T) {
+	ctx, back := context.Background(), "https://sso.example.mn/auth/eid/callback"
+	f := newFakeEID(t)
+	f.flow = "Web2App"
+	e := f.provider(t, eid.RevocationGood, nil)
+	b, err := e.show(ctx, "x", back)
+	if err != nil || !strings.Contains(e.app(b.state), "deviceLinkType=Web2App") {
+		t.Fatalf("%v %s", err, e.app(b.state))
+	}
+	if link, err := e.link(b.state); err == nil {
+		t.Errorf("it is shown as a code too: %s", link)
+	}
+	// Whoever sent the link to another phone waits for ever.
+	if got, _, err := e.result(ctx, b.state); got != waiting || err != nil {
+		t.Errorf("without the proof: %v %v", got, err)
+	}
+	if e.returned(b.state, "another", proof) != nil || e.returned(b.state, "s-1", "short") != nil {
+		t.Error("another request's proof is taken")
+	}
+	if got, _, _ := e.result(ctx, e.returned(b.state, "s-1", strings.Repeat("x", 32))); got != refused {
+		t.Errorf("a made-up proof: %v", got)
+	}
+	if got, who, err := e.result(ctx, e.returned(b.state, "s-1", proof)); got != approved || err != nil || who.id != civil {
+		t.Errorf("with the proof: %v %v", got, err)
+	}
+	// Until eidmongolia.mn knows the address, the phone shows the code.
+	f.noCallback, f.flow = true, "QR"
+	if b, err = e.show(ctx, "x", back); err != nil || e.app(b.state) != "" {
+		t.Fatalf("without the address: %v", err)
+	}
+	if got, _, _ := e.result(ctx, b.state); got != approved {
+		t.Errorf("the code instead: %v", got)
+	}
+}
+
+func TestTheRegisterNumberIsThePersonsToo(t *testing.T) {
+	f := newFakeEID(t)
+	f.person["regNo"] = "аб90011112"
+	e := f.provider(t, eid.RevocationGood, nil)
+	for number, want := range map[string]bool{"АБ90011112": true, "ӨҮ90011112": true, civil: true, "АБ9001111": false, "AB90011112": false} {
+		if e.knows(number) != want {
+			t.Errorf("knows %s is %v", number, !want)
+		}
+	}
+	b, err := e.ask(context.Background(), "АБ90011112", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, who, _ := e.result(context.Background(), b.state); who == nil || !who.is("АБ90011112") || !who.is(civil) || who.is("ӨҮ90011112") || who.is("") {
+		t.Errorf("%+v", who)
+	}
 }
 
 func (f *fakeEID) provider(t *testing.T, revoked eid.RevocationStatus, problem error) *eidMongolia {
@@ -145,7 +216,7 @@ func TestAnApprovalOnThePhoneIsWhoThePersonIs(t *testing.T) {
 	}
 	// With a QR code nobody is named before.
 	f.flow = "QR"
-	if b, err = e.show(context.Background(), "Үйлчилгээ"); err != nil {
+	if b, err = e.show(context.Background(), "Үйлчилгээ", ""); err != nil {
 		t.Fatal(err)
 	}
 	if link, err := e.link(b.state); err != nil || !strings.HasPrefix(link, "https://eidmongolia.mn/device-link?") || strings.Contains(link, "secret") {

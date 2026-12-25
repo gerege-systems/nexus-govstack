@@ -1,84 +1,54 @@
-// The sign-in page: it starts a way to sign in, asks every second how it goes,
-// and then what the person lets the service have.
-const main = document.querySelector('#sign-in');
+// The sign-in page. e-ID Mongolia's own button and dialog (eid-login.js) find
+// out who the person is; then the page asks what the service may have.
 const el = (id) => document.getElementById(id);
-const say = (what) => (el('status').textContent = what ? main.dataset[what] : '');
+const main = el('sign-in');
+const NOTE = 'identity.sign-in';
 let timer;
+let dialog;
 
-// turn goes to another state of the page. Its heading gets the focus, so that a
-// screen reader says what has changed and the keyboard goes on from there.
-function turn(state, heading, step) {
-  const same = main.dataset.state === state;
-  main.dataset.state = state;
-  el('language').hidden = state !== 'start' && state !== 'trouble';
-  [...main.querySelectorAll('.steps li')].forEach((li, n) =>
-    n + 1 === step ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'),
-  );
-  const text = main.dataset[`h${heading[0].toUpperCase()}${heading.slice(1)}`];
-  if (same && el('heading').textContent === text) return;
-  el('heading').textContent = text;
+async function call(path, body, transactionId = main.dataset.transaction) {
+  const response = await fetch(`/authorize/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept-Language': document.documentElement.lang },
+    body: JSON.stringify({ transactionId, ...body }),
+  });
+  if (!response.ok) throw response.status;
+  return response.status === 204 ? null : response.json();
+}
+
+// turn shows some parts of the page under another heading. The heading gets the
+// focus, so that a screen reader says it and the keyboard goes on from there.
+function turn(parts, heading, status = '') {
+  clearTimeout(timer);
+  for (const id of ['ways', 'qr', 'again', 'consent']) el(id).hidden = !parts.includes(id);
+  el('language').hidden = !parts.includes('ways');
+  el('status').textContent = status;
+  if (el('heading').textContent === heading) return;
+  el('heading').textContent = heading;
   el('heading').focus();
 }
 
-async function call(path, body) {
-  const response = await fetch(`/authorize/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': '1' },
-    body: JSON.stringify({ transactionId: main.dataset.transaction, ...body }),
-  });
-  if (!response.ok) throw response.status;
-  return response.json();
-}
-
-function ways(state = 'start') {
-  clearTimeout(timer);
-  el('ways').hidden = false;
-  for (const id of ['proof', 'again', 'consent']) el(id).hidden = true;
-  turn(state, 'start', 1);
-}
-
 function wrong(error) {
-  ways('trouble');
-  if (error === 404) {
-    el('ways').hidden = true;
-    turn('end', 'over', 1);
-    say('over');
-  } else {
-    say(error === 429 ? 'many' : 'broken');
-  }
+  dialog?.close();
+  if (error === 404) turn([], main.dataset.hOver, main.dataset.over);
+  else turn(['ways'], main.dataset.hStart, error === 429 ? main.dataset.many : main.dataset.broken);
 }
 
-let way; // scan, wallet or push; nobody knows after the page was loaded again
 function show(s) {
-  clearTimeout(timer);
   if (s.status === 'done') {
-    el('ways').hidden = el('proof').hidden = el('consent').hidden = el('again').hidden = true;
-    turn('end', 'done', 3);
-    say('done');
+    turn([], main.dataset.hDone, main.dataset.done);
     location.replace(s.goto);
-    return;
+  } else if (s.status === 'consent') {
+    dialog?.close();
+    turn(['consent'], main.dataset.hConsent);
+  } else if (s.status === 'waiting') {
+    // Another wallet, or a return from the application on this phone.
+    if (s.qr) el('qr').src = s.qr;
+    turn(el('qr').src ? ['qr', 'again'] : ['again'], el('qr').src ? main.dataset.hWallet : main.dataset.hStart, main.dataset.waiting);
+    timer = setTimeout(look, 1000);
+  } else {
+    turn(['ways'], main.dataset.hStart, s.status === 'none' ? '' : main.dataset.broken);
   }
-  if (s.status === 'none') return;
-  const waiting = s.status === 'waiting';
-  const consent = s.status === 'consent';
-  el('ways').hidden = true;
-  el('proof').hidden = !waiting;
-  el('consent').hidden = !consent;
-  el('again').hidden = consent;
-  el('again').textContent = main.dataset[waiting ? 'otherWay' : 'again'];
-  way ??= s.qr ? 'scan' : 'push';
-  el('qr').hidden = !s.qr || way === 'push';
-  el('how').hidden = way !== 'scan';
-  el('how-push').hidden = way !== 'push';
-  if (s.qr) el('qr').src = s.qr;
-  el('code-line').hidden = !s.code;
-  // With spaces a screen reader says the digits one by one.
-  el('code').textContent = [...(s.code ?? '')].join(' ');
-  turn(waiting ? 'waiting' : consent ? 'consent' : 'end', waiting ? way : s.status, consent ? 2 : 1);
-  // A screen reader hears the status when it changes, not every second.
-  const text = consent ? '' : main.dataset[s.status];
-  if (el('status').textContent !== text) el('status').textContent = text;
-  if (waiting) timer = setTimeout(look, 1000);
 }
 
 let missed = 0;
@@ -94,45 +64,46 @@ async function look() {
   }
 }
 
-async function start(body) {
-  el('ways').hidden = true;
-  way = body.wallet ? 'wallet' : body.individualId ? 'push' : 'scan';
-  say('waiting');
-  try {
-    show(await call('start', body));
-  } catch (error) {
-    wrong(error);
-  }
-}
-
 async function answer(body) {
-  for (const b of el('consent').querySelectorAll('button')) b.disabled = true;
+  const buttons = el('consent').querySelectorAll('button');
+  for (const b of buttons) b.disabled = true;
   try {
     show(await call('consent', body));
   } catch (error) {
-    for (const b of el('consent').querySelectorAll('button')) b.disabled = false;
+    for (const b of buttons) b.disabled = false;
     wrong(error);
   }
 }
 
-if (main) {
-  // On the phone that has the application there is nothing to scan with, so
-  // there the number comes first.
-  if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
-    el('ways').append(el('push'), el('ways').querySelector('.or'), el('by-scan'), ...(el('wallet') ? [el('wallet')] : []));
-    el('push').querySelector('button').classList.remove('quiet');
-    el('scan').classList.add('quiet');
-    el('scan-text').textContent = main.dataset.scanOther;
-  }
-  el('scan').addEventListener('click', () => start({}));
-  el('wallet')?.addEventListener('click', () => start({ wallet: true }));
-  el('push').addEventListener('submit', (event) => {
-    event.preventDefault();
-    start({ individualId: el('number').value.trim() });
+function signIn() {
+  dialog = window.EIDLogin?.mount(el('eid'), {
+    lang: document.documentElement.lang,
+    label: main.dataset.button,
+    startPath: '/authorize/start',
+    startIdPath: '/authorize/start',
+    pollPath: '/authorize/status',
+    qrPath: '/authorize/qr',
+    body: { transactionId: main.dataset.transaction },
+    // On a phone the application comes back in a new tab, which has to find this sign-in.
+    onStart: () => {
+      try {
+        localStorage.setItem(NOTE, JSON.stringify({ transaction: main.dataset.transaction, lang: document.documentElement.lang }));
+      } catch {
+        // Storage is off: a code or a number still works.
+      }
+    },
+    onSuccess: show,
+  });
+  el('wallet')?.addEventListener('click', async () => {
+    try {
+      show(await call('start', { wallet: true }));
+    } catch (error) {
+      wrong(error);
+    }
   });
   el('again').addEventListener('click', () => {
-    say('');
-    ways();
+    el('qr').removeAttribute('src');
+    turn(['ways'], main.dataset.hStart);
   });
   el('consent').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -140,5 +111,26 @@ if (main) {
     answer({ accept: true, claims });
   });
   el('refuse').addEventListener('click', () => answer({ accept: false, claims: [] }));
-  look(); // the page may have been loaded again
+  look(); // somebody may be signed in already
 }
+
+// comeBack goes on with the sign-in that this browser began, and with no other:
+// a link that somebody sent has nothing to go on with.
+async function comeBack() {
+  const query = new URLSearchParams(location.search);
+  const session = query.get('sessionId') ?? query.get('session_id') ?? '';
+  const proof = query.get('userChallengeVerifier') ?? '';
+  history.replaceState(null, '', location.pathname);
+  try {
+    const note = JSON.parse(localStorage.getItem(NOTE));
+    localStorage.removeItem(NOTE);
+    await call('return', { session, proof }, note.transaction);
+    location.replace(`/authorize/continue?${new URLSearchParams({ transaction: note.transaction, ui_locales: note.lang })}`);
+  } catch {
+    el('wait').hidden = true;
+    el('elsewhere').hidden = false;
+  }
+}
+
+if (main) signIn();
+else comeBack();

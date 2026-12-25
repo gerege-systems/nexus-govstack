@@ -27,7 +27,12 @@ type eidMongolia struct {
 
 const personPrefix = "PNOMN-"
 
-var civilNumber = regexp.MustCompile(`^[0-9]{6,14}$`)
+var (
+	civilNumber = regexp.MustCompile(`^[0-9]{6,14}$`)
+	// registerNumber is the older one, which people know by heart.
+	registerNumber = regexp.MustCompile(`^[А-ЯЁӨҮ]{2}[0-9]{8}$`)
+	proofForm      = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
+)
 
 func eidMongoliaFromEnv() (*eidMongolia, error) {
 	config := eid.Config{
@@ -82,7 +87,9 @@ func (*eidMongolia) factors() [][]authFactor { return [][]authFactor{{{Type: "Wa
 func (*eidMongolia) claims() []string {
 	return []string{"name", "given_name", "family_name", "gender", "birthdate"}
 }
-func (*eidMongolia) knows(id string) bool { return civilNumber.MatchString(id) }
+func (*eidMongolia) knows(id string) bool {
+	return civilNumber.MatchString(id) || registerNumber.MatchString(id)
+}
 
 // eidState is what has to be kept of a request to check its answer. It has the
 // session's secret, and is encrypted in the database.
@@ -90,6 +97,12 @@ type eidState struct {
 	Session string                 `json:"session"`
 	ACSP    *eid.ACSPContext       `json:"acsp"`
 	Link    *eid.DeviceLinkSession `json:"link,omitempty"`
+	// Verifier comes back with the person from the application on the same phone.
+	Verifier string `json:"verifier,omitempty"`
+}
+
+func (s *eidState) samePhone() bool {
+	return s.Link != nil && s.ACSP != nil && s.ACSP.InitialCallbackURL != ""
 }
 
 func screen(text string) []eid.Interaction {
@@ -116,8 +129,13 @@ func (e *eidMongolia) ask(ctx context.Context, id, text string) (begun, error) {
 	return started(eidState{Session: s.SessionID, ACSP: s.ACSP}, s.VC, s.ExpiresAt)
 }
 
-func (e *eidMongolia) show(ctx context.Context, text string) (begun, error) {
-	s, err := e.client.Auth.DeviceLinkAnonymous(ctx, screen(text), nil)
+func (e *eidMongolia) show(ctx context.Context, text, callback string) (begun, error) {
+	s, err := e.client.Auth.DeviceLinkAnonymous(ctx, screen(text), &eid.AuthOptions{CallbackURL: callback})
+	var api *eid.APIError
+	if callback != "" && errors.As(err, &api) && api.Status >= 400 && api.Status < 500 && api.Status != http.StatusTooManyRequests {
+		slog.WarnContext(ctx, "eidmongolia.mn does not take this block's return address; the code is shown instead", "callback", callback, "error", err)
+		s, err = e.client.Auth.DeviceLinkAnonymous(ctx, screen(text), nil)
+	}
 	if err != nil {
 		return begun{}, fmt.Errorf("eidmongolia.mn: show: %w", err)
 	}
@@ -126,11 +144,30 @@ func (e *eidMongolia) show(ctx context.Context, text string) (begun, error) {
 
 func (*eidMongolia) link(state []byte) (string, error) {
 	var s eidState
-	if err := json.Unmarshal(state, &s); err != nil || s.Link == nil {
+	if err := json.Unmarshal(state, &s); err != nil || s.Link == nil || s.samePhone() {
 		return "", errors.Join(errors.New("the request has no link"), err)
 	}
 	// It changes every second, so that a picture of it is soon worth nothing.
 	return eid.BuildDeviceLink(s.Link.LinkInput(eid.LinkQR, "mon"))
+}
+
+func (*eidMongolia) app(state []byte) string {
+	var s eidState
+	if json.Unmarshal(state, &s) != nil || !s.samePhone() {
+		return ""
+	}
+	link, _ := eid.BuildDeviceLink(s.Link.LinkInput(eid.LinkWeb2App, "mon"))
+	return link
+}
+
+func (*eidMongolia) returned(state []byte, session, proof string) []byte {
+	var s eidState
+	if json.Unmarshal(state, &s) != nil || !s.samePhone() || s.Session != session || !proofForm.MatchString(proof) {
+		return nil
+	}
+	s.Verifier = proof
+	state, _ = json.Marshal(s) // it was JSON a moment ago
+	return state
 }
 
 func (e *eidMongolia) result(ctx context.Context, state []byte) (outcome, *evidence, error) {
@@ -156,11 +193,19 @@ func (e *eidMongolia) poll(ctx context.Context, state []byte, wait time.Duration
 	case r.EndResult != eid.EndResultOK:
 		return refused, nil, nil
 	}
-	flow := eid.FlowNotification
-	if s.Link != nil {
-		flow = eid.FlowQR
+	how := eid.ValidateAuthOptions{ExpectedFlowType: eid.FlowNotification}
+	if s.samePhone() {
+		// The page that waits has only seen that somebody approved. Whoever comes
+		// back from the application has the proof that it was on this phone:
+		// without it, a link sent to another would sign its sender in as them.
+		if s.Verifier == "" {
+			return waiting, nil, nil
+		}
+		how = eid.ValidateAuthOptions{ExpectedFlowType: eid.FlowWeb2App, UserChallengeVerifier: s.Verifier}
+	} else if s.Link != nil {
+		how.ExpectedFlowType = eid.FlowQR
 	}
-	who, err := e.check(ctx, r, s.ACSP, flow)
+	who, err := e.check(ctx, r, s.ACSP, how)
 	if errors.Is(err, eid.ErrOCSPNoAnswer) {
 		// Nothing is wrong with the approval: the next try may get an answer.
 		return waiting, nil, fmt.Errorf("eidmongolia.mn: is the certificate revoked: %w", err)
@@ -174,8 +219,8 @@ func (e *eidMongolia) poll(ctx context.Context, state []byte, wait time.Duration
 
 // check takes no one's word that a person approved: the signature is made with
 // the person's own certificate, issued under the national root and not revoked.
-func (e *eidMongolia) check(ctx context.Context, r *eid.SessionResult, sent *eid.ACSPContext, flow eid.FlowType) (*evidence, error) {
-	v, err := e.client.Validator.ValidateAuth(r, sent, eid.ValidateAuthOptions{ExpectedFlowType: flow})
+func (e *eidMongolia) check(ctx context.Context, r *eid.SessionResult, sent *eid.ACSPContext, how eid.ValidateAuthOptions) (*evidence, error) {
+	v, err := e.client.Validator.ValidateAuth(r, sent, how)
 	if err != nil {
 		return nil, err
 	}
@@ -204,6 +249,7 @@ func (e *eidMongolia) check(ctx context.Context, r *eid.SessionResult, sent *eid
 		names("", v.Subject.GivenName, v.Subject.Surname)
 		return who, nil
 	}
+	who.register = strings.ToUpper(strings.TrimSpace(p.RegNo))
 	names("", p.FirstName, p.LastName)
 	names("#en", p.FirstNameEn, p.LastNameEn)
 	set("birthdate", p.BirthDate)

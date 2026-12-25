@@ -284,7 +284,7 @@ func (i *identity) signInLinked(ctx context.Context, linkedID []byte, individual
 		return mistake("auth_failed")
 	}
 	who, err := i.provider.answer(ctx, to.national, t.client.name, challenges[0])
-	if errors.Is(err, errNotProven) || err == nil && who.id != to.national {
+	if errors.Is(err, errNotProven) || err == nil && !who.is(to.national) {
 		return mistake("auth_failed")
 	}
 	if err != nil {
