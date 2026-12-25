@@ -58,7 +58,7 @@ async function loadKeys() {
       let revoke = null;
       if (!k.revoked_at) {
         revoke = document.createElement('button');
-        revoke.className = 'quiet';
+        revoke.className = 'quiet danger';
         revoke.textContent = 'Хүчингүй болгох';
         revoke.setAttribute('aria-label', `Хүчингүй болгох: ${k.name}`);
         // A second press confirms: the system stops at once.

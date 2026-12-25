@@ -1,18 +1,134 @@
-:root { color-scheme: light dark; --ink: #1f2933; --muted: #5f6b7a; --line: #d9dee5; --primary: #1f5fbf; --danger: #b42318; --page: #fff; }
-@media (prefers-color-scheme: dark) { :root { --ink: #e6e9ee; --muted: #a3acb9; --line: #333b47; --primary: #7aa7ff; --danger: #ff8a80; --page: #14181f; } }
-* { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.5 Inter, system-ui, sans-serif; color: var(--ink); background: var(--page); }
-main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
-h1 { font-size: 1.25rem; margin: 0 0 .75rem; }
-#status { color: var(--muted); margin: 0 0 .75rem; }
-#status.failed { color: var(--danger); }
-form { display: grid; gap: .5rem; margin-bottom: 1rem; }
-label { font-weight: 600; }
-textarea { width: 100%; padding: .5rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: .5rem; resize: vertical; }
-button { justify-self: start; padding: .5rem 1rem; font: inherit; border: 1px solid var(--primary); border-radius: .5rem; background: var(--primary); color: #fff; cursor: pointer; }
-button.quiet { background: transparent; color: var(--danger); border-color: transparent; padding: .25rem .5rem; }
-button:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between; padding: .75rem 0; border-top: 1px solid var(--line); }
-li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-li time { display: block; color: var(--muted); font-size: .8125rem; }
+/* The platform's colours and shapes: backend/pkg/blocksdk/look/look.css has them for the blocks. */
+:root {
+  color-scheme: light dark;
+  --ink: #17181c;
+  --muted: #585c66;
+  --line: #dee0e5;
+  --field: #868b95;
+  --page: #f6f7f9;
+  --card: #fff;
+  --tint: #e8efff;
+  --primary: #0a43e0;
+  --button: #0a43e0;
+  --danger: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f2f3f5;
+    --muted: #a9adb8;
+    --line: #303238;
+    --field: #7c818c;
+    --page: #111214;
+    --card: #1b1c20;
+    --tint: #1e2a4a;
+    --primary: #8fb0ff;
+    --button: #2f62f5;
+    --danger: #ff9a90;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    1rem/1.5 'Fira Sans',
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+h1 {
+  font:
+    800 1.875rem/1.25 Montserrat,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+}
+#status {
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+#status:empty {
+  display: none;
+}
+#status.failed {
+  color: var(--danger);
+}
+form {
+  display: grid;
+  gap: 0.625rem;
+  margin-bottom: 1.25rem;
+}
+form[hidden] {
+  display: none;
+}
+label {
+  font-weight: 600;
+}
+textarea {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--field);
+  border-radius: 0.75rem;
+  resize: vertical;
+}
+button {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--button);
+  border: 2px solid var(--button);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+button.quiet {
+  padding: 0.25rem 0.75rem;
+  color: var(--danger);
+  background: transparent;
+  border-color: transparent;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+ul {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
+}
+li p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+li time {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}

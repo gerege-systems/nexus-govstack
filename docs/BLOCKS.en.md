@@ -13,6 +13,7 @@ its tables and what its routes do.
 | --- | --- |
 | Who is calling | Each system has a key, shown once and kept as a hash. A key has permissions and a limit of requests a minute |
 | Administrators | They sign in at the platform and open the block as a tab. Only administrators of the workspace that runs the block get in |
+| Look | Every page links `/look/look.css` first: the platform's colours, typefaces, buttons, tables, state labels and dark mode. A block's own CSS holds only what no other block has |
 | Size | A request has at most 1 MB; a block can allow more on some routes with `MaxBody` |
 | Audit | Who did what, written in the same transaction as the change. The database refuses to change or delete it |
 | Events | Webhooks between blocks: signed, retried, handled once |
