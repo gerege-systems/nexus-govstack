@@ -840,6 +840,21 @@ func TestAPersonWritesTheirPseudonymOnThePage(t *testing.T) {
 	w.Do(400, "GET", to, "", "")
 }
 
+func TestThePageDoesNotUseUpTheSystemsRequests(t *testing.T) {
+	w := newWorld(t)
+	post := w.page()
+	limited := 0
+	for n := range 200 {
+		if code, _ := post(context.Background(), "", "nobody"+strconv.Itoa(n)); code == 429 {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Error("the page takes any number of requests")
+	}
+	w.Do(200, "GET", "/v1/callbacks", w.key, "")
+}
+
 func TestCallbacksAreHTTPSAndOneClients(t *testing.T) {
 	w := newWorld(t)
 	add := func(status int, u, key string) {

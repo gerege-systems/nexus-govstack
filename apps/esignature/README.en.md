@@ -44,7 +44,8 @@ not start so when `ENVIRONMENT` is anything but `test` or `development`.
 | `webhooks` | Events: `/webhooks` |
 
 Put the block behind a proxy that limits requests by address: the page at
-`/v1/sign/interactivePseudonym` is open to everybody.
+`/v1/sign/interactivePseudonym` is open to everybody. For each system it takes as many requests a
+minute as a key does (`BLOCK_RATE_PER_MINUTE`), and they are not taken from the system's own.
 
 ## Sign a PDF
 

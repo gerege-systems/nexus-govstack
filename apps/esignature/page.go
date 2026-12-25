@@ -106,13 +106,15 @@ func (e *esignature) startOnPage(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "callbackUrl is nobody's")
 		return
 	}
-	if !e.Within(*c) {
-		blocksdk.TooMany(w)
-		return
-	}
 	q, err := body.request(c.Name)
 	if err != nil {
 		invalid(w, err.Error())
+		return
+	}
+	// The page is open to everybody, so it has a limit of its own for each
+	// system: nobody uses up what the system's key may do.
+	if !e.Within(blocksdk.Client{ID: "page:" + c.ID}) {
+		blocksdk.TooMany(w)
 		return
 	}
 	s, err := e.signerBy(r.Context(), "pseudonym", tidy(body.Pseudonym))
