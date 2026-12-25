@@ -160,6 +160,11 @@ func (h *Handlers) HandleSuspendWorkspace(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		if _, err := tx.Exec(ctx,
+			`DELETE FROM workspace.oauth2_authorization_codes
+			  WHERE workspace_id::text = $1 AND consumed_at IS NULL`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
 			`UPDATE workspace.oauth2_tokens SET revoked_at = NOW()
 			  WHERE workspace_id::text = $1 AND revoked_at IS NULL`, id); err != nil {
 			return err

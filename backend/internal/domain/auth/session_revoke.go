@@ -84,7 +84,9 @@ func RevokeAllForUserIn(ctx context.Context, tx pgx.Tx, userID string) error {
 	return err
 }
 
-// revokeIn is revokeForUser's statements: sessions, then OAuth2 tokens.
+// revokeIn is revokeForUser's statements: sessions, then the OAuth2 codes not
+// yet exchanged and the tokens. A code goes first, as one exchanged a moment
+// later would open the refresh chain this is ending.
 func revokeIn(ctx context.Context, tx pgx.Tx, userID, keepTokenHash string) (int64, error) {
 	tag, err := tx.Exec(ctx,
 		`UPDATE workspace.sessions SET revoked_at = NOW()
@@ -93,6 +95,11 @@ func revokeIn(ctx context.Context, tx pgx.Tx, userID, keepTokenHash string) (int
 		userID, keepTokenHash)
 	if err != nil {
 		return 0, fmt.Errorf("revoke sessions: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM workspace.oauth2_authorization_codes
+		  WHERE user_id = $1 AND consumed_at IS NULL`, userID); err != nil {
+		return 0, fmt.Errorf("end oauth2 authorization codes: %w", err)
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE workspace.oauth2_tokens SET revoked_at = NOW()
