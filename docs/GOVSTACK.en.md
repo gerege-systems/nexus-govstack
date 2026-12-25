@@ -16,7 +16,7 @@ possible, that a test fails when it stops being true.
 | --- | --- | --- |
 | development 1: version control, documented branching | Met | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md) |
 | development 2: English code and comments, documented style | Met | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md), `backend/.golangci.yml`. What stays in Mongolian is text people read on screen, test data and the Mongolian edition of each document |
-| deployment 1: container, versioned image, Compose | Met, first release to come | `Dockerfile`, `deploy/docker-compose.yml`, `.github/workflows/release.yml` tags the image with the semantic version |
+| deployment 1: container, versioned image, Compose | Met | `Dockerfile`, `deploy/docker-compose.yml`, `.github/workflows/release.yml` tags the image with the semantic version |
 | deployment 2: backup and restore, documented and tested | Met | [OPERATIONS.en.md](OPERATIONS.en.md#backups); CI restores a backup and runs the schema's tests on it |
 | deployment 3: deployment guide | Met | [DEPLOYMENT.en.md](DEPLOYMENT.en.md); CI follows it from the image to the checks |
 | architecture 1: autonomous | Met | Runs with PostgreSQL alone; e-ID, Redis, the assistant and telemetry are optional |

@@ -15,7 +15,7 @@ cross-functional requirement-д бий. Энэ хуудас тэдгээрийн
 | --- | --- | --- |
 | development 1: хувилбарын удирдлага, баримтжуулсан салбарлалт | Хангасан | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | development 2: англи код ба comment, баримтжуулсан хэв маяг | Хангасан | [CONTRIBUTING.en.md](../CONTRIBUTING.en.md), `backend/.golangci.yml`. Монголоор үлдсэн нь дэлгэцийн бичвэр, тестийн өгөгдөл, баримтын монгол хувилбар |
-| deployment 1: container, хувилбартай image, Compose | Хангасан, анхны хувилбар хараахан гараагүй | `Dockerfile`, `deploy/docker-compose.yml`; `.github/workflows/release.yml` image-д semantic version-оор нэр өгнө |
+| deployment 1: container, хувилбартай image, Compose | Хангасан | `Dockerfile`, `deploy/docker-compose.yml`; `.github/workflows/release.yml` image-д semantic version-оор нэр өгнө |
 | deployment 2: баримтжуулж, туршсан нөөцлөлт ба сэргээлт | Хангасан | [OPERATIONS.md](OPERATIONS.md#нөөцлөх); CI нөөцийг сэргээж, дээр нь бүтцийн тестүүдийг ажиллуулна |
 | deployment 3: суулгах заавар | Хангасан | [DEPLOYMENT.md](DEPLOYMENT.md); CI зааврыг image-ээс шалгалт хүртэл дагана |
 | architecture 1: бие даасан | Хангасан | PostgreSQL ганцаараа хангалттай; e-ID, Redis, туслах, хэмжилт заавал биш |
