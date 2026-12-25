@@ -2450,7 +2450,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }
@@ -3508,7 +3508,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }
@@ -6125,7 +6125,7 @@
                 "properties": {
                   "image": {
                     "type": "string",
-                    "description": "A PNG or JPEG picture in base64"
+                    "description": "A PNG or JPEG picture of at most 13 megapixels in base64"
                   }
                 }
               }

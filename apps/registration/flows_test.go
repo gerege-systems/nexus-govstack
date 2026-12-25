@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"net/http"
@@ -609,6 +610,35 @@ func TestReadingACodeFromAPicture(t *testing.T) {
 		t.Fatal(o)
 	}
 	w.do(400, "POST", "/v1/work/scan", `{"image":"aGVsbG8="}`)
+	blank := func(x, y int) string {
+		var b bytes.Buffer
+		if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, x, y))); err != nil {
+			t.Fatal(err)
+		}
+		return `{"image":"` + base64.StdEncoding.EncodeToString(b.Bytes()) + `"}`
+	}
+	w.do(422, "POST", "/v1/work/scan", blank(4080, 3072)) // as large as a camera makes
+	w.do(400, "POST", "/v1/work/scan", blank(4080, 4080))
+
+	// While as many as can be are read, the next one waits.
+	for range scansAtOnce {
+		w.g.scans <- struct{}{}
+	}
+	done := make(chan bool)
+	go func() {
+		req := httptest.NewRequest("POST", "/v1/work/scan", strings.NewReader(blank(100, 100)))
+		req.Header.Set("Authorization", "Bearer "+w.key)
+		w.Router.ServeHTTP(httptest.NewRecorder(), req)
+		done <- true
+	}()
+	select {
+	case <-done:
+		t.Fatal("it did not wait")
+	case <-time.After(300 * time.Millisecond):
+	}
+	<-w.g.scans
+	<-done
+	<-w.g.scans
 }
 
 // signer is an OpenID Connect provider that signs people in as the test says.

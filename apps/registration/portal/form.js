@@ -1,6 +1,6 @@
 // Forms as their service draws them, and the steps of applying. The block
 // judges every change; the page shows what it says.
-import { base64, button, fill, h, inLang, money, newID } from './dom.js';
+import { base64, button, fill, h, inLang, money, newID, smaller } from './dom.js';
 import { words } from './words.js';
 
 // The block takes no more rows in a table.
@@ -127,7 +127,7 @@ export function fields(elements, { lang, on, locked = false, changed = {}, pictu
           hidden: true,
           onchange: async () => {
             if (!file.files.length) return;
-            const text = await on.scan(await base64(file.files[0]));
+            const text = await on.scan(await base64(await smaller(file.files[0])));
             file.value = '';
             const v = e.type === 'number' ? asNumber(text) : text;
             c.set(v);

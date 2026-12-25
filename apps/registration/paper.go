@@ -156,7 +156,14 @@ func (p *paper) qr(text string, x, y, side float64) error {
 	return p.pdf.Error()
 }
 
-const maxPixels = 25_000_000
+// The camera of a telephone makes twelve million pixels. Larger ones the page
+// makes smaller. Reading one takes seconds and up to 200 MB, so only a few are
+// read at once.
+const (
+	maxPixels   = 13_000_000
+	scansAtOnce = 2
+	scanWait    = 20 * time.Second
+)
 
 // scan reads a QR code or a bar code from a picture that a camera took.
 func (g *registration) scan(r request) (any, error) {
@@ -172,7 +179,15 @@ func (g *registration) scan(r request) (any, error) {
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil || config.Width*config.Height > maxPixels {
-		return nil, invalid("image is a PNG or JPEG picture of at most 25 megapixels")
+		return nil, invalid("image is a PNG or JPEG picture of at most 13 megapixels")
+	}
+	select {
+	case g.scans <- struct{}{}:
+		defer func() { <-g.scans }()
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	case <-time.After(scanWait):
+		return nil, problem{Status: http.StatusServiceUnavailable, Code: "BUSY", Message: "too many pictures are being read now; try again shortly"}
 	}
 	picture, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

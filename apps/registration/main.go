@@ -83,7 +83,7 @@ func main() {
 }
 
 func setup(b *blocksdk.Block) *registration {
-	g := &registration{API: blockapi.API{Block: b, PersonHeader: headerPerson, PeoplePermission: permPeople, Explain: explain}, models: models{all: map[string]*Service{}}}
+	g := &registration{API: blockapi.API{Block: b, PersonHeader: headerPerson, PeoplePermission: permPeople, Explain: explain}, models: models{all: map[string]*Service{}}, scans: make(chan struct{}, scansAtOnce)}
 	r := b.Router
 	with := func(permission string) func(method, path string, h handler) {
 		return func(method, path string, h handler) { r.Method(method, path, g.Route(permission, h)) }

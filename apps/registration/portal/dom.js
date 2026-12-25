@@ -47,6 +47,19 @@ export const inLang = (text, lang) =>
 
 export const money = (amount, currency) => `${Number(amount).toLocaleString('en-US').replaceAll(',', ' ')} ${currency}`;
 
+// smaller is a picture with no more pixels than a code takes to read. What the
+// browser cannot open goes as it is.
+export async function smaller(file, most = 4_000_000) {
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) return file;
+  const by = Math.sqrt(most / (picture.width * picture.height));
+  if (by >= 1) return file;
+  const canvas = h('canvas', { width: Math.floor(picture.width * by), height: Math.floor(picture.height * by) });
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  return new Promise((done) => canvas.toBlob((made) => done(made || file), 'image/jpeg', 0.9));
+}
+
 export const base64 = (file) =>
   new Promise((done, failed) => {
     const r = new FileReader();
