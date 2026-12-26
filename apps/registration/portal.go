@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -11,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -18,6 +20,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -510,7 +513,19 @@ func (g *registration) signOut(r request) (any, error) {
 	return map[string]any{"goto": at.String()}, nil
 }
 
-// portalPage serves one file of the portal.
+// envName is what this installation calls its portal.
+const envName = "REGISTRATION_NAME"
+
+// portalPage serves one page of the portal, which is told what the portal is called.
 func portalPage(files fs.FS, name string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, files, name) }
+	page, err := fs.ReadFile(files, name)
+	if err != nil {
+		panic(err)
+	}
+	if called := strings.TrimSpace(os.Getenv(envName)); called != "" {
+		page = bytes.Replace(page, []byte("<html "), []byte(`<html data-name="`+html.EscapeString(called)+`" `), 1)
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(page))
+	}
 }

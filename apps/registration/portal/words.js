@@ -285,7 +285,12 @@ const all = {
     fileHash: 'SHA-256 of the file',
   },
 };
-export const words = (lang) => all[lang] || all.en;
+// An installation may call its portal something of its own (REGISTRATION_NAME).
+export const words = (lang) => {
+  const said = all[lang] || all.en;
+  const name = document.documentElement.dataset.name;
+  return name ? { ...said, title: name } : said;
+};
 
 const stored = 'registration-language';
 export const readLanguage = () => {
