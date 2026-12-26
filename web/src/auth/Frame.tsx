@@ -17,7 +17,7 @@ export function Frame({ children, className = 'max-w-md' }: { children: ReactNod
     <main className="relative min-h-full bg-page">
       <div className="look-band h-60 bg-brand bg-[url(/rings.svg)] bg-[length:auto_100%] bg-right-bottom bg-no-repeat px-4 pt-6 text-white sm:pt-8">
         <p className={`mx-auto flex items-center gap-3 pr-24 font-head text-xl font-extrabold sm:pr-0 ${className}`}>
-          <Mark light className="size-10 text-xl" />
+          <Mark className="size-10" />
           {name}
         </p>
       </div>

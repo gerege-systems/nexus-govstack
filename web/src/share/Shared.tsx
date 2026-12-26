@@ -39,7 +39,7 @@ export function Shared() {
                 </article>
               ) : (
                 <article key={i} className="flex gap-3">
-                  <Mark className="mt-0.5 size-8 text-base" />
+                  <Mark className="mt-0.5 size-8" />
                   <div className="min-w-0 flex-1">
                     <Markdown text={m.content} />
                   </div>

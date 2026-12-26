@@ -366,7 +366,7 @@ export function Chat({ id, onStarted }: { id: string | null; onStarted: (id: str
 function Answer({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <Mark className="mt-0.5 size-8 text-base" />
+      <Mark className="mt-0.5 size-8" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

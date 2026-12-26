@@ -42,7 +42,7 @@
 body {
   margin: 0;
   font:
-    1rem/1.5 'Fira Sans',
+    1rem/1.5 Manrope,
     system-ui,
     -apple-system,
     'Segoe UI',
@@ -68,7 +68,7 @@ h1,
 h2,
 .here,
 .client {
-  font-family: Montserrat, system-ui, sans-serif;
+  font-family: Manrope, system-ui, sans-serif;
   font-weight: 800;
 }
 :focus-visible {
