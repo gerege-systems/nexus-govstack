@@ -47,11 +47,7 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
             </Place>
           </>
         )}
-        {platform.has('keys') && (
-          <Place to="/keys" current={pathname === '/keys'}>
-            {t('sandbox.title')}
-          </Place>
-        )}
+        {platform.has('developer') && <DeveloperPlaces />}
       </nav>
       <span className="flex-1 md:hidden" />
       {platform.docs && (
@@ -81,6 +77,22 @@ function Place({ to, current, children }: { to: string; current: boolean; childr
     <Link to={to} aria-current={current ? 'page' : undefined} className={`${place} ${current ? here : 'font-medium hover:bg-muted'}`}>
       {children}
     </Link>
+  );
+}
+
+/** DeveloperPlaces are the two pages for developers: in the header, and above the page on a phone, which has no menu for them. */
+export function DeveloperPlaces() {
+  const t = useT();
+  const { pathname } = useLocation();
+  return (
+    <>
+      <Place to="/keys" current={pathname === '/keys'}>
+        {t('sandbox.title')}
+      </Place>
+      <Place to="/developer" current={pathname === '/developer'}>
+        {t('dev.title')}
+      </Place>
+    </>
   );
 }
 

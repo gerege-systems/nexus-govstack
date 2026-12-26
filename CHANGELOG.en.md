@@ -7,8 +7,10 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
-- Many platforms run from one image: `BRAND_NAME` is what one is called and `PLATFORM_PLACES` the parts of the web it shows, and `DOCS_URL` adds a menu item for its documents. The language button is at the top right of every page. The trial
-  keys (`keys`) have a page of their own and can be a platform by themselves.
+- Many platforms run from one image: `BRAND_NAME` is what one is called and `PLATFORM_PLACES` the parts of the web it shows, and `DOCS_URL` adds a menu item for its documents. The language button is at the top right of every page.
+- **Changed:** registering apps and taking trial keys, and their API (`/api/v1/oauth-clients`,
+  `/api/v1/sandbox-keys`), are only on a platform with `developer` in `PLATFORM_PLACES`. Apps that were
+  registered before keep working.
 - The portal of the Registration block takes a name of its own from `REGISTRATION_NAME`.
 - The Identity block has a page for the person, `/me`: the browsers they are signed in in, what they agreed to and their history. They
   end any of it there, or close their access altogether. A sign-in from a new browser is written to their mailbox

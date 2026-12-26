@@ -72,7 +72,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 
 ## Sandbox
 
-A second copy of a block, with a database of its own and nobody's real data. Developers take keys themselves on the platform's Developer page: up to 3 for each block, good for 90 days.
+A second copy of a block, with a database of its own and nobody's real data. Developers take keys themselves on the `/keys` page of the platform for developers: up to 3 for each block, good for 90 days.
 
 - On the block: `BLOCK_ISSUER_KEY` (at least 32 characters) and `BLOCK_ISSUED_PERMISSIONS` (what the keys may do, separated by commas).
 - On the platform: `SANDBOX_URL`, `SANDBOX_BLOCKS` (`messaging=http://host:8080,…`) and `SANDBOX_ISSUER_KEY` (the same key).

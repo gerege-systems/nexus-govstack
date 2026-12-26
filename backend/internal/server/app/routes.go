@@ -15,6 +15,7 @@ import (
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/auth"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthclients"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/domain/oauthserver"
+	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/config"
 	"github.com/govstack-mn/nexus-govstack/backend/internal/platform/security"
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/nexus"
 )
@@ -100,11 +101,13 @@ func (s *Service) Routes(r chi.Router) {
 			s.appinstall.Routes(pr)
 			s.ssoProvider.Routes(pr)
 			s.ssoProvider.AdminRoutes(pr, s.authn.RequireAdmin)
-			// The developer site's surface (/dev): the platform's own, not an
-			// App Store app — see internal/domain/oauthclients.
-			oauthclients.New(oauthserver.AsClientRegistry(s.ssoProvider)).Routes(pr, s.authn.RequirePermissionOrOwnHome)
-			// Trial keys belong to the person, not to the workspace they are in.
-			s.sandbox.Routes(pr)
+			// Registering apps and taking trial keys are for the platform that is
+			// made for developers; the others do not have them at all.
+			if config.HasPlace(config.PlaceDeveloper) {
+				oauthclients.New(oauthserver.AsClientRegistry(s.ssoProvider)).Routes(pr, s.authn.RequirePermissionOrOwnHome)
+				// Trial keys belong to the person, not to the workspace they are in.
+				s.sandbox.Routes(pr)
+			}
 			s.access.Routes(pr)
 			s.aiSvc.Routes(pr, s.permissions)
 			s.chat.Routes(pr, s.permissions)

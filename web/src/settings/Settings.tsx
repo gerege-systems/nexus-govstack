@@ -11,7 +11,6 @@ import type { Key } from '../lib/i18n';
 import { Preferences } from '../preferences/Preferences';
 import { Connectors, useAttention } from '../connectors/Connectors';
 import { Security } from '../security/Security';
-import { Developer } from '../apps/Developer';
 import { Archive } from '../archive/Archive';
 import { initials } from '../shell/Account';
 import { renews, share, usePlan } from './plan';
@@ -35,7 +34,6 @@ const sections: Section[] = [
   { id: 'usage', icon: 'gauge', label: 'settings.usage', group: '', Page: Usage, of: 'assistant' },
   { id: 'instructions', icon: 'note', label: 'settings.instructions', group: 'settings.how', Page: Preferences, of: 'assistant' },
   { id: 'connectors', icon: 'plug', label: 'shell.connectors', group: 'settings.uses', Page: () => <Connectors />, of: 'assistant' },
-  { id: 'developer', icon: 'code', label: 'shell.developer', group: 'settings.uses', Page: Developer, of: 'apps' },
   { id: 'security', icon: 'key', label: 'shell.security', group: 'settings.data', Page: () => <Security /> },
   { id: 'archive', icon: 'archive', label: 'archive.title', group: 'settings.data', Page: () => <Archive />, of: 'assistant' },
 ];

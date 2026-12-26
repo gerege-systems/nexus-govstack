@@ -19,8 +19,8 @@ export type Methods = {
   docs_url?: string;
 };
 
-export type Place = 'assistant' | 'apps' | 'keys';
-const homes: Record<Place, string> = { assistant: '/', apps: '/apps', keys: '/keys' };
+export type Place = 'assistant' | 'apps' | 'developer';
+const homes: Record<Place, string> = { assistant: '/', apps: '/apps', developer: '/keys' };
 
 export const useMethods = () => useQuery({ queryKey: ['signin-methods'], queryFn: () => request<Methods>('GET', '/auth/sso/config'), staleTime: 60_000 });
 

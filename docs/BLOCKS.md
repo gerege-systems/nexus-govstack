@@ -73,7 +73,7 @@ docker build -f apps/Dockerfile --build-arg BLOCK=messaging -t nexus-messaging .
 
 ## Sandbox
 
-Жинхэнэ өгөгдөлгүй, тусдаа database-тай хуулбар блок. Хөгжүүлэгч платформын «Хөгжүүлэгч» хуудаснаас түлхүүрээ өөрөө авна: блок бүрд 3 хүртэл, 90 хоног хүчинтэй.
+Жинхэнэ өгөгдөлгүй, тусдаа database-тай хуулбар блок. Хөгжүүлэгч платформын `/keys` хуудаснаас түлхүүрээ өөрөө авна: блок бүрд 3 хүртэл, 90 хоног хүчинтэй.
 
 - Блокт: `BLOCK_ISSUER_KEY` (32-оос дээш тэмдэгт), `BLOCK_ISSUED_PERMISSIONS` (олгох эрхүүд, таслалаар).
 - Платформд: `SANDBOX_URL`, `SANDBOX_BLOCKS` (`messaging=http://host:8080,…`), `SANDBOX_ISSUER_KEY` (дээрхтэй ижил).

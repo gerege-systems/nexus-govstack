@@ -33,7 +33,9 @@ App хаана харагдахыг гадаргуу (surface) гэж нэрлэ
 
 ## Хөгжүүлэгчид
 
-1. `/developer` хуудсанд app бүртгэнэ (`/api/v1/oauth-clients`). Хэрэглэгч бүр хувийн
+1. Хөгжүүлэгчид зориулсан платформын `/developer` хуудсанд app бүртгэнэ (`/api/v1/oauth-clients`).
+   Энэ хуудас, API нь зөвхөн `PLATFORM_PLACES`-д `developer` байгаа платформд бий; app-ын хүмүүс
+   тэр платформоор нэвтэрнэ. Хэрэглэгч бүр хувийн
    workspace-даа бүртгэж чадна. Багийн workspace-д `sso_clients.manage` эрх хэрэгтэй.
 2. Redirect хаяг HTTPS байх ёстой бөгөөд домэйн нь `oauth.redirect_hosts` тохиргоонд
    (`/admin` → Тохиргоо, анхдагч нь `OAUTH_REDIRECT_HOSTS` env, түүний анхдагч `open.gerege.mn`)
@@ -46,12 +48,12 @@ App хаана харагдахыг гадаргуу (surface) гэж нэрлэ
 
 ### Анхны нэвтрэлт, алхам алхмаар
 
-1. App-аа `/developer` дээр бүртгэж, `client_id` болон redirect хаягаа авна.
+1. App-аа тэр платформын `/developer` дээр бүртгэж, `client_id` болон redirect хаягаа авна.
 2. Санамсаргүй `code_verifier` үүсгэж, түүний SHA-256-г base64url хэлбэрээр
    `code_challenge` болгоно. Хэрэглэгчийг хөтчөөр нь илгээнэ:
 
    ```
-   https://<nexus>/oauth2/auth?response_type=code&client_id=<client_id>
+   https://<платформ>/oauth2/auth?response_type=code&client_id=<client_id>
      &redirect_uri=https%3A%2F%2Fapp.example.mn%2Fcallback
      &scope=openid%20profile&state=<санамсаргүй>
      &code_challenge=<challenge>&code_challenge_method=S256

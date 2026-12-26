@@ -126,7 +126,7 @@ export function TrialKeys() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
-        <h1 className="text-3xl font-extrabold tracking-tight">{t('dev.title')}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">{t('sandbox.page')}</h1>
         <SandboxKeys />
       </div>
     </div>
