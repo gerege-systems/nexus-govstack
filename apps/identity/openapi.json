@@ -919,6 +919,7 @@
             "name": "acr_values",
             "in": "query",
             "required": false,
+            "description": "low, substantial or high: the weakest sign-in the client takes, but no weaker than it is registered for. acr in the ID token then says the level that was proven. Without one of the three it is high, and acr is GovStack's class",
             "schema": {
               "type": "string"
             }
@@ -2722,7 +2723,7 @@
           },
           "authContextRefs": {
             "type": "array",
-            "description": "How sure the sign-in has to be. The provider's own class has to be among them",
+            "description": "How sure the sign-in has to be: the provider's own class, or the weakest level the client may ask for with acr_values. Without a level that is high",
             "items": {
               "type": "string",
               "enum": [
@@ -2731,7 +2732,10 @@
                 "idbb:acr:linked-wallet",
                 "idbb:acr:biometrics",
                 "idbb:acr:biometrics-generated-code",
-                "idbb:acr:linked-wallet-static-code"
+                "idbb:acr:linked-wallet-static-code",
+                "low",
+                "substantial",
+                "high"
               ]
             }
           },
@@ -2761,6 +2765,11 @@
             "minLength": 43,
             "maxLength": 200,
             "description": "In place of publicKey, for client_secret_basic and client_secret_post: 32 random bytes or more. The block keeps its hash"
+          },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where the block says that a person signed out (OpenID Connect Back-Channel Logout 1.0), on the site of one of the redirectUris. It gets a form with a logout_token, which has the sid of the ID token"
           }
         }
       },
@@ -2823,7 +2832,7 @@
           },
           "authContextRefs": {
             "type": "array",
-            "description": "How sure the sign-in has to be. The provider's own class has to be among them",
+            "description": "How sure the sign-in has to be: the provider's own class, or the weakest level the client may ask for with acr_values. Without a level that is high",
             "items": {
               "type": "string",
               "enum": [
@@ -2832,7 +2841,10 @@
                 "idbb:acr:linked-wallet",
                 "idbb:acr:biometrics",
                 "idbb:acr:biometrics-generated-code",
-                "idbb:acr:linked-wallet-static-code"
+                "idbb:acr:linked-wallet-static-code",
+                "low",
+                "substantial",
+                "high"
               ]
             }
           },
@@ -2856,6 +2868,11 @@
               ]
             },
             "description": "private_key_jwt alone, or the two others: ordinary software has no key"
+          },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "format": "uri",
+            "description": "As at registration. Without it the client is not told any more"
           },
           "status": {
             "type": "string",

@@ -7,6 +7,11 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- Signing out of the Identity block signs out of the services too: a service registered with `backchannelLogoutUri` is
+  told by the block (OpenID Connect Back-Channel Logout). The platform listens at
+  `/api/v1/auth/sso/backchannel-logout`. One migration in each, which the previous release works with.
+- A service says how sure a sign-in at the Identity block has to be with `acr_values` (`low`, `substantial`, `high`), and
+  learns it from `acr` and `amr`. For one that says nothing, nothing changes.
 - The Identity block gives `gerege_id`, the Gerege ID that e-ID Mongolia says, to a service registered with a key that has
   `identity.introspect`, when the person agrees. One migration: open sign-ins end, and people use their phone once more.
 - The Identity block is a single sign-on now: a browser in which somebody has signed in by phone is not asked again

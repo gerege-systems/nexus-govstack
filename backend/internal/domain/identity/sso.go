@@ -283,6 +283,10 @@ func (h *Handlers) HandleSSOCallback(w http.ResponseWriter, r *http.Request) {
 		method = auth.MethodSSOWithEID
 	}
 	token, expiresAt, err := h.authn.IssueSession(r, userID, workspaceID, method)
+	if err == nil && identity.SessionID != "" {
+		// So that signing out at the provider finds this session.
+		err = h.authn.OpenedAtProvider(r.Context(), token, identity.SessionID)
+	}
 	if err == nil && !identity.AuthenticatedAt.IsZero() {
 		// The provider may remember a sign-in of this morning: the session is
 		// not a more recent proof than that.
@@ -305,6 +309,32 @@ func (h *Handlers) HandleSSOCallback(w http.ResponseWriter, r *http.Request) {
 		"provider": h.ssoClient.Config().DisplayName(),
 	})
 	http.Redirect(w, r, config.WebOrigin()+flow.Next, http.StatusFound)
+}
+
+// HandleSSOBackchannelLogout ends the sessions that a sign-in at the provider
+// opened here, when that sign-in has ended there (OpenID Connect Back-Channel
+// Logout 1.0). The provider calls it, not a browser.
+func (h *Handlers) HandleSSOBackchannelLogout(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !h.SsoClientEnabled() {
+		httpx.Error(w, http.StatusNotFound, "this deployment is not a client of an SSO provider")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	session, err := h.ssoClient.VerifyLogoutToken(r.Context(), r.PostFormValue("logout_token"))
+	if err != nil {
+		slog.Warn("refused a sign-out from the SSO provider", "error", err)
+		httpx.Error(w, http.StatusBadRequest, "invalid logout_token")
+		return
+	}
+	ended, err := h.authn.EndProviderSession(r.Context(), session)
+	if err != nil {
+		slog.Error("could not end the sessions of a sign-out at the SSO provider", "error", err)
+		httpx.Error(w, http.StatusInternalServerError, "could not end the session")
+		return
+	}
+	slog.Info("a person signed out at the SSO provider", "sessions", ended)
+	w.WriteHeader(http.StatusOK)
 }
 
 // failSSO puts somebody back on the sign-in screen with a reason it can render.

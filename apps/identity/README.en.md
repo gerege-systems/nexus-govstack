@@ -88,7 +88,15 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
   the first time only; the scopes `esignature` and `registries` are asked every time. `prompt=login`
   and `max_age` ask the phone again, and `prompt=none` says whether it can go without a question.
 - `/oidc/logout` ends that (`id_token_hint`, `post_logout_redirect_uri`). The address to go back to is
-  on the site of one of the service's `redirectUris`. Without `id_token_hint` it asks first. Services that are open are signed out of one by one.
+  on the site of one of the service's `redirectUris`. Without `id_token_hint` it asks first.
+- A service registered with `backchannelLogoutUri` is told when the person signs out, wherever they did it
+  (OpenID Connect Back-Channel Logout 1.0): it gets a `logout_token` with the `sid` of its ID token, and is told again for
+  two hours if it does not answer. The address is on the site of one of its `redirectUris`. A service without
+  it is signed out of by itself. A sign-in here that just runs out after eight hours signs nobody out of a service.
+- A service says how sure the sign-in has to be with `acr_values`: `low`, `substantial` or `high`, the three levels of eIDAS.
+  `acr` in the ID token is then the level that was proven, and `amr` says by what. Without one of the three it is `high`,
+  and `acr` is GovStack's class. `acr_values` comes through the person's browser, so a service gets less than
+  `high` only when its `authContextRefs` has the weaker level. It has to look at `acr` if it asks for different levels. e-ID Mongolia is `high`.
 - `individual_id`, the civil number, is only for a service registered with a key that has
   `identity.introspect` too, and the person agrees to it. The platform itself signs people in here with
   it, to find the account they already have.

@@ -2000,6 +2000,44 @@
         ]
       }
     },
+    "/api/v1/auth/sso/backchannel-logout": {
+      "post": {
+        "operationId": "postAuthSsoBackchannelLogout",
+        "responses": {
+          "2XX": {
+            "description": "Done."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused or failed."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/sso/callback": {
       "get": {
         "operationId": "getAuthSsoCallback",

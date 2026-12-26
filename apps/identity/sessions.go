@@ -23,10 +23,13 @@ const sessionLife = 8 * time.Hour
 // session is a browser in which a person has signed in here, so that the next
 // service does not ask their phone again.
 type session struct {
+	id         string // which stays when the person signs in again
 	hash       []byte
 	person     string
 	attributes map[string]string
 	at         time.Time
+	level      string
+	amr        []string
 }
 
 func (i *identity) secure() bool { return strings.HasPrefix(i.issuer, "https:") }
@@ -49,8 +52,8 @@ func (i *identity) sessionOf(r *http.Request) (*session, error) {
 	}
 	s := session{hash: hashed(cookie.Value)}
 	var sealed []byte
-	err := i.DB().QueryRow(r.Context(), `SELECT s.person_id::text, s.attributes, s.authenticated_at FROM sessions s JOIN people p ON p.id = s.person_id
-		WHERE s.hash = $1 AND s.expires_at > now() AND p.disabled_at IS NULL`, s.hash).Scan(&s.person, &sealed, &s.at)
+	err := i.DB().QueryRow(r.Context(), `SELECT s.id::text, s.person_id::text, s.attributes, s.authenticated_at, s.level, s.amr FROM sessions s JOIN people p ON p.id = s.person_id
+		WHERE s.hash = $1 AND s.expires_at > now() AND p.disabled_at IS NULL`, s.hash).Scan(&s.id, &s.person, &sealed, &s.at, &s.level, &s.amr)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -70,7 +73,9 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 		return nil // the attempt is of the session itself
 	}
 	var sealed []byte
-	if err := i.DB().QueryRow(r.Context(), `SELECT attributes FROM attempts WHERE id = $1`, a.id).Scan(&sealed); err != nil {
+	var level string
+	var amr []string
+	if err := i.DB().QueryRow(r.Context(), `SELECT attributes, level, amr FROM attempts WHERE id = $1`, a.id).Scan(&sealed, &level, &amr); err != nil {
 		return err
 	}
 	var attributes map[string]string
@@ -83,13 +88,25 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 		return err
 	}
 	if err := pgx.BeginFunc(r.Context(), i.DB(), func(tx pgx.Tx) error {
-		if before != nil {
-			if _, err := tx.Exec(r.Context(), `DELETE FROM sessions WHERE hash = $1`, before.hash); err != nil {
+		var id string
+		err := pgx.ErrNoRows
+		if before != nil && before.person == a.person {
+			// The same person again: the services they are signed in at stay in it.
+			err = tx.QueryRow(r.Context(), `UPDATE sessions SET hash = $2, attributes = $3, authenticated_at = $4, expires_at = $5, level = $6, amr = $7 WHERE hash = $1 RETURNING id::text`,
+				before.hash, hash, sealed, a.at, a.at.Add(sessionLife), level, amr).Scan(&id)
+		} else if before != nil {
+			if err := i.endSessions(r.Context(), tx, "", `s.hash = $1`, before.hash); err != nil {
 				return err
 			}
 		}
-		_, err := tx.Exec(r.Context(), `INSERT INTO sessions (hash, person_id, attributes, authenticated_at, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-			hash, a.person, sealed, a.at, a.at.Add(sessionLife))
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = tx.QueryRow(r.Context(), `INSERT INTO sessions (hash, person_id, attributes, authenticated_at, expires_at, level, amr) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text`,
+				hash, a.person, sealed, a.at, a.at.Add(sessionLife), level, amr).Scan(&id)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(r.Context(), `UPDATE attempts SET session_id = $2 WHERE id = $1`, a.id, id)
 		return err
 	}); err != nil {
 		return err
@@ -98,10 +115,11 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 	return nil
 }
 
-// forgetBrowser ends a session.
-func (i *identity) forgetBrowser(w http.ResponseWriter, r *http.Request, s *session) error {
+// forgetBrowser ends a session, here and at the services it was used at; by is
+// the client that has signed the person out itself, if one has.
+func (i *identity) forgetBrowser(w http.ResponseWriter, r *http.Request, s *session, by string) error {
 	if s != nil {
-		if _, err := i.DB().Exec(r.Context(), `DELETE FROM sessions WHERE hash = $1`, s.hash); err != nil {
+		if err := pgx.BeginFunc(r.Context(), i.DB(), func(tx pgx.Tx) error { return i.endSessions(r.Context(), tx, by, `s.hash = $1`, s.hash) }); err != nil {
 			return err
 		}
 	}
@@ -134,8 +152,8 @@ func (i *identity) adopt(ctx context.Context, t *transaction, s *session) (*atte
 		if err := i.relate(ctx, tx, s.person, t.client.owner, t.client.party); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at) VALUES ($1, $2, 'approved', $3, $4, $5, $6)`,
-			id, t.hash, s.person, sealed, s.at, time.Now().Add(attemptLife))
+		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at, level, amr, session_id) VALUES ($1, $2, 'approved', $3, $4, $5, $6, $7, $8, $9)`,
+			id, t.hash, s.person, sealed, s.at, time.Now().Add(attemptLife), s.level, s.amr, s.id)
 		return err
 	}); err != nil {
 		return nil, err
@@ -195,10 +213,7 @@ func (i *identity) leaving(r *http.Request) (c *client, sub, to string, err erro
 	if want == nil || want.Host == "" || want.User != nil {
 		return c, sub, "", nil
 	}
-	if slices.ContainsFunc(c.redirects, func(u string) bool {
-		own, err := url.Parse(u)
-		return err == nil && own.Scheme == want.Scheme && own.Host == want.Host
-	}) {
+	if onSiteOf(want.String(), c.redirects) {
 		to = back(want.String(), url.Values{"state": {r.FormValue("state")}})
 	}
 	return c, sub, to, nil
@@ -221,11 +236,21 @@ func (i *identity) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	// The session's cookie does not come with a form of another site.
 	pressed := r.Method == http.MethodPost && r.PostFormValue("leave") != ""
-	if s != nil && !pressed && (c == nil || sub == "" || sub != i.subject(s.person, c.owner, c.party)) {
-		i.render(w, r, http.StatusOK, view{Leaving: true, Query: r.Form, Back: to})
+	shown := s != nil && c != nil && sub != "" && sub == i.subject(s.person, c.owner, c.party)
+	if s != nil && !pressed && !shown {
+		stay, err := i.staying(r.Context(), s)
+		if err != nil {
+			blocksdk.Broken(w, r, err)
+			return
+		}
+		i.render(w, r, http.StatusOK, view{Leaving: true, Query: r.Form, Back: to, Stay: stay})
 		return
 	}
-	if err := i.forgetBrowser(w, r, s); err != nil {
+	by := ""
+	if shown {
+		by = c.id
+	}
+	if err := i.forgetBrowser(w, r, s, by); err != nil {
 		blocksdk.Broken(w, r, err)
 		return
 	}

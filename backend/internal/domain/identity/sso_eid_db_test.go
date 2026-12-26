@@ -105,6 +105,48 @@ func TestASessionIsAsOldAsTheSignInAtTheProvider(t *testing.T) {
 	}
 }
 
+func TestSigningOutAtTheProviderEndsTheSessionHere(t *testing.T) {
+	_, _, pool := ssoModeServer(t, settings.AccessPublic)
+	ctx := context.Background()
+	sessions := auth.NewSessionStore(pool, 0)
+	h := auth.New(auth.Deps{DB: pool, Sessions: sessions})
+	var user string
+	stamp := fmt.Sprint(time.Now().UnixNano())
+	if err := pool.QueryRow(ctx, `INSERT INTO registry.users (email, password_hash, name) VALUES ($1, 'x', 'Citizen') RETURNING id::text`,
+		"out-"+stamp+"@example.org").Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM registry.users WHERE id = $1::uuid`, user) })
+	open := func(at string) string {
+		token, _, err := sessions.Create(ctx, user, "", auth.MethodSSOWithEID, "", "127.0.0.1")
+		if err == nil && at != "" {
+			err = h.OpenedAtProvider(ctx, token, at)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	ended, other, local := open("s-"+stamp), open("t-"+stamp), open("")
+	for want, sid := range map[int64]string{1: "s-" + stamp, 0: ""} {
+		if n, err := h.EndProviderSession(ctx, sid); err != nil || n != want {
+			t.Errorf("%q ended %d sessions, want %d (%v)", sid, n, want, err)
+		}
+	}
+	for token, live := range map[string]bool{ended: false, other: true, local: true} {
+		if _, err := sessions.Resolve(ctx, token); (err == nil) != live {
+			t.Errorf("a session is live: %v, want %v (%v)", err == nil, live, err)
+		}
+	}
+	// What is no word of the provider's ends nothing.
+	server := federatedServer(t)
+	rec := httptest.NewRecorder()
+	server.HandleSSOBackchannelLogout(rec, httptest.NewRequest("POST", "/", nil))
+	if rec.Code != 400 {
+		t.Errorf("an empty request answered %d", rec.Code)
+	}
+}
+
 func TestAStepThatWantsTheSignInAgainAsksTheProviderForIt(t *testing.T) {
 	provider := httptest.NewServer(nil)
 	defer provider.Close()

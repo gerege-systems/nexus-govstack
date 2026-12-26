@@ -17,6 +17,8 @@ type provider interface {
 	// acr is how strongly its answer identifies a person, as one of GovStack's
 	// authentication context classes.
 	acr() string
+	// amr is what the person proved it with, for the services.
+	amr() []string
 	// factors are the ways to prove it that link-transaction lists.
 	factors() [][]authFactor
 	// claims are the attributes it can say.
@@ -134,6 +136,7 @@ var testPeople = map[string]evidence{
 }
 
 func (testProvider) acr() string             { return "idbb:acr:static-code" }
+func (testProvider) amr() []string           { return []string{"pin"} }
 func (testProvider) factors() [][]authFactor { return [][]authFactor{{{Type: "PIN"}}} }
 func (testProvider) claims() []string {
 	return slices.DeleteFunc(slices.Clone(knownClaims), func(c string) bool { return c == claimNumber })

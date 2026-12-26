@@ -92,6 +92,11 @@ func (i *identity) setStatus(w http.ResponseWriter, r *http.Request, c blocksdk.
 			if err != nil || tag.RowsAffected() == 0 {
 				return err // it is so already
 			}
+			if event == eventDisabled {
+				if err := i.endSessions(r.Context(), tx, "", `s.person_id = $1`, person); err != nil {
+					return err
+				}
+			}
 			if err := i.note(r.Context(), tx, person, c.Actor(), event, map[string]any{"evidence": strings.TrimSpace(body.Evidence)}); err != nil {
 				return err
 			}

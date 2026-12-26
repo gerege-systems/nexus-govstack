@@ -273,6 +273,9 @@ jobs:
           nohup "$RUNNER_TEMP/workflow" > "$RUNNER_TEMP/workflow.log" 2>&1 &
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3334/ready
           node conformance/workflow.mjs
+          # Something on a hosted runner may already hold it: say what, and stop it.
+          sudo ss -Hltnp 'sport = :443'
+          sudo fuser -k 443/tcp || true
           sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=443
           node conformance/run.mjs workflow
           pkill -x workflow
