@@ -116,6 +116,18 @@ then nobody signs in anywhere as them, and no system is told anything about them
 A sign-in from a browser that is new for the person is written to their mailbox, `<Gerege ID>@IDENTITY_MAIL_DOMAIN`.
 The page keeps what the browser calls itself, and no address of it.
 
+Within ten minutes of a sign-in with the e-ID they can add other ways to sign in, and are written to about it:
+
+| Way | Level | At a service |
+| --- | --- | --- |
+| e-ID | `high` | Every one |
+| Passkey | `substantial` | Registered with `substantial` or `low` in `authContextRefs`, and asking for it in `acr_values` |
+| Registration number and the code of an authenticator application | `low` | Registered with `low`, and asking for it |
+
+Until the last of them is removed the block keeps, encrypted, what the provider said of the person: such a sign-in asks the provider nothing.
+It works for 90 days after the last sign-in with the e-ID, so a revoked e-ID is noticed no later. Twenty wrong codes in a row
+stop the authenticator until the next one.
+
 ## Is it true
 
 ```sh

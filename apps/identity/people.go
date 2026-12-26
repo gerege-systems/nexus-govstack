@@ -86,11 +86,15 @@ func (i *identity) remember(ctx context.Context, tx pgx.Tx, who *evidence, syste
 		return "", false, err
 	}
 	print := i.print("national", who.id)
+	var register []byte // by which the person may name themselves too
+	if who.register != "" {
+		register = i.print("national", who.register)
+	}
 	if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&person); err != nil {
 		return "", false, err
 	}
-	tag, err := tx.Exec(ctx, `INSERT INTO people (id, national_print, national_sealed, seen) VALUES ($1, $2, $3, $4) ON CONFLICT (national_print) DO NOTHING`,
-		person, print, i.Seal([]byte(who.id), "person:"+person), now)
+	tag, err := tx.Exec(ctx, `INSERT INTO people (id, national_print, national_sealed, seen, register_print) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (national_print) DO NOTHING`,
+		person, print, i.Seal([]byte(who.id), "person:"+person), now, register)
 	if err != nil {
 		return "", false, err
 	}
@@ -110,6 +114,9 @@ func (i *identity) remember(ctx context.Context, tx pgx.Tx, who *evidence, syste
 		return "", false, nil
 	}
 	if err := i.relate(ctx, tx, person, system, relyingParty); err != nil {
+		return "", false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE people SET register_print = $2 WHERE id = $1 AND $2::bytea IS NOT NULL AND register_print IS DISTINCT FROM $2`, person, register); err != nil {
 		return "", false, err
 	}
 	var changed []string

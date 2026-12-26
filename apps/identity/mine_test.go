@@ -38,13 +38,6 @@ func (j *jar) press(path string, form url.Values) {
 	}
 }
 
-func (w *world) run(query string) {
-	w.t.Helper()
-	if _, err := w.i.DB().Exec(context.Background(), query); err != nil {
-		w.t.Fatal(err)
-	}
-}
-
 func (w *world) one(query string) (s string) {
 	w.t.Helper()
 	if err := w.i.DB().QueryRow(context.Background(), query).Scan(&s); err != nil {
@@ -177,11 +170,11 @@ func TestClosedAccessIsClosedUntilItsPersonOpensIt(t *testing.T) {
 		t.Errorf("a system that asks about them hears %s", s)
 	}
 	// A weaker sign-in does not open it.
-	w.run(`UPDATE sessions SET level = 'substantial'`)
+	w.exec(`UPDATE sessions SET level = 'substantial'`)
 	if to := j.send("POST", "/me/open", url.Values{}, nil).Header().Get("Location"); to != "/me/sign-in?again=1" {
 		t.Errorf("sent to %s", to)
 	}
-	w.run(`UPDATE sessions SET level = 'high'`)
+	w.exec(`UPDATE sessions SET level = 'high'`)
 	if !strings.Contains(j.send("GET", "/me", nil, nil).Body.String(), texts["mn"]["closedNow"]) {
 		t.Error("the page does not say that it is closed")
 	}
@@ -219,7 +212,7 @@ func TestAPersonIsWrittenToAboutANewBrowser(t *testing.T) {
 	}
 	send()
 	status = 202
-	w.run(`UPDATE notices SET next_at = now()`)
+	w.exec(`UPDATE notices SET next_at = now()`)
 	send()
 	send()
 	if len(got) != 2 || got[0] != got[1] {

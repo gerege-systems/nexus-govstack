@@ -34,6 +34,7 @@ type mine struct {
 	Browsers []myBrowser
 	Services []myService
 	History  []myLine
+	Ways     *myWays
 }
 
 type myBrowser struct {
@@ -61,7 +62,10 @@ func (i *identity) mePage(w http.ResponseWriter, r *http.Request) {
 	}
 	m := &mine{}
 	if s != nil {
-		if m, err = i.mineOf(r.Context(), s, texts[languageOf(r)]); err != nil {
+		if m, err = i.mineOf(r.Context(), s, texts[languageOf(r)]); err == nil {
+			m.Ways, err = i.waysOf(r, s)
+		}
+		if err != nil {
 			blocksdk.Broken(w, r, err)
 			return
 		}
@@ -139,7 +143,7 @@ const (
 	didOpen     = "access.opened"
 )
 
-var shownActions = []string{didBegin, didEnd, didWithdraw, didClose, didOpen, "identity.consented", "identity.verified", "number.given", "history.read", eventDisabled, eventEnabled}
+var shownActions = []string{didBegin, didEnd, didAddWay, didRemoveWay, didWithdraw, didClose, didOpen, "identity.consented", "identity.verified", "number.given", "history.read", eventDisabled, eventEnabled}
 
 // meSignIn signs a person in to their own page. With again they prove it with
 // the strongest way, now.
@@ -170,13 +174,25 @@ func (i *identity) meSignIn(w http.ResponseWriter, r *http.Request) {
 	i.signInPage(w, r, t, id, false)
 }
 
+// ownPage refuses what another site asks for.
+func ownPage(w http.ResponseWriter, r *http.Request) bool {
+	if from := r.Header.Get("Sec-Fetch-Site"); from != "" && from != "same-origin" {
+		blocksdk.Fail(w, http.StatusForbidden, "OTHER_SITE", "only the page itself may ask for this")
+		return false
+	}
+	return true
+}
+
 // forMe runs what a person does on their own page. The session's cookie does not
 // come with a form of another site; the header is one more look at the same.
 func (i *identity) forMe(do func(w http.ResponseWriter, r *http.Request, tx pgx.Tx, s *session) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-		if from := r.Header.Get("Sec-Fetch-Site"); from != "" && from != "same-origin" {
-			blocksdk.Fail(w, http.StatusForbidden, "OTHER_SITE", "only the page itself may ask for this")
+		if !ownPage(w, r) {
+			return
+		}
+		if err := r.ParseForm(); err != nil {
+			blocksdk.Fail(w, http.StatusBadRequest, "INVALID", "the form cannot be read")
 			return
 		}
 		s, err := i.sessionOf(r)

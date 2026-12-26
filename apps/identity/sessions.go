@@ -109,6 +109,11 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 		if _, err = tx.Exec(r.Context(), `UPDATE attempts SET session_id = $2 WHERE id = $1`, a.id, id); err != nil {
 			return err
 		}
+		if level == levelHigh {
+			if err := i.prove(r.Context(), tx, a.person, attributes, a.at); err != nil {
+				return err
+			}
+		}
 		if err := i.note(r.Context(), tx, a.person, "person", didBegin, map[string]any{"browser": name}); err != nil {
 			return err
 		}
@@ -157,7 +162,7 @@ func (i *identity) adopt(ctx context.Context, t *transaction, s *session) (*atte
 		if err := i.relate(ctx, tx, s.person, t.client.owner, t.client.party); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at, level, amr, session_id) VALUES ($1, $2, 'approved', $3, $4, $5, $6, $7, $8, $9)`,
+		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at, level, amr, session_id) VALUES ($1, $2, 'approved', $3, $4, $5, $6, $7, $8, nullif($9, '')::uuid)`,
 			id, t.hash, s.person, sealed, s.at, time.Now().Add(attemptLife), s.level, s.amr, s.id)
 		return err
 	}); err != nil {

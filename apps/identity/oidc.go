@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/govstack-mn/nexus-govstack/backend/pkg/blocksdk"
 	"github.com/jackc/pgx/v5"
-	"rsc.io/qr"
 )
 
 const (
@@ -277,6 +275,7 @@ type view struct {
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
+	Passkey, Code             bool // ways that will do for this service
 	Lang, Switch, Here        string
 	T                         map[string]string
 }
@@ -457,13 +456,11 @@ func (i *identity) notStarted(w http.ResponseWriter, r *http.Request, err error)
 
 func (i *identity) answerPage(w http.ResponseWriter, r *http.Request, s pageStatus, link string) {
 	if link != "" {
-		code, err := qr.Encode(link, qr.M)
-		if err != nil {
+		var err error
+		if s.QR, err = pictureOf(link); err != nil {
 			blocksdk.Broken(w, r, err)
 			return
 		}
-		code.Scale = 6
-		s.QR = "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
 	}
 	i.answerStatus(w, s)
 }
@@ -559,7 +556,7 @@ func (i *identity) continuePage(w http.ResponseWriter, r *http.Request) {
 func (i *identity) signInPage(w http.ResponseWriter, r *http.Request, t *transaction, id string, known bool) {
 	host, _ := url.Parse(t.redirect) // checked when the client was registered
 	i.render(w, r, http.StatusOK, view{Known: known, Transaction: id, Client: t.client.name, Host: host.Host, Site: host.Scheme + "://" + host.Host + "/", Essential: t.essential, Voluntary: t.voluntary,
-		Wallet: i.walletLink != "", Signs: slices.Contains(t.scopes, scopeSign), Registers: slices.Contains(t.scopes, scopeRegisters)})
+		Passkey: enough(levelSubstantial, t.level), Code: enough(levelLow, t.level), Wallet: i.walletLink != "", Signs: slices.Contains(t.scopes, scopeSign), Registers: slices.Contains(t.scopes, scopeRegisters)})
 }
 
 // continuedElsewhere reports whether the application has come back to a tab of its own.

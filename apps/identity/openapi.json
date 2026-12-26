@@ -1650,6 +1650,149 @@
         }
       }
     },
+    "/me/passkey": {
+      "post": {
+        "summary": "Add a passkey",
+        "tags": [
+          "me"
+        ],
+        "description": "For the page, within ten minutes of a sign-in with the e-ID. The same two steps as /authorize/passkey.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "credential": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the device is to sign, as WebAuthn's JSON"
+          },
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          }
+        }
+      }
+    },
+    "/me/passkey/remove": {
+      "post": {
+        "summary": "Remove a passkey",
+        "tags": [
+          "me"
+        ],
+        "description": "The person is told in their mailbox.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "passkey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
+    "/me/authenticator": {
+      "post": {
+        "summary": "Link an authenticator application",
+        "tags": [
+          "me"
+        ],
+        "description": "Within ten minutes of a sign-in with the e-ID. Without a code it makes a key, which /me then shows; with the application's code it is linked.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
+    "/me/authenticator/remove": {
+      "post": {
+        "summary": "Remove the authenticator application",
+        "tags": [
+          "me"
+        ],
+        "description": "The person is told in their mailbox.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
     "/authorize/consent": {
       "post": {
         "summary": "Agree or refuse",
@@ -1750,6 +1893,95 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/authorize/passkey": {
+      "post": {
+        "summary": "Sign in with a passkey",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page. Without a credential it says what the device is to sign, and then takes the answer once. Only for a transaction that takes the level substantial.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the device is to sign, as WebAuthn's JSON"
+          },
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          }
+        }
+      }
+    },
+    "/authorize/code": {
+      "post": {
+        "summary": "Sign in with an authenticator application's code",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page. Only for a transaction that takes the level low. A number that is nobody's is answered like a wrong code, and wrong codes count as asks of the number do.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId",
+                  "individualId",
+                  "code"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "individualId": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          },
+          "429": {
+            "description": "Too many wrong codes"
           }
         }
       }

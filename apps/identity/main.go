@@ -115,12 +115,18 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r.Post("/authorize/return", i.returnOnPage)
 	r.Post("/authorize/status", i.statusOnPage)
 	r.Post("/authorize/consent", i.consentOnPage)
+	r.Post("/authorize/passkey", i.passkeyOnPage)
+	r.Post("/authorize/code", i.codeOnPage)
 	r.Get("/me", i.mePage)
 	r.Get("/me/sign-in", i.meSignIn)
 	r.Post("/me/end", i.forMe(i.meEnd))
 	r.Post("/me/withdraw", i.forMe(i.meWithdraw))
 	r.Post("/me/close", i.forMe(i.meClose))
 	r.Post("/me/open", i.forMe(i.meOpen))
+	r.Post("/me/passkey", i.mePasskey)
+	r.Post("/me/passkey/remove", i.forMe(i.meRemovePasskey))
+	r.Post("/me/authenticator", i.forMe(i.meAuthenticator))
+	r.Post("/me/authenticator/remove", i.forMe(i.meRemoveAuthenticator))
 	r.Post("/oauth/token", i.token)
 	r.Get("/oidc/userinfo", i.userinfo)
 	r.Get("/oidc/logout", i.logout)
@@ -175,6 +181,7 @@ func (i *identity) clean(ctx context.Context) error {
 		`DELETE FROM transactions WHERE expires_at < now() - interval '10 minutes'`,
 		`DELETE FROM attempts WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM signing_keys WHERE expires_at < now()`,
+		`DELETE FROM authenticators WHERE confirmed_at IS NULL AND created_at < now() - interval '1 hour'`,
 		`DELETE FROM browsers WHERE seen_at < now() - interval '400 days'`,
 	} {
 		if _, err := i.DB().Exec(ctx, q); err != nil {

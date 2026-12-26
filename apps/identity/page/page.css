@@ -316,6 +316,53 @@ small {
   margin-top: 1.25rem;
 }
 
+/* Other ways to sign in, and what is typed for them. */
+.do button.way:not([class^='eidw']) {
+  margin-top: 0.75rem;
+}
+#ways details {
+  margin-top: 0.75rem;
+}
+.fields {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.fields label {
+  font-weight: 600;
+}
+.fields input {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 0.75rem;
+}
+.also img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  background: #fff;
+  border-radius: 0.75rem;
+  image-rendering: pixelated;
+}
+.also code {
+  overflow-wrap: anywhere;
+}
+.do a.button.quiet {
+  color: var(--link);
+  background: transparent;
+}
+.do a.button.quiet:hover {
+  background: var(--tint);
+}
+
 /* The person's own page. */
 .mine .do {
   max-width: 36rem;
