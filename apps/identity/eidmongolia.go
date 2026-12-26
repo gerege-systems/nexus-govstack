@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,7 +86,7 @@ func newEIDMongolia(config eid.Config, check eid.RevocationChecker, mode eid.Rev
 func (*eidMongolia) acr() string             { return "idbb:acr:linked-wallet-static-code" }
 func (*eidMongolia) factors() [][]authFactor { return [][]authFactor{{{Type: "Wallet"}}} }
 func (*eidMongolia) claims() []string {
-	return []string{"name", "given_name", "family_name", "gender", "birthdate"}
+	return []string{"name", "given_name", "family_name", "gender", "birthdate", claimGerege}
 }
 func (*eidMongolia) knows(id string) bool {
 	return civilNumber.MatchString(id) || registerNumber.MatchString(id)
@@ -258,6 +259,9 @@ func (e *eidMongolia) check(ctx context.Context, r *eid.SessionResult, sent *eid
 	names("", p.FirstName, p.LastName)
 	names("#en", p.FirstNameEn, p.LastNameEn)
 	set("birthdate", p.BirthDate)
+	if p.GeID > 0 {
+		set(claimGerege, strconv.FormatInt(p.GeID, 10))
+	}
 	set("gender", map[string]string{"M": "male", "F": "female", "X": "other"}[p.Gender])
 	return who, nil
 }

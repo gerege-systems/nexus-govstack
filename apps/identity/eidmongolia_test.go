@@ -67,7 +67,7 @@ func newFakeEID(t *testing.T) *fakeEID {
 	t.Helper()
 	rootKey, _ := rsa.GenerateKey(rand.Reader, 2048)
 	f := &fakeEID{flow: "Notification", end: "OK", status: 200, person: map[string]any{"firstName": "Болд", "lastName": "Дорж",
-		"firstNameEn": "Bold", "lastNameEn": "Dorj", "civilId": civil, "birthDate": "1990-01-11", "gender": "M"}}
+		"firstNameEn": "Bold", "lastNameEn": "Dorj", "civilId": civil, "birthDate": "1990-01-11", "gender": "M", "geID": 42}}
 	f.key, _ = rsa.GenerateKey(rand.Reader, 2048)
 	f.root = certificate(t, pkix.Name{CommonName: "Test root"}, nil, &rootKey.PublicKey, rootKey)
 	f.cert = certificate(t, pkix.Name{CommonName: "Bold", SerialNumber: personPrefix + civil}, f.root, &f.key.PublicKey, rootKey)
@@ -212,7 +212,7 @@ func TestAnApprovalOnThePhoneIsWhoThePersonIs(t *testing.T) {
 	if err != nil || got != approved || who.id != civil {
 		t.Fatalf("%v %+v %v", got, who, err)
 	}
-	for claim, want := range map[string]string{"name": "Дорж Болд", "name#en": "Dorj Bold", "given_name": "Болд", "birthdate": "1990-01-11", "gender": "male"} {
+	for claim, want := range map[string]string{"name": "Дорж Болд", "name#en": "Dorj Bold", "given_name": "Болд", "birthdate": "1990-01-11", "gender": "male", claimGerege: "42"} {
 		if who.attributes[claim] != want {
 			t.Errorf("%s is %q", claim, who.attributes[claim])
 		}
@@ -275,7 +275,7 @@ func TestWhatIsSaidOfSomebodyElseIsNotTaken(t *testing.T) {
 	f.person["civilId"] = "100000000099"
 	e := f.provider(t, eid.RevocationGood, nil)
 	b, _ := e.ask(context.Background(), civil, "x")
-	if got, who, err := e.result(context.Background(), b.state); err != nil || got != approved || who.id != civil || who.attributes["birthdate"] != "" {
+	if got, who, err := e.result(context.Background(), b.state); err != nil || got != approved || who.id != civil || who.attributes["birthdate"] != "" || who.attributes[claimGerege] != "" {
 		t.Errorf("%v %+v %v", got, who, err)
 	}
 }

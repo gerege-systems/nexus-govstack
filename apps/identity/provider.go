@@ -127,7 +127,7 @@ type testProvider struct{}
 
 var testPeople = map[string]evidence{
 	"05a5eecd-8b70-480d-9662-b2e63e4bafdb": {attributes: map[string]string{
-		"name": "Сорил Иргэн", "given_name": "Иргэн", "family_name": "Сорил", "gender": "female", "birthdate": "1990-05-17",
+		"name": "Сорил Иргэн", "given_name": "Иргэн", "family_name": "Сорил", "gender": "female", "birthdate": "1990-05-17", claimGerege: "1000000017",
 		"name#en": "Soril Irgen", "given_name#en": "Irgen", "family_name#en": "Soril"}},
 	"100000000001": {attributes: map[string]string{
 		"name": "Жишээ Хүүхэд", "given_name": "Хүүхэд", "family_name": "Жишээ", "gender": "male", "birthdate": "2015-01-02"}},

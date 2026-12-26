@@ -7,6 +7,8 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- The Identity block gives `gerege_id`, the Gerege ID that e-ID Mongolia says, to a service registered with a key that has
+  `identity.introspect`, when the person agrees. One migration: open sign-ins end, and people use their phone once more.
 - The Identity block is a single sign-on now: a browser in which somebody has signed in by phone is not asked again
   by the next service for eight hours, and `/oidc/logout` ends that. Software such as GitLab and Nextcloud connects
   with a `clientSecret`. One migration.
