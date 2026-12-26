@@ -280,10 +280,16 @@ main > button.danger {
     display: none;
   }
 }
+/* Where the words reach the drawing, it stands under them: white on its yellow cannot be read. */
+@media (max-width: 70rem) {
+  .band {
+    padding-bottom: 3.5rem;
+    background-size: auto 5.25rem;
+  }
+}
 @media (max-width: 40rem) {
   .band {
-    padding-block: 1.75rem;
-    background-size: auto 55%;
+    padding-top: 1.75rem;
   }
   .band h1 {
     font-size: 1.75rem;
