@@ -1439,6 +1439,217 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "summary": "A person's own page",
+        "tags": [
+          "me"
+        ],
+        "description": "Where they are signed in, what they agreed to and what happened, for the person whose browser it is. For another browser it has a button to sign in. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/me/sign-in": {
+      "get": {
+        "summary": "Sign in to one's own page",
+        "tags": [
+          "me"
+        ],
+        "description": "The sign-in page, without a service.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "again",
+            "in": "query",
+            "required": false,
+            "description": "Ask for the e-ID also when somebody is signed in",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "303": {
+            "description": "Somebody is signed in: /me"
+          }
+        }
+      }
+    },
+    "/me/end": {
+      "post": {
+        "summary": "Sign out one of one's browsers",
+        "tags": [
+          "me"
+        ],
+        "description": "The services that the browser was signed in at are told, as at /oidc/logout.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "session"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "description": "From the page, or all"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/withdraw": {
+      "post": {
+        "summary": "Take back what one agreed to give a service",
+        "tags": [
+          "me"
+        ],
+        "description": "The service is told that the person signed out, and they are asked again the next time.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "client"
+                ],
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/close": {
+      "post": {
+        "summary": "Close one's access",
+        "tags": [
+          "me"
+        ],
+        "description": "Nobody signs in as this person, and nobody is told whether something is true of them, until they open it.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/open": {
+      "post": {
+        "summary": "Open one's access again",
+        "tags": [
+          "me"
+        ],
+        "description": "For somebody signed in at the level high. Others are asked for their e-ID first.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
     "/authorize/consent": {
       "post": {
         "summary": "Agree or refuse",
@@ -1687,7 +1898,7 @@
         "tags": [
           "oidc"
         ],
-        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers; what the person has open at other services stays open there. No key is needed.",
+        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers, and tells the services with a backchannelLogoutUri; the others stay open. No key is needed.",
         "security": [],
         "parameters": [
           {
@@ -1742,7 +1953,7 @@
         "tags": [
           "oidc"
         ],
-        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers; what the person has open at other services stays open there. No key is needed.",
+        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers, and tells the services with a backchannelLogoutUri; the others stay open. No key is needed.",
         "security": [],
         "requestBody": {
           "required": true,

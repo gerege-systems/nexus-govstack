@@ -33,6 +33,7 @@ or `development`.
 | `EID_BASE_URL` | Another address of eidmongolia.mn, for its test environment |
 | `EID_REVOCATION` | `hard-fail` (the default) approves nobody while `ocsp.eidmongolia.mn` gives no answer, `soft-fail` does |
 | `IDENTITY_WALLET_LINK` | What a QR code for another wallet starts with. Without it the page offers no other wallet |
+| `IDENTITY_MESSAGING_URL`, `IDENTITY_MESSAGING_KEY`, `IDENTITY_MAIL_DOMAIN` | The [Messaging block](../messaging/README.en.md), a key of it with `messages.send`, and the domain where people have a mailbox by their Gerege ID. Without the three nobody is written to |
 
 | Permission | What for |
 | --- | --- |
@@ -106,6 +107,14 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With
 eidmongolia.mn its one challenge is `WLA`: the person is asked by the e-ID application, and a PIN
 that a wallet sends is not taken.
+
+## A person's own page
+
+At `/me` a person signs in to the block itself. They see the browsers they are signed in in and sign out of them, see
+what they agreed to give which service and take it back, and read the last lines of their history. They can close their access:
+then nobody signs in anywhere as them, and no system is told anything about them, until they sign in to this page with their e-ID and open it.
+A sign-in from a browser that is new for the person is written to their mailbox, `<Gerege ID>@IDENTITY_MAIL_DOMAIN`.
+The page keeps what the browser calls itself, and no address of it.
 
 ## Is it true
 

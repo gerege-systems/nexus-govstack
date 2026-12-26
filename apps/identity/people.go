@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -134,6 +135,9 @@ func (i *identity) remember(ctx context.Context, tx pgx.Tx, who *evidence, syste
 
 // relate keeps that a system knows a person.
 func (i *identity) relate(ctx context.Context, tx pgx.Tx, person, system, relyingParty string) error {
+	if system == uuid.Nil.String() {
+		return nil // the block itself
+	}
 	_, err := tx.Exec(ctx, `INSERT INTO relations (person_id, system_id, relying_party) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
 		person, system, relyingParty)
 	return err
@@ -257,3 +261,11 @@ func subset(some, all []string) bool {
 }
 
 func scopes() []string { return slices.Sorted(maps.Keys(scopeClaims)) }
+
+// ignoreNone is err, or nil for no rows.
+func ignoreNone(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	return err
+}

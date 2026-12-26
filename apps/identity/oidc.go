@@ -169,6 +169,21 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 	if s != nil && (!enough(s.level, level) || slices.Contains(prompt, "login") || slices.Contains(prompt, "select_account") || !s.recent(q.Get("max_age"))) {
 		s = nil
 	}
+	if s != nil {
+		// Somebody who has closed their access has to open it first.
+		shut, err := i.closed(r.Context(), i.DB(), s.person)
+		switch {
+		case err != nil:
+			blocksdk.Broken(w, r, err)
+			return
+		case shut && quiet:
+			fail("access_denied", "the person has closed their access")
+			return
+		case shut:
+			http.Redirect(w, r, "/me", http.StatusSeeOther)
+			return
+		}
+	}
 	if s == nil && quiet {
 		fail("login_required", "nobody is signed in in this browser")
 		return
@@ -184,8 +199,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 		locales = locales[:5]
 	}
 
-	id, browser := secret(), secret()
-	t := &transaction{hash: hashed(id), client: c, redirect: redirect, state: q.Get("state"), nonce: q.Get("nonce"), scopes: asked,
+	t := &transaction{client: c, redirect: redirect, state: q.Get("state"), nonce: q.Get("nonce"), scopes: asked,
 		essential: essential, voluntary: voluntary, askConsent: slices.Contains(prompt, "consent"), level: level, byLevel: byLevel}
 	var agreed []string
 	var before bool
@@ -199,9 +213,8 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := i.DB().Exec(r.Context(), `INSERT INTO transactions (hash, browser_hash, client_id, redirect_uri, state, nonce, scopes, essential, voluntary, locales, code_challenge, expires_at, ask_consent, level, by_level)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, t.hash, hashed(browser), c.id, redirect, q.Get("state"), q.Get("nonce"),
-		asked, essential, voluntary, append([]string{}, locales...), challenge, time.Now().Add(transactionLife), t.askConsent, level, byLevel); err != nil {
+	id, err := i.openTransaction(w, r, t, locales, challenge)
+	if err != nil {
 		blocksdk.Broken(w, r, err)
 		return
 	}
@@ -220,9 +233,22 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieOf(hashed(id)), Value: browser, Path: "/authorize", MaxAge: int(transactionLife / time.Second),
-		HttpOnly: true, Secure: i.secure(), SameSite: http.SameSiteStrictMode})
 	i.signInPage(w, r, t, id, s != nil)
+}
+
+// openTransaction keeps a visit, and ties it to this browser. It gives the
+// page's id for it, which is a secret.
+func (i *identity) openTransaction(w http.ResponseWriter, r *http.Request, t *transaction, locales []string, challenge string) (string, error) {
+	id, browser := secret(), secret()
+	t.hash = hashed(id)
+	if _, err := i.DB().Exec(r.Context(), `INSERT INTO transactions (hash, browser_hash, client_id, redirect_uri, state, nonce, scopes, essential, voluntary, locales, code_challenge, expires_at, ask_consent, level, by_level)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, t.hash, hashed(browser), t.client.id, t.redirect, t.state, t.nonce,
+		t.scopes, t.essential, t.voluntary, append([]string{}, locales...), challenge, time.Now().Add(transactionLife), t.askConsent, t.level, t.byLevel); err != nil {
+		return "", err
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieOf(t.hash), Value: browser, Path: "/authorize", MaxAge: int(transactionLife / time.Second),
+		HttpOnly: true, Secure: i.secure(), SameSite: http.SameSiteStrictMode})
+	return id, nil
 }
 
 // claims are what clients can get: what the provider says, and its number.
@@ -247,6 +273,7 @@ type view struct {
 	Back, Other               string
 	Site                      string // of the service, to go back to
 	Stay                      string // services that signing out here does not sign out of
+	Mine                      *mine  // the person's own page
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
@@ -254,16 +281,10 @@ type view struct {
 	T                         map[string]string
 }
 
-var pageTemplate = template.Must(template.ParseFS(page, "page/authorize.html"))
+var pageTemplate = template.Must(template.ParseFS(page, "page/authorize.html", "page/mine.html"))
 
 func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v view) {
-	v.Lang = "mn"
-	for _, tag := range strings.Fields(r.URL.Query().Get("ui_locales")) {
-		if language, _, _ := strings.Cut(strings.ToLower(tag), "-"); texts[language] != nil {
-			v.Lang = language
-			break
-		}
-	}
+	v.Lang = languageOf(r)
 	v.T = texts[v.Lang]
 	// The same address in the other language, which begins a new sign-in.
 	q := r.URL.Query()
@@ -279,7 +300,7 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	action := "'none'"
-	if v.Leaving || v.Front && v.Known {
+	if v.Leaving || v.Known && (v.Front || v.Mine != nil) {
 		action = "'self'"
 		// Browsers hold the redirect after a form to this too.
 		if to, err := url.Parse(v.Back); err == nil && to.Host != "" {
@@ -289,6 +310,16 @@ func (i *identity) render(w http.ResponseWriter, r *http.Request, status int, v 
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action "+action)
 	w.WriteHeader(status)
 	_ = pageTemplate.Execute(w, v) // the browser went away
+}
+
+// languageOf is the page's, by OpenID Connect's parameter for it.
+func languageOf(r *http.Request) string {
+	for _, tag := range strings.Fields(r.URL.Query().Get("ui_locales")) {
+		if language, _, _ := strings.Cut(strings.ToLower(tag), "-"); texts[language] != nil {
+			return language
+		}
+	}
+	return "mn"
 }
 
 // local reports whether a block is at its developer's own computer.
@@ -583,6 +614,19 @@ func (i *identity) statusOnPage(w http.ResponseWriter, r *http.Request) {
 	if err == nil && a != nil {
 		a, err = i.follow(r.Context(), a)
 	}
+	// Somebody who has closed their access gets to their own page, and no further.
+	if err == nil && a != nil && a.status == "approved" && !t.client.mine() {
+		var shut bool
+		if shut, err = i.closed(r.Context(), i.DB(), a.person); err == nil && shut {
+			if err = i.begin(w, r, a); err == nil {
+				err = i.decline(r.Context(), t)
+			}
+			if err == nil {
+				i.answerStatus(w, pageStatus{Status: "done", Goto: i.myPage()})
+				return
+			}
+		}
+	}
 	// Somebody who agreed to the same before is not asked again.
 	if err == nil && a != nil && a.status == "approved" {
 		var wallet, agreed bool
@@ -727,6 +771,17 @@ func (i *identity) complete(ctx context.Context, t *transaction, a *attempt) (to
 		if err != nil {
 			return err
 		}
+		if t.client.mine() {
+			to = i.myPage() // the page is the block's own: it knows the session
+			_, err := tx.Exec(ctx, `UPDATE attempts SET attributes = NULL, provider_state = NULL WHERE transaction_hash = $1`, t.hash)
+			return err
+		}
+		if shut, err := i.closed(ctx, tx, a.person); err != nil {
+			return err
+		} else if shut {
+			to = i.denied(t)
+			return nil
+		}
 		var sealed []byte
 		var claims, scopes, amr []string
 		var level string
@@ -776,5 +831,8 @@ func (i *identity) complete(ctx context.Context, t *transaction, a *attempt) (to
 		return i.note(ctx, tx, a.person, "oidc-client:"+t.client.id, "identity.consented",
 			map[string]any{"client": t.client.name, "relyingParty": t.client.party, "claims": claims, "scopes": scopes})
 	})
-	return back(t.redirect, url.Values{"code": {code}, "state": {t.state}, "iss": {i.issuer}}), code, err
+	if to == "" {
+		to = back(t.redirect, url.Values{"code": {code}, "state": {t.state}, "iss": {i.issuer}})
+	}
+	return to, code, err
 }

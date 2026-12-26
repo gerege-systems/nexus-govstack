@@ -77,6 +77,8 @@ type settings struct {
 	walletLink string
 	// plainHTTP takes addresses of clients without TLS, for tests.
 	plainHTTP bool
+	// letters go to people through the Messaging block.
+	letters letters
 }
 
 func settingsFromEnv() (settings, error) {
@@ -84,6 +86,9 @@ func settingsFromEnv() (settings, error) {
 	u, err := url.Parse(s.issuer)
 	if err != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "https" && (u.Scheme != "http" || !s.plainHTTP)) {
 		return s, errors.New("IDENTITY_ISSUER is the block's own address, https://identity.example.mn for example, without a path")
+	}
+	if s.letters, err = lettersFromEnv(s.plainHTTP); err != nil {
+		return s, err
 	}
 	s.provider, err = providerFromEnv()
 	return s, err
@@ -110,6 +115,12 @@ func setup(b *blocksdk.Block, s settings) *identity {
 	r.Post("/authorize/return", i.returnOnPage)
 	r.Post("/authorize/status", i.statusOnPage)
 	r.Post("/authorize/consent", i.consentOnPage)
+	r.Get("/me", i.mePage)
+	r.Get("/me/sign-in", i.meSignIn)
+	r.Post("/me/end", i.forMe(i.meEnd))
+	r.Post("/me/withdraw", i.forMe(i.meWithdraw))
+	r.Post("/me/close", i.forMe(i.meClose))
+	r.Post("/me/open", i.forMe(i.meOpen))
 	r.Post("/oauth/token", i.token)
 	r.Get("/oidc/userinfo", i.userinfo)
 	r.Get("/oidc/logout", i.logout)
@@ -145,6 +156,9 @@ func setup(b *blocksdk.Block, s settings) *identity {
 
 	b.Every("identity-clean", time.Minute, i.clean)
 	b.Every("identity-logout", time.Second, i.sendLogouts)
+	if s.letters.url != "" {
+		b.Every("identity-notices", 5*time.Second, i.sendNotices)
+	}
 	return i
 }
 
@@ -161,6 +175,7 @@ func (i *identity) clean(ctx context.Context) error {
 		`DELETE FROM transactions WHERE expires_at < now() - interval '10 minutes'`,
 		`DELETE FROM attempts WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM signing_keys WHERE expires_at < now()`,
+		`DELETE FROM browsers WHERE seen_at < now() - interval '400 days'`,
 	} {
 		if _, err := i.DB().Exec(ctx, q); err != nil {
 			return err

@@ -1,0 +1,79 @@
+{{define "mine"}}
+        {{- if not .Mine.In}}
+        <h1>{{.T.mine}}</h1>
+        <p class="lead">{{.T.mineWhy}}</p>
+        <a class="button" href="/me/sign-in?ui_locales={{.Lang}}">{{.T.button}}</a>
+        {{- else}}
+        <h1>{{.T.mine}}</h1>
+        {{- with .Mine.Name}}
+        <p class="lead">{{.}}</p>
+        {{- end}}
+        {{- if .Mine.Closed}}
+        <section class="also">
+          <h2>{{.T.closedNow}}</h2>
+          <p>{{.T.closedWhy}}</p>
+          <form method="post" action="/me/open?ui_locales={{.Lang}}"><button type="submit">{{.T.openYes}}</button></form>
+        </section>
+        {{- end}}
+        <section>
+          <h2>{{.T.browsers}}</h2>
+          <ul class="rows">
+            {{- range .Mine.Browsers}}
+            <li>
+              <div>
+                <p><strong>{{or .Name $.T.unknown}}</strong>{{if .This}} <small>{{$.T.thisOne}}</small>{{end}}</p>
+                <p><small>{{.At}}{{with .Services}} · {{.}}{{end}}</small></p>
+              </div>
+              <form method="post" action="/me/end?ui_locales={{$.Lang}}"><button type="submit" name="session" value="{{.ID}}" class="quiet">{{if .This}}{{$.T.leaveYes}}{{else}}{{$.T.end}}{{end}}</button></form>
+            </li>
+            {{- end}}
+          </ul>
+          {{- with .Stay}}
+          <p class="also">{{$.T.stay}} <strong>{{.}}</strong></p>
+          {{- end}}
+          {{- if gt (len .Mine.Browsers) 1}}
+          <form method="post" action="/me/end?ui_locales={{.Lang}}"><button type="submit" name="session" value="all" class="quiet">{{.T.endAll}}</button></form>
+          {{- end}}
+        </section>
+        <section>
+          <h2>{{.T.services}}</h2>
+          {{- if .Mine.Services}}
+          <p class="lead">{{.T.servicesWhy}}</p>
+          <ul class="rows">
+            {{- range .Mine.Services}}
+            <li>
+              <div>
+                <p><strong>{{.Name}}</strong></p>
+                <p><small>{{.At}} · {{range $n, $c := .Claims}}{{if $n}}, {{end}}{{index $.T $c}}{{else}}{{$.T.onlyNumber}}{{end}}</small></p>
+              </div>
+              <form method="post" action="/me/withdraw?ui_locales={{$.Lang}}"><button type="submit" name="client" value="{{.ID}}" class="quiet">{{$.T.withdraw}}</button></form>
+            </li>
+            {{- end}}
+          </ul>
+          {{- else}}
+          <p class="lead">{{.T.noServices}}</p>
+          {{- end}}
+        </section>
+        <section>
+          <h2>{{.T.history}}</h2>
+          <p class="lead">{{.T.historyWhy}}</p>
+          <ul class="rows">
+            {{- range .Mine.History}}
+            <li>
+              <div>
+                <p>{{.What}}</p>
+                <p><small>{{.At}}{{with .About}} · {{.}}{{end}}</small></p>
+              </div>
+            </li>
+            {{- end}}
+          </ul>
+        </section>
+        {{- if not .Mine.Closed}}
+        <details>
+          <summary>{{.T.close}}</summary>
+          <p>{{.T.closeWhy}}</p>
+          <form method="post" action="/me/close?ui_locales={{.Lang}}"><button type="submit" class="danger">{{.T.closeYes}}</button></form>
+        </details>
+        {{- end}}
+        {{- end}}
+{{end}}

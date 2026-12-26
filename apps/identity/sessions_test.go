@@ -41,9 +41,10 @@ func (w *world) software(id string, change fields) {
 type jar struct {
 	*world
 	cookies map[string]*http.Cookie
+	agent   string
 }
 
-func (w *world) newJar() *jar { return &jar{w, map[string]*http.Cookie{}} }
+func (w *world) newJar() *jar { return &jar{world: w, cookies: map[string]*http.Cookie{}} }
 
 func (j *jar) send(method, path string, form url.Values, body any) *httptest.ResponseRecorder {
 	var reader *strings.Reader
@@ -60,6 +61,7 @@ func (j *jar) send(method, path string, form url.Values, body any) *httptest.Res
 		r.Header.Set("Content-Type", "application/json")
 	}
 	r.Header.Set("Sec-Fetch-Dest", "document")
+	r.Header.Set("User-Agent", j.agent)
 	for _, c := range j.cookies {
 		r.AddCookie(c)
 	}
