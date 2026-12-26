@@ -5,12 +5,14 @@ export type Lang = 'mn' | 'en';
 export const langAtom = atomWithStorage<Lang>('nexus.lang', 'mn');
 
 const mn = {
-  'app.name': 'Nexus',
   'signin.title': 'Нэвтрэх',
   'signin.lede': 'Нууц үггүйгээр, нэг товшилтоор.',
   'signin.front': 'Тавтай морил',
   'signin.frontLede': 'Албан хаагчийн ажлын орчин. Байгууллагынхаа апп, баг, эрхийг эндээс ашиглана.',
   'signin.about': 'Үйлчилгээ, бүртгэл, ажлын урсгал нэг дор',
+  'signin.aboutKeys': 'Системээ төрийн блокуудтай холбоно',
+  'signin.frontKeys': 'Блокуудыг жинхэнэ өгөгдөлгүй турших түлхүүрээ эндээс авна.',
+  'signin.frontBase': 'Төрийн системүүдийн суурь, загвар платформ.',
   'signin.passkey': 'Passkey-ээр нэвтрэх',
   'signin.provider': '{name}-ээр нэвтрэх',
   'signin.providerDenied': 'Нэвтрэхийг зөвшөөрөөгүй байна.',
@@ -389,12 +391,14 @@ const mn = {
 export type Key = keyof typeof mn;
 
 const en: Record<Key, string> = {
-  'app.name': 'Nexus',
   'signin.title': 'Sign in',
   'signin.lede': 'No password, one tap.',
   'signin.front': 'Welcome',
   'signin.frontLede': 'Where public servants work: the apps, teams and roles of your organisation.',
   'signin.about': 'Services, registries and workflows in one place',
+  'signin.aboutKeys': 'Connect your system to the building blocks of government',
+  'signin.frontKeys': 'Get your keys to try the building blocks without real data.',
+  'signin.frontBase': 'The base and the model for the systems of government.',
   'signin.passkey': 'Sign in with a passkey',
   'signin.provider': 'Sign in with {name}',
   'signin.providerDenied': 'The sign-in was not agreed to.',

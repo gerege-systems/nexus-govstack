@@ -1,24 +1,12 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { startAuthentication } from '@simplewebauthn/browser';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import { request } from '../lib/api';
+import { useMethods, usePlatform } from '../lib/platform';
 import { Mark } from '../shell/Mark';
 import { EIDButton } from './EIDButton';
-
-/** Which ways in this deployment offers: /auth/sso/config, the switches in /admin. */
-type Methods = {
-  enabled?: boolean;
-  provider_name?: string;
-  start_url?: string;
-  local_login?: boolean;
-  eid_login?: boolean;
-  username_login?: boolean;
-  passkey_login?: boolean;
-  dev_login?: boolean;
-};
 
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
@@ -32,11 +20,8 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
   const setLang = useSetAtom(langAtom);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const methods = useQuery({
-    queryKey: ['signin-methods'],
-    queryFn: () => request<Methods>('GET', '/auth/sso/config'),
-    staleTime: 60_000,
-  });
+  const methods = useMethods();
+  const platform = usePlatform();
   // Until it answers, e-ID alone: the one way in every deployment keeps.
   const provider = methods.data?.enabled ? methods.data.start_url : undefined;
   const local = methods.data?.local_login ?? true;
@@ -106,19 +91,21 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
       <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-[position:right_-15rem_bottom] bg-no-repeat px-6 py-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:bg-right-bottom lg:px-16 lg:py-14">
         <p className="flex items-center gap-3 font-head text-xl font-extrabold">
           <Mark light className="size-10 text-xl" />
-          {t('app.name')}
+          {platform.name}
         </p>
         <p
           className={`font-head lg:max-w-xl font-extrabold tracking-tight lg:block lg:pt-[14vh] lg:text-5xl/tight ${front ? 'max-w-60 pt-6 text-2xl' : 'hidden'}`}
         >
-          {t('signin.about')}
+          {t(platform.has('keys') ? 'signin.aboutKeys' : 'signin.about')}
         </p>
       </div>
       <div className="mx-auto w-full max-w-md px-6 py-10 lg:self-center">
         <div className="mb-6 flex items-start justify-between gap-2">
           <div>
             <h1 className="text-4xl font-extrabold tracking-tight">{t(front ? 'signin.front' : 'signin.title')}</h1>
-            <p className="mt-1 text-ink-muted">{t(front ? 'signin.frontLede' : 'signin.lede')}</p>
+            <p className="mt-1 text-ink-muted">
+              {t(!front ? 'signin.lede' : platform.has('keys') ? 'signin.frontKeys' : platform.own ? 'signin.frontLede' : 'signin.frontBase')}
+            </p>
           </div>
           <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
             {t('common.lang')}

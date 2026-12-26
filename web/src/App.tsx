@@ -24,6 +24,8 @@ import { safeNext } from './apps/protocol';
 import { apply, themeAtom } from './lib/theme';
 import { Header } from './shell/Header';
 import { Loading } from './ui';
+import { usePlatform } from './lib/platform';
+import { TrialKeys } from './apps/SandboxKeys';
 
 /** moved is where the pages that became parts of the settings went, for old links. */
 const moved: Record<string, string> = {
@@ -45,7 +47,8 @@ export function App() {
     queryFn: () => request<Me>('GET', '/me'),
     retry: (n, err) => !(err instanceof ApiError && err.status === 401) && n < 2,
   });
-  if (me.isLoading) return <Loading className="p-6" />;
+  const platform = usePlatform();
+  if (me.isLoading || platform.isPending) return <Loading className="p-6" />;
   // The first administrator's page stands on its own, signed in or not (auth/Setup).
   if (window.location.pathname === '/setup') return <Setup />;
   if (window.location.pathname === '/auth/eid/callback') return <EIDReturn />;
@@ -92,6 +95,17 @@ export function App() {
           </Framed>
         }
       />
+      {platform.has('keys') && (
+        <Route
+          path="/keys"
+          element={
+            <Framed me={me.data} onSignOut={signOut}>
+              <TrialKeys />
+            </Framed>
+          }
+        />
+      )}
+      {!platform.has('assistant') && ['/', '/c/:id', '*'].map((path) => <Route key={path} path={path} element={<Navigate to={platform.home} replace />} />)}
       {Object.entries(moved).map(([from, part]) => (
         <Route key={from} path={from} element={<Navigate to={settingsPath(part)} replace />} />
       ))}
@@ -120,8 +134,7 @@ export function App() {
           </Shell>
         }
       />
-      <Route path="/c/:id" element={<Shell me={me.data} onSignOut={signOut} />} />
-      <Route path="*" element={<Shell me={me.data} onSignOut={signOut} />} />
+      {platform.has('assistant') && ['/c/:id', '*'].map((path) => <Route key={path} path={path} element={<Shell me={me.data} onSignOut={signOut} />} />)}
     </Routes>
   );
 }

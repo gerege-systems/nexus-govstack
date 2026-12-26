@@ -119,3 +119,16 @@ export function SandboxKeys() {
     </section>
   );
 }
+
+/** TrialKeys is the same as a page of its own, for the platform that is for developers. */
+export function TrialKeys() {
+  const t = useT();
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
+        <h1 className="text-3xl font-extrabold tracking-tight">{t('dev.title')}</h1>
+        <SandboxKeys />
+      </div>
+    </div>
+  );
+}

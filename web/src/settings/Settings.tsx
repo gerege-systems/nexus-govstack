@@ -17,25 +17,27 @@ import { initials } from '../shell/Account';
 import { renews, share, usePlan } from './plan';
 import { themeAtom } from '../lib/theme';
 import { Icon } from '../shell/icons';
+import { usePlatform, type Place } from '../lib/platform';
 import { request } from '../lib/api';
 import { wide } from '../lib/screen';
 import { settingsPath } from './path';
 import { Loading, Page, card } from '../ui';
 import { Members, roleKey } from './Members';
 
-type Section = { id: string; icon: IconName; label: Key; group: Key | ''; Page: ComponentType<{ me: Me }> };
+/** of is the place a part belongs to: a platform without it does not have the part either. */
+type Section = { id: string; icon: IconName; label: Key; group: Key | ''; Page: ComponentType<{ me: Me }>; of?: Place };
 
 /** sections are the parts of the settings, in the order and groups the left side lists them. */
 const sections: Section[] = [
   { id: 'general', icon: 'sliders', label: 'settings.general', group: '', Page: General },
   { id: 'notifications', icon: 'bell', label: 'settings.notifications', group: '', Page: Notifications },
   { id: 'members', icon: 'users', label: 'settings.members', group: '', Page: Members },
-  { id: 'usage', icon: 'gauge', label: 'settings.usage', group: '', Page: Usage },
-  { id: 'instructions', icon: 'note', label: 'settings.instructions', group: 'settings.how', Page: Preferences },
-  { id: 'connectors', icon: 'plug', label: 'shell.connectors', group: 'settings.uses', Page: () => <Connectors /> },
-  { id: 'developer', icon: 'code', label: 'shell.developer', group: 'settings.uses', Page: Developer },
+  { id: 'usage', icon: 'gauge', label: 'settings.usage', group: '', Page: Usage, of: 'assistant' },
+  { id: 'instructions', icon: 'note', label: 'settings.instructions', group: 'settings.how', Page: Preferences, of: 'assistant' },
+  { id: 'connectors', icon: 'plug', label: 'shell.connectors', group: 'settings.uses', Page: () => <Connectors />, of: 'assistant' },
+  { id: 'developer', icon: 'code', label: 'shell.developer', group: 'settings.uses', Page: Developer, of: 'apps' },
   { id: 'security', icon: 'key', label: 'shell.security', group: 'settings.data', Page: () => <Security /> },
-  { id: 'archive', icon: 'archive', label: 'archive.title', group: 'settings.data', Page: () => <Archive /> },
+  { id: 'archive', icon: 'archive', label: 'archive.title', group: 'settings.data', Page: () => <Archive />, of: 'assistant' },
 ];
 
 /**
@@ -49,8 +51,9 @@ export function Settings({ me }: { me: Me }) {
   const { part } = useParams();
   const [q, setQ] = useState('');
   const attention = useAttention();
+  const platform = usePlatform();
   // Members is a team's: a personal workspace has nobody else in it.
-  const mine = sections.filter((s) => s.id !== 'members' || me.workspace_type === 'team');
+  const mine = sections.filter((s) => (s.id !== 'members' || me.workspace_type === 'team') && (!s.of || platform.has(s.of)));
   const current = mine.find((s) => s.id === part);
   if (part && !current) return <Navigate to={settingsPath('general')} replace />;
   const shown = mine.filter((s) => !q.trim() || t(s.label).toLowerCase().includes(q.trim().toLowerCase()));
@@ -62,7 +65,7 @@ export function Settings({ me }: { me: Me }) {
         aria-label={t('settings.title')}
         className={`shrink-0 flex-col gap-1 overflow-y-auto p-4 md:flex md:w-80 md:py-6 md:pr-0 md:pl-6 ${current ? 'hidden' : 'flex'}`}
       >
-        <Link to="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-muted hover:text-ink md:hidden">
+        <Link to={platform.home} className="flex items-center gap-2 rounded-xl px-3 py-2 text-ink-muted hover:bg-muted hover:text-ink md:hidden">
           <Icon name="back" className="size-[18px]" />
           {t('admin.back')}
         </Link>
