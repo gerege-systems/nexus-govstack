@@ -80,6 +80,7 @@ h1:focus {
 }
 
 main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -125,30 +126,30 @@ main {
   letter-spacing: -0.025em;
 }
 .do {
-  position: relative;
   width: 100%;
   max-width: 28rem;
   margin: 0 auto;
   padding: 2.5rem 1.5rem;
 }
 h1 {
-  padding-right: 4.5rem;
   font-size: 2.25rem;
   line-height: 1.11;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
+/* The corner of the page, as on every site: over the blue on a phone. */
 #language {
   position: absolute;
-  top: 2.25rem;
-  right: 1.5rem;
-  padding: 0.5rem 0;
-  font-size: 0.875rem;
-  color: var(--muted);
+  top: 1.5rem;
+  right: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  font-weight: 500;
+  color: var(--on-panel);
   text-decoration: none;
+  border-radius: 1.25rem;
 }
 #language:hover {
-  color: var(--ink);
+  background: rgb(255 255 255 / 15%);
 }
 .local {
   margin-bottom: 1.5rem;
@@ -156,10 +157,6 @@ h1 {
   font-size: 0.875rem;
   background: light-dark(#fff4d6, #2e2816);
   border-radius: 0.75rem;
-}
-.local ~ #language {
-  position: static;
-  float: right;
 }
 .lead {
   margin-top: 0.25rem;
@@ -437,5 +434,13 @@ details p {
   }
   .answer {
     grid-template-columns: 1fr 1fr;
+  }
+  #language {
+    top: 2rem;
+    right: 2.5rem;
+    color: var(--ink);
+  }
+  #language:hover {
+    background: var(--tint);
   }
 }

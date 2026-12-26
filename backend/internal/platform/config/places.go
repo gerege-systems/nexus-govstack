@@ -35,3 +35,13 @@ func Places() []string {
 	}
 	return shown
 }
+
+// DocsURL is where this platform's documents are (DOCS_URL), an https address
+// or a path here; empty, or anything else, is a platform without that link.
+func DocsURL() string {
+	at := strings.TrimSpace(os.Getenv("DOCS_URL"))
+	if strings.HasPrefix(at, "https://") || strings.HasPrefix(at, "/") && !strings.HasPrefix(at, "//") {
+		return at
+	}
+	return ""
+}

@@ -29,17 +29,19 @@ function serve(platform: object, signedIn = true) {
 describe('a platform for one thing', () => {
   it('has its own name and opens at its only place', async () => {
     window.history.replaceState(null, '', '/');
-    serve({ name: 'Хөгжүүлэгч', places: ['keys'] });
+    serve({ name: 'Хөгжүүлэгч', places: ['keys'], docs_url: '/docs/' });
     renderWith(<App />);
     expect(await screen.findByRole('heading', { name: 'Туршилтын түлхүүр' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Баримт' })).toHaveAttribute('href', '/docs/');
     expect(screen.queryByRole('link', { name: 'App-ууд' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Туслах' })).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Хөгжүүлэгч'));
   });
 
   it('says on its front page what it is for', async () => {
-    serve({ name: 'Хөгжүүлэгч', places: ['keys'] }, false);
+    serve({ name: 'Хөгжүүлэгч', places: ['keys'], docs_url: '/docs/' }, false);
     renderWith(<App />);
     expect(await screen.findByText('Блокуудыг жинхэнэ өгөгдөлгүй турших түлхүүрээ эндээс авна.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Баримт' })).toHaveAttribute('href', '/docs/');
   });
 });

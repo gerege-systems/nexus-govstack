@@ -71,11 +71,6 @@ function top() {
     h(
       'div',
       { className: 'row' },
-      button(w.language, () => {
-        keepLanguage(lang === 'mn' ? 'en' : 'mn');
-        location.assign(`/portal${location.hash}`);
-        location.reload();
-      }),
       me.signedIn && [
         h('span', { className: 'who' }, me.name || ''),
         button(w.signOut, async () => {
@@ -88,6 +83,11 @@ function top() {
         }),
       ],
       !me.signedIn && me.signIn && button(w.signIn, () => signIn(), 'main'),
+      button(w.language, () => {
+        keepLanguage(lang === 'mn' ? 'en' : 'mn');
+        location.assign(`/portal${location.hash}`);
+        location.reload();
+      }),
     ),
   );
 }

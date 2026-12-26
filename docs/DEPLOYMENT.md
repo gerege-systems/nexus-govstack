@@ -83,6 +83,7 @@
 | `SESSION_IDLE_TIMEOUT`, `SESSION_TTL` | Session ашиглаагүй үед, хамгийн ихдээ хэдий хугацаанд хүчинтэй | `/admin`-д тохируулна |
 | `BRAND_NAME` | Энэ платформын нэр. Нэг кодоос олон платформ, тус бүр өөрийн нэр, өгөгдлийн сантай | Gerege Nexus |
 | `PLATFORM_PLACES` | Вэбд харагдах хэсэг: `assistant`, `apps`, `keys` (хөгжүүлэгчийн туршилтын түлхүүр). Зөвхөн харагдах байдал, эрхэд нөлөөлөхгүй | assistant,apps |
+| `DOCS_URL` | «Баримт» цэсний холбоос: https хаяг, эсвэл `/docs/` гэх мэт зам | — |
 | `PLATFORM_TIMEZONE` | Аль өдөр болохыг тогтоох IANA бүс. Цагийн тэмдэглэгээ ямагт UTC | Asia/Ulaanbaatar |
 | `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | e-ID Mongolia-гийн relying party. Secret нь **нууц** | e-ID унтраалттай |
 | `EID_CLIENT_CERT_FILE`, `EID_CLIENT_KEY_FILE` | e-ID-ээс олгосон mTLS гэрчилгээ, түүний түлхүүр (**нууц**), PEM. Хоёуланг нь хамт тавина. [Доор](#e-id-ийн-mtls) тайлбарласан | гэрчилгээгүй холбогдоно |

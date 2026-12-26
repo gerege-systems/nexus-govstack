@@ -43,9 +43,23 @@ body {
   color: var(--ink);
   background: var(--page);
 }
+/* The corner of the page, as on every site. */
+#language {
+  display: block;
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 0.5rem 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 1.25rem;
+}
+#language:hover {
+  background: var(--tint);
+}
 main {
   max-width: 28rem;
-  margin: 8vh auto 0;
+  margin: 5vh auto 0;
   padding: 2rem;
   background: var(--card);
   border: 1px solid var(--line);

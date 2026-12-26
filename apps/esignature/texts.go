@@ -4,6 +4,7 @@ package main
 // the ones that start with "js" from the page itself.
 var texts = map[string]map[string]string{
 	"mn": {
+		"other": "English", "otherLang": "en",
 		"title": "Гарын үсэг зурах", "asks": "дараах зүйлд таны гарын үсгийг хүсэж байна.",
 		"wrong": "Энэ холбоос буруу байна", "wrongWhy": "Гарын үсэг хүссэн үйлчилгээ энд бүртгэлгүй, эсвэл хүсэлт нь бүтэн биш байна. Үйлчилгээнийхээ хуудаснаас дахин эхлүүлнэ үү.",
 		"pseudonym": "Таны нэр (псевдоним)", "hint": "Гэрчилгээгээ бүртгүүлэхдээ сонгосон нэр. Хүсэлт таны утсан дээрх eID Mongolia апп-д очно.", "send": "Утас руу илгээх",
@@ -19,6 +20,7 @@ var texts = map[string]map[string]string{
 		"certificate-failed": "Таны гэрчилгээг бүртгэх хүсэлт биелсэнгүй.",
 	},
 	"en": {
+		"other": "Монгол", "otherLang": "mn",
 		"title": "Sign", "asks": "asks for your signature on the following.",
 		"wrong": "This link is not right", "wrongWhy": "The service that asks for a signature is not registered here, or its request is not whole. Start again from the service's page.",
 		"pseudonym": "Your pseudonym", "hint": "The name you chose when you registered your certificate. The request goes to the eID Mongolia application on your phone.", "send": "Send to my phone",
