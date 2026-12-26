@@ -121,6 +121,7 @@ func (h *Handlers) HandleOpenTab(w http.ResponseWriter, r *http.Request) {
 		"app_id":     app.ID,
 		"name":       app.Localized(config.LocaleFromRequest(r)).Name,
 		"launch_url": external.LaunchURL,
+		"block":      app.Manifest.Block,
 		"origin":     launch.Scheme + "://" + launch.Host,
 		// How the shell holds the launch URL to the same rule
 		// (web/src/apps/Tab.tsx): it refuses one on its own site

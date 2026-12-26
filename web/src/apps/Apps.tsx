@@ -16,9 +16,10 @@ const tile = 'flex flex-wrap content-start items-start gap-3 rounded-card border
  * Apps is where a person finds what the platform can do beside chat: the apps
  * they have (opened in a tab here or on their own site), the ones they can add,
  * and the applications they let in and can take back. A person adds an app
- * for themselves; a team's apps are its administrator's to add.
+ * for themselves; a team's apps are its administrator's to add. The building
+ * blocks are the same list on a page of their own (blocks).
  */
-export function Apps({ me }: { me: Me }) {
+export function Apps({ me, blocks = false }: { me: Me; blocks?: boolean }) {
   const t = useT();
   const team = me.workspace_type === 'team';
   const mine = useQuery({
@@ -34,7 +35,8 @@ export function Apps({ me }: { me: Me }) {
   const entries: Entry[] = [
     ...(mine.data ?? []).map((a) => ({ ...a, store: 'me' as const })),
     ...(theirs.data ?? []).map((a) => ({ ...a, store: 'workspace' as const })),
-  ];
+  ].filter((a) => !!a.manifest?.block === blocks);
+  const words = blocks ? 'blocks' : 'apps';
   const have = entries.filter((a) => a.installed && a.enabled);
   const add = entries.filter((a) => !a.installed);
   const loading = mine.isLoading || (team && theirs.isLoading);
@@ -56,15 +58,18 @@ export function Apps({ me }: { me: Me }) {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-8 p-4 md:p-8">
-        <h1 className="text-3xl font-extrabold tracking-tight">{t('apps.title')}</h1>
+        <header>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t(`${words}.title`)}</h1>
+          {blocks && <p className="mt-1 text-ink-muted">{t('blocks.lede')}</p>}
+        </header>
         <Failure error={failed ?? act.error} />
 
         <section aria-labelledby="apps-have">
           <h2 id="apps-have" className="text-xl font-extrabold tracking-tight">
-            {t('apps.have')}
+            {t(`${words}.have`)}
           </h2>
           {loading && <Loading className="py-3 text-sm" />}
-          {!loading && have.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t('apps.haveEmpty')}</p>}
+          {!loading && have.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t(`${words}.haveEmpty`)}</p>}
           <div className={grid}>
             {have.map((a) => (
               <div key={a.store + a.id} className={tile}>
@@ -88,7 +93,7 @@ export function Apps({ me }: { me: Me }) {
           <h2 id="apps-add" className="text-xl font-extrabold tracking-tight">
             {t('apps.add')}
           </h2>
-          {!loading && add.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t('apps.addEmpty')}</p>}
+          {!loading && add.length === 0 && <p className="py-3 text-sm text-ink-subtle">{t(`${words}.addEmpty`)}</p>}
           <div className={grid}>
             {add.map((a) => (
               <div key={a.store + a.id} className={tile}>
@@ -106,8 +111,8 @@ export function Apps({ me }: { me: Me }) {
           </div>
         </section>
 
-        {team && me.is_admin && <Everybody />}
-        <Grants />
+        {!blocks && team && me.is_admin && <Everybody />}
+        {!blocks && <Grants />}
       </div>
     </div>
   );

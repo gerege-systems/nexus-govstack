@@ -48,7 +48,11 @@ type Manifest struct {
 	// that runs somewhere else entirely: the platform holds its registration,
 	// its permissions and its menu entry, and hands its users over by OIDC.
 	// Nothing of it is compiled in.
-	Type     string        `json:"type,omitempty"`
+	Type string `json:"type,omitempty"`
+	// Block says that this is a GovStack building block: a part that services
+	// are made of, not something a person opens for a job of their own. The
+	// shell lists the two apart; nothing else depends on it.
+	Block    bool          `json:"block,omitempty"`
 	External *ExternalSpec `json:"external,omitempty"`
 	// Package is how the platform runs a TypePackage app (package.go).
 	Package      *PackageSpec                 `json:"package,omitempty"`

@@ -50,11 +50,27 @@ describe('Apps', () => {
     expect(fetch.mock.calls.some(([u, i]) => u === '/api/v1/me/apps/notes/install' && i?.method === 'POST')).toBe(true);
   });
 
+  it('lists the building blocks on a page of their own', async () => {
+    const workflow = app('workflow', true, 'iframe');
+    serve({
+      'GET /api/v1/me/apps': [{ ...workflow, manifest: { ...workflow.manifest, block: true } }, app('crm', true)],
+      'GET /api/v1/oauth2/grants': { grants: [] },
+    });
+    const { unmount } = renderWith(<Apps me={me(false)} />);
+    expect(await screen.findByText('CRM')).toBeInTheDocument();
+    expect(screen.queryByText('WORKFLOW')).toBeNull();
+    unmount();
+    renderWith(<Apps me={me(false)} blocks />);
+    expect(await screen.findByText('WORKFLOW')).toBeInTheDocument();
+    expect(screen.queryByText('CRM')).toBeNull();
+    expect(screen.queryByText('Хандалт өгсөн аппууд')).toBeNull();
+  });
+
   it('says which apps the assistant can use', async () => {
     const notes = { ...app('notes', true), manifest: { external: { launch_url: 'https://notes.other.mn/', mcp_url: 'https://notes.other.mn/mcp' } } };
     serve({ 'GET /api/v1/me/apps': [notes, app('crm', true)], 'GET /api/v1/oauth2/grants': { grants: [] } });
     renderWith(<Apps me={me(false)} />);
-    expect(await screen.findAllByText('Туслах энэ app-ыг таны зөвшөөрлөөр ашиглана')).toHaveLength(1);
+    expect(await screen.findAllByText('Туслах энэ аппыг таны зөвшөөрлөөр ашиглана')).toHaveLength(1);
   });
 
   it('leaves a team’s apps to its administrator', async () => {

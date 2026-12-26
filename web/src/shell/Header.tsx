@@ -42,6 +42,9 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
         {platform.has('apps') && (
           <>
             <Framed team={me.workspace_type === 'team'} />
+            <Place to="/blocks" current={pathname === '/blocks'}>
+              {t('shell.blocks')}
+            </Place>
             <Place to="/apps" current={pathname === '/apps'}>
               {t('shell.apps')}
             </Place>

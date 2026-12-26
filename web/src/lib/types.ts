@@ -76,7 +76,7 @@ export type StoreApp = {
   installed: boolean;
   enabled: boolean;
   core?: boolean;
-  manifest: { external?: { launch_url: string; embed?: 'iframe' | 'new_tab'; sso_client_id?: string; scopes?: string[]; mcp_url?: string } };
+  manifest: { block?: boolean; external?: { launch_url: string; embed?: 'iframe' | 'new_tab'; sso_client_id?: string; scopes?: string[]; mcp_url?: string } };
 };
 
 /** An application the person let in, in this workspace. */
