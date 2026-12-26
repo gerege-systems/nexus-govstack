@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSetAtom } from 'jotai';
 import { QRCodeSVG } from 'qrcode.react';
-import { errorText, langAtom, useT } from '../lib/i18n';
+import { errorText, useT } from '../lib/i18n';
 import { request } from '../lib/api';
 import { Frame } from './Frame';
 
@@ -40,7 +39,6 @@ const POLL = 2000;
  */
 export function Setup() {
   const t = useT();
-  const setLang = useSetAtom(langAtom);
   const [code] = useState(takeCode);
   const [phase, setPhase] = useState<Phase>('checking');
   const [error, setError] = useState('');
@@ -141,9 +139,6 @@ export function Setup() {
           <h1 className="text-3xl font-extrabold tracking-tight">{t('setup.title')}</h1>
           <p className="mt-1 text-ink-muted">{t('setup.lede')}</p>
         </div>
-        <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
-          {t('common.lang')}
-        </button>
       </div>
 
       {phase === 'checking' && <p className="text-ink-muted">{t('setup.checking')}</p>}

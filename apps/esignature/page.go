@@ -24,7 +24,7 @@ type pageView struct {
 	Wrong              bool
 	Client, Text, Host string
 	Order              hashOrder
-	Lang               string
+	Lang, Switch       string // Switch is this page in the other language
 	T                  map[string]string
 }
 
@@ -47,6 +47,8 @@ func (e *esignature) interactive(w http.ResponseWriter, r *http.Request) {
 		v.Lang = l
 	}
 	v.T = texts[v.Lang]
+	q.Set("lang", v.T["otherLang"])
+	v.Switch = "?" + q.Encode()
 	c, err := e.clientOf(r.Context(), v.Order.CallbackURL)
 	if err != nil {
 		blocksdk.Broken(w, r, err)

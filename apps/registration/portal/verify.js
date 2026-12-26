@@ -50,10 +50,14 @@ document.getElementById('top').replaceChildren(
     h('a', { href: '/portal#/services' }, w.services),
     h('a', { href: '/verify', 'aria-current': 'page' }, w.check),
   ),
-  button(w.language, () => {
-    keepLanguage(lang === 'mn' ? 'en' : 'mn');
-    location.reload();
-  }),
+  h(
+    'div',
+    { className: 'row' },
+    button(w.language, () => {
+      keepLanguage(lang === 'mn' ? 'en' : 'mn');
+      location.reload();
+    }),
+  ),
 );
 document.getElementById('view').replaceChildren(
   h('div', { className: 'band' }, h('div', {}, h('h1', {}, w.verifyTitle), h('p', {}, w.verifyHint))),

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/v1/sign/interactivePseudonym/page.css" />
   </head>
   <body>
+    <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}">{{.T.other}}</a>
     {{- if .Wrong}}
     <main>
       <h1>{{.T.wrong}}</h1>
