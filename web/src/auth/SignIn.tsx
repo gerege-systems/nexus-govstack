@@ -8,6 +8,8 @@ import { useMethods, usePlatform } from '../lib/platform';
 import { Mark } from '../shell/Mark';
 import { EIDButton } from './EIDButton';
 
+const corner = 'rounded-full px-3.5 py-2 font-medium text-white hover:bg-white/15 lg:text-ink lg:hover:bg-muted';
+
 /**
  * SignIn offers the ways in, strongest first: a passkey (one tap), the national
  * e-ID (e-ID Mongolia's own button: a QR code, or a registration number), and
@@ -87,8 +89,19 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
   const field = 'w-full rounded-xl border border-line-strong bg-card px-3.5 py-3 outline-none focus:border-link focus:ring-1 focus:ring-link';
 
   return (
-    <main className="flex min-h-full flex-col bg-card lg:grid lg:grid-cols-2">
-      <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-[position:right_-15rem_bottom] bg-no-repeat px-6 py-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:bg-right-bottom lg:px-16 lg:py-14">
+    <main className="relative flex min-h-full flex-col bg-card lg:grid lg:grid-cols-2">
+      {/* On a phone a row of the blue band; on a wide screen the corner over the white half. */}
+      <div className="flex justify-end gap-1 bg-brand px-3 pt-3 lg:absolute lg:top-8 lg:right-10 lg:bg-transparent lg:p-0">
+        {platform.docs && (
+          <a href={platform.docs} className={corner}>
+            {t('shell.docs')}
+          </a>
+        )}
+        <button type="button" className={corner} onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
+          {t('common.lang')}
+        </button>
+      </div>
+      <div className="bg-brand bg-[url(/rings.svg)] bg-[length:auto_110%] bg-[position:right_-15rem_bottom] bg-no-repeat px-6 pt-3 pb-6 text-white lg:flex lg:flex-col lg:bg-[length:auto_52%] lg:bg-right-bottom lg:px-16 lg:py-14">
         <p className="flex items-center gap-3 font-head text-xl font-extrabold">
           <Mark light className="size-10 text-xl" />
           {platform.name}
@@ -107,9 +120,6 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
               {t(!front ? 'signin.lede' : platform.has('keys') ? 'signin.frontKeys' : platform.own ? 'signin.frontLede' : 'signin.frontBase')}
             </p>
           </div>
-          <button type="button" className="shrink-0 text-sm text-ink-subtle hover:text-ink" onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}>
-            {t('common.lang')}
-          </button>
         </div>
 
         {provider && (

@@ -87,6 +87,7 @@ The process refuses to start in production without the ones marked **required**.
 | `SESSION_IDLE_TIMEOUT`, `SESSION_TTL` | How long a session lasts unused, and at most | set under `/admin` |
 | `BRAND_NAME` | What this platform is called. Many platforms run from one code, each with its name and database | Gerege Nexus |
 | `PLATFORM_PLACES` | The parts of the web it shows: `assistant`, `apps`, `keys` (trial keys for developers). It is what people see, not what they may do | assistant,apps |
+| `DOCS_URL` | Where the menu item *Documents* leads: an https address, or a path such as `/docs/` | — |
 | `PLATFORM_TIMEZONE` | IANA zone that decides which day it is. Timestamps are UTC regardless | Asia/Ulaanbaatar |
 | `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | The e-ID Mongolia relying party. The secret is **secret** | e-ID off |
 | `EID_CLIENT_CERT_FILE`, `EID_CLIENT_KEY_FILE` | The mutual TLS certificate e-ID issued and its key (**secret**), PEM. Set both or neither. Explained [below](#mutual-tls-with-e-id) | connects without one |

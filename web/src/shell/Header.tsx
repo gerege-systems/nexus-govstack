@@ -27,9 +27,9 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
           <Icon name="menu" />
         </button>
       )}
-      <Link to={platform.home} className="flex min-w-0 shrink-0 items-center gap-2.5 font-head text-lg font-extrabold tracking-tight">
+      <Link to={platform.home} className="flex min-w-0 items-center gap-2.5 font-head text-lg font-extrabold tracking-tight md:shrink-0">
         <Mark />
-        {platform.name}
+        <span className="truncate">{platform.name}</span>
       </Link>
       <nav aria-label={t('shell.places')} className="hidden min-w-0 flex-1 items-center gap-1 md:flex">
         {platform.has('assistant') && (
@@ -52,6 +52,11 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
         )}
       </nav>
       <span className="flex-1 md:hidden" />
+      {platform.docs && (
+        <a href={platform.docs} className={`${place} font-medium hover:bg-muted`}>
+          {t('shell.docs')}
+        </a>
+      )}
       <Account me={me} onSignOut={onSignOut} />
     </header>
   );

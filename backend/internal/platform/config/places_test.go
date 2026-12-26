@@ -18,3 +18,19 @@ func TestPlacesAreTheOnesAskedFor(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDocumentsAreAnAddressOrAPath(t *testing.T) {
+	for set, want := range map[string]string{
+		"":                             "",
+		"/docs/":                       "/docs/",
+		" https://docs.example.mn/ ":   "https://docs.example.mn/",
+		"//elsewhere.example":          "",
+		"javascript:alert(1)":          "",
+		"http://plain.example.mn/docs": "",
+	} {
+		t.Setenv("DOCS_URL", set)
+		if got := DocsURL(); got != want {
+			t.Errorf("DocsURL() of %q = %q, want %q", set, got, want)
+		}
+	}
+}

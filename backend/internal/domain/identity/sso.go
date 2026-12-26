@@ -150,6 +150,7 @@ func (h *Handlers) HandleSSOConfig(w http.ResponseWriter, r *http.Request) {
 	// What this platform is: its name, and the parts of the web it is made of.
 	answer["name"] = config.BrandShortName()
 	answer["places"] = config.Places()
+	answer["docs_url"] = config.DocsURL()
 
 	answer["google"] = map[string]any{"enabled": false}
 	if h.GoogleLoginEnabled() && h.LocalLoginAllowed() {

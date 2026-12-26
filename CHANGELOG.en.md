@@ -7,7 +7,7 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
-- Many platforms run from one image: `BRAND_NAME` is what one is called and `PLATFORM_PLACES` the parts of the web it shows. The trial
+- Many platforms run from one image: `BRAND_NAME` is what one is called and `PLATFORM_PLACES` the parts of the web it shows, and `DOCS_URL` adds a menu item for its documents. The trial
   keys (`keys`) have a page of their own and can be a platform by themselves.
 - The portal of the Registration block takes a name of its own from `REGISTRATION_NAME`.
 - The Identity block has a page for the person, `/me`: the browsers they are signed in in, what they agreed to and their history. They
