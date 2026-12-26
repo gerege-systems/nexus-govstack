@@ -3,8 +3,6 @@
    values: styles.css says what each colour is for. The blocks have their half
    in backend/pkg/blocksdk/look/look.css. */
 :root[data-look='soft'] {
-  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-head: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
   --radius-card: 1.25rem;
   --radius-pin: 0.875rem;
   --radius-mine: 1.25rem;
@@ -91,11 +89,6 @@
 }
 [data-look='soft'] .rounded-card.border {
   box-shadow: var(--soft-shadow);
-}
-[data-look='soft'] .look-mark {
-  color: #fff;
-  background: linear-gradient(160deg, #4b7bf5, #2338b8);
-  border-radius: 50%;
 }
 [data-look='soft'] :is(a, button).bg-primary:not(:disabled) {
   box-shadow: 0 10px 20px -10px rgb(24 105 235 / 60%);

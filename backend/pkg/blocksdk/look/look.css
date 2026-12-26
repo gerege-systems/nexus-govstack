@@ -27,8 +27,8 @@
   /* One corner is square, as on a map pin. */
   --round: 1.25rem 1.25rem 1.25rem 0.25rem;
   --round-small: 0.875rem 0.875rem 0.875rem 0.25rem;
-  --head: Montserrat, system-ui, sans-serif;
-  --text: 'Fira Sans', system-ui, sans-serif;
+  --head: Manrope, system-ui, sans-serif;
+  --text: Manrope, system-ui, sans-serif;
   --round-pill: 1rem 1rem 1rem 0.1875rem;
   --round-dialog: 1.5rem 1.5rem 1.5rem 0.375rem;
 }
@@ -69,8 +69,6 @@
   --now: #ffb629;
   --round: 1.25rem;
   --round-small: 0.875rem;
-  --head: Manrope, system-ui, sans-serif;
-  --text: Manrope, system-ui, sans-serif;
   --round-pill: 1rem;
   --round-dialog: 1.5rem;
 }

@@ -247,6 +247,6 @@ describe('Chat', () => {
     );
     const { container } = renderWith(<Chat id="c1" onStarted={() => undefined} />);
     await screen.findByText(/hi/);
-    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
   });
 });

@@ -37,7 +37,7 @@ body {
   margin: 0;
   padding: 1rem;
   font:
-    1rem/1.5 'Fira Sans',
+    1rem/1.5 Manrope,
     system-ui,
     sans-serif;
   color: var(--ink);
@@ -69,7 +69,7 @@ main {
 h1 {
   margin: 0;
   font:
-    800 1.625rem/1.3 Montserrat,
+    800 1.625rem/1.3 Manrope,
     system-ui,
     sans-serif;
   letter-spacing: -0.02em;

@@ -12,6 +12,7 @@ What changes for people who run the platform or call its API. Versions follow
   `/api/v1/sandbox-keys`), are only on a platform with `developer` in `PLATFORM_PLACES`. Apps that were
   registered before keep working.
 - The page of apps is two: *Blocks* (`/blocks`) and *Apps* (`/apps`). A block says so with the new `block` of its manifest.
+- The platform has the sign of Nexus and its favicon. Every design, block and sign-in page is in one typeface, Manrope.
 - The platform's design can be changed: bold, and soft, after docs.nexus.gerege.net. An administrator sets the platform's with
   `brand.look` (`BRAND_LOOK`), a person their own in Settings → General. The tabs of the blocks follow.
 - The portal of the Registration block takes a name of its own from `REGISTRATION_NAME`.

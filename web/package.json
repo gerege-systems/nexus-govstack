@@ -11,8 +11,6 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
-    "@fontsource-variable/montserrat": "^5.3.1",
-    "@fontsource/fira-sans": "^5.3.1",
     "@simplewebauthn/browser": "^14.2.0",
     "@tanstack/react-query": "^5.108.9",
     "jotai": "^3.1.0",
