@@ -19,11 +19,22 @@ const prompt = {
 
 afterEach(() => vi.restoreAllMocks());
 
+/** The page also asks what the platform is called; the consent's own answers come in turn. */
+function serve(...answers: Response[]) {
+  const asked: RequestInit[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    if (String(input).endsWith('/auth/sso/config')) return Promise.resolve(json({}));
+    asked.push(init ?? {});
+    return Promise.resolve(answers[Math.min(asked.length, answers.length) - 1]!.clone());
+  });
+  return asked;
+}
+
 describe('Consent', () => {
   beforeEach(() => window.history.replaceState(null, '', '/oauth/consent?client_id=app_cal&scope=openid+phone&state=s1'));
 
   it('shows who asks, for what, as whom and where it goes next', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(prompt));
+    serve(json(prompt));
     renderWith(<Consent />);
     expect(await screen.findByRole('heading')).toHaveTextContent('«Calendar» таны бүртгэлд хандах зөвшөөрөл хүсч байна');
     expect(screen.getByText(/өөрийгөө бүртгүүлсэн/)).toBeInTheDocument();
@@ -35,13 +46,10 @@ describe('Consent', () => {
   it('sends the whole request back with the answer and follows the server', async () => {
     const assign = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, search: window.location.search, assign });
-    const fetch = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json(prompt))
-      .mockResolvedValueOnce(json({ redirect_to: 'https://cal.example.mn/cb?code=c&state=s1' }));
+    const asked = serve(json(prompt), json({ redirect_to: 'https://cal.example.mn/cb?code=c&state=s1' }));
     renderWith(<Consent />);
     await userEvent.click(await screen.findByRole('button', { name: 'Зөвшөөрөх' }));
-    const body = fetch.mock.calls[1][1]?.body as URLSearchParams;
+    const body = asked[1]!.body as URLSearchParams;
     expect(body.get('client_id')).toBe('app_cal');
     expect(body.get('state')).toBe('s1');
     expect(body.get('approved')).toBe('true');

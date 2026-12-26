@@ -5,6 +5,7 @@ import { useT } from '../lib/i18n';
 import { useAttention } from '../connectors/Connectors';
 import { renews, share, usePlan } from '../settings/plan';
 import { settingsPath } from '../settings/path';
+import { usePlatform } from '../lib/platform';
 import { Icon } from './icons';
 
 /** initials are up to two letters of a name, or of the address when there is none. */
@@ -29,6 +30,7 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const t = useT();
   const navigate = useNavigate();
   const attention = useAttention();
+  const assistant = usePlatform().has('assistant');
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
@@ -70,7 +72,7 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         <div className="absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-card border border-line bg-card p-1.5 shadow-xl">
           <p className="truncate px-3 pt-1.5 pb-1 text-sm text-ink-subtle">{me.email}</p>
           <div role="menu" aria-label={t('shell.account')}>
-            <Used onOpen={() => setOpen(false)} />
+            {assistant && <Used onOpen={() => setOpen(false)} />}
             <div role="group" className="mt-1 border-t border-line pt-1">
               <Link to={settingsPath('general')} role="menuitem" className={item} onClick={() => setOpen(false)}>
                 <Icon name="sliders" className="size-[18px] text-ink-muted" />
@@ -110,15 +112,17 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <span className="block truncate text-sm text-ink-subtle">{where}</span>
         </span>
       </button>
-      <Link
-        to={settingsPath('connectors')}
-        aria-label={attention > 0 ? `${t('shell.connectors')}: ${t('connectors.needsSignIn')}` : t('shell.connectors')}
-        title={t('shell.connectors')}
-        className="relative order-first shrink-0 rounded-full p-2.5 text-ink-muted hover:bg-muted hover:text-ink"
-      >
-        <Icon name="plug" className="size-5" />
-        {attention > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-card bg-highlight" />}
-      </Link>
+      {assistant && (
+        <Link
+          to={settingsPath('connectors')}
+          aria-label={attention > 0 ? `${t('shell.connectors')}: ${t('connectors.needsSignIn')}` : t('shell.connectors')}
+          title={t('shell.connectors')}
+          className="relative order-first shrink-0 rounded-full p-2.5 text-ink-muted hover:bg-muted hover:text-ink"
+        >
+          <Icon name="plug" className="size-5" />
+          {attention > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-card bg-highlight" />}
+        </Link>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Me, StoreApp } from '../lib/types';
 import { useT } from '../lib/i18n';
 import { request } from '../lib/api';
+import { usePlatform } from '../lib/platform';
 import { Account } from './Account';
 import { Icon } from './icons';
 import { Mark } from './Mark';
@@ -17,6 +18,7 @@ import { Mark } from './Mark';
 export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => void; onMenu?: () => void }) {
   const t = useT();
   const { pathname } = useLocation();
+  const platform = usePlatform();
   const chat = pathname === '/' || pathname.startsWith('/c/');
   return (
     <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-card px-3 md:h-[4.5rem] md:gap-6 md:px-6">
@@ -25,18 +27,29 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
           <Icon name="menu" />
         </button>
       )}
-      <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 font-head text-lg font-extrabold tracking-tight">
+      <Link to={platform.home} className="flex min-w-0 shrink-0 items-center gap-2.5 font-head text-lg font-extrabold tracking-tight">
         <Mark />
-        {t('app.name')}
+        {platform.name}
       </Link>
       <nav aria-label={t('shell.places')} className="hidden min-w-0 flex-1 items-center gap-1 md:flex">
-        <Place to="/" current={chat}>
-          {t('shell.assistant')}
-        </Place>
-        <Framed team={me.workspace_type === 'team'} />
-        <Place to="/apps" current={pathname === '/apps'}>
-          {t('shell.apps')}
-        </Place>
+        {platform.has('assistant') && (
+          <Place to="/" current={chat}>
+            {t('shell.assistant')}
+          </Place>
+        )}
+        {platform.has('apps') && (
+          <>
+            <Framed team={me.workspace_type === 'team'} />
+            <Place to="/apps" current={pathname === '/apps'}>
+              {t('shell.apps')}
+            </Place>
+          </>
+        )}
+        {platform.has('keys') && (
+          <Place to="/keys" current={pathname === '/keys'}>
+            {t('sandbox.title')}
+          </Place>
+        )}
       </nav>
       <span className="flex-1 md:hidden" />
       <Account me={me} onSignOut={onSignOut} />

@@ -147,6 +147,10 @@ func (h *Handlers) HandleSSOConfig(w http.ResponseWriter, r *http.Request) {
 	// offer, and auth.IssueSession refuses whatever it would have.
 	answer["launched"] = settings.Bool(settings.Launched)
 
+	// What this platform is: its name, and the parts of the web it is made of.
+	answer["name"] = config.BrandShortName()
+	answer["places"] = config.Places()
+
 	answer["google"] = map[string]any{"enabled": false}
 	if h.GoogleLoginEnabled() && h.LocalLoginAllowed() {
 		answer["google"] = map[string]any{"enabled": true, "start_url": h.GoogleStartURL()}
