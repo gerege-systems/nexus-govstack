@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -391,5 +392,24 @@ func TestFromTheFormToTheCertificate(t *testing.T) {
 	o = w.do(200, "GET", "/v1/applications/"+id, "")
 	if strings.Contains(fmt.Sprint(o), "Тэнгэр") || o.len("log") < 10 {
 		t.Fatalf("those in charge see where it was, and no answers: %v", o)
+	}
+}
+
+func TestThePortalHasAName(t *testing.T) {
+	open := func(name string) string {
+		t.Setenv(envName, name)
+		files, _ := fs.Sub(portal, "portal")
+		rec := httptest.NewRecorder()
+		portalPage(files, "portal.html")(rec, httptest.NewRequest("GET", "/portal", nil))
+		if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+			t.Fatal(rec.Code, rec.Header())
+		}
+		return rec.Body.String()
+	}
+	if strings.Contains(open(""), "data-name") {
+		t.Fatal("it has no name of its own")
+	}
+	if !strings.Contains(open(`Хурдан "1" <Платформ>`), `<html data-name="Хурдан &#34;1&#34; &lt;Платформ&gt;" lang="mn">`) {
+		t.Fatal("the page is told the name")
 	}
 }

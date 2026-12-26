@@ -7,6 +7,7 @@
 
 ## [Гараагүй]
 
+- Registration блокийн порталыг `REGISTRATION_NAME`-аар өөрөө нэрлэж болно.
 - Identity блокт хүний өөрийн хуудас `/me` нэмэгдэв: нэвтэрсэн хөтчүүд, өгсөн зөвшөөрөл, түүх. Тэндээс аль нэгийг нь болиулж,
   эсвэл нэвтрэлтээ бүхэлд нь хааж болно. Шинэ хөтчөөс нэвтэрвэл хайрцагт нь мэдэгдэнэ (`IDENTITY_MESSAGING_URL`,
   `IDENTITY_MESSAGING_KEY`, `IDENTITY_MAIL_DOMAIN`). Мөн тэндээ passkey (`substantial` түвшин) эсвэл Authenticator апп (`low`) нэмж, тэр түвшнийг
