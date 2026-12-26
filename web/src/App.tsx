@@ -22,7 +22,7 @@ import { Settings } from './settings/Settings';
 import { settingsPath } from './settings/path';
 import { safeNext } from './apps/protocol';
 import { apply, themeAtom } from './lib/theme';
-import { Header } from './shell/Header';
+import { DeveloperPlaces, Header } from './shell/Header';
 import { Loading } from './ui';
 import { usePlatform } from './lib/platform';
 import { TrialKeys } from './apps/SandboxKeys';
@@ -41,6 +41,7 @@ export function App() {
   const lang = useAtomValue(langAtom);
   document.documentElement.lang = lang;
   apply(useAtomValue(themeAtom));
+  const t = useT();
   const client = useQueryClient();
   const me = useQuery({
     queryKey: ['me'],
@@ -105,7 +106,12 @@ export function App() {
           element={
             platform.has('developer') ? (
               <Framed me={me.data!} onSignOut={signOut}>
-                {page}
+                <div className="flex h-full flex-col">
+                  <nav aria-label={t('shell.places')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-card px-2 py-1 md:hidden">
+                    <DeveloperPlaces />
+                  </nav>
+                  <div className="min-h-0 flex-1">{page}</div>
+                </div>
               </Framed>
             ) : (
               <Navigate to={platform.home} replace />
