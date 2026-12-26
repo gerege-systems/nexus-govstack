@@ -51,6 +51,10 @@ export function Sidebar(props: { me: Me; current: string | null; onOpen: (id: st
         <Icon name="plus" className="size-5" />
         {t('shell.new')}
       </button>
+      <NavLink to="/blocks" className={(at) => `${place(at)} md:hidden`}>
+        <Icon name="blocks" className="size-[18px] text-ink-muted" />
+        {t('shell.blocks')}
+      </NavLink>
       <NavLink to="/apps" className={(at) => `${place(at)} md:hidden`}>
         <Icon name="apps" className="size-[18px] text-ink-muted" />
         {t('shell.apps')}

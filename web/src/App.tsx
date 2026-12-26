@@ -124,14 +124,17 @@ export function App() {
       {Object.entries(moved).map(([from, part]) => (
         <Route key={from} path={from} element={<Navigate to={settingsPath(part)} replace />} />
       ))}
-      <Route
-        path="/apps"
-        element={
-          <Shell me={me.data} onSignOut={signOut}>
-            <Apps me={me.data} />
-          </Shell>
-        }
-      />
+      {['/apps', '/blocks'].map((path) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <Shell me={me.data!} onSignOut={signOut}>
+              <Apps me={me.data!} blocks={path === '/blocks'} />
+            </Shell>
+          }
+        />
+      ))}
       <Route
         path="/apps/:slug"
         element={

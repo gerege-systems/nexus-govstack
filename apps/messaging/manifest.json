@@ -1,6 +1,7 @@
 {
   "id": "mn.gerege.messaging",
   "type": "external",
+  "block": true,
   "name": "Messaging",
   "version": "0.1.0",
   "platform": ">=0.1.0",

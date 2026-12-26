@@ -20,6 +20,7 @@ one can do:
 
 ## For the people who use them
 
+- A GovStack building block (`"block": true` in its manifest) is on the page `/blocks`, every other app on `/apps`. Nothing else differs.
 - `/apps` has three parts: your apps, apps you can add, and apps you gave access.
 - A person adds their own apps (`/me/apps`). An administrator adds a team workspace's
   (`/workspace/apps`).

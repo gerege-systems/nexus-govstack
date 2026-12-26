@@ -6,7 +6,7 @@ import { renderWith } from '../test/render';
 describe('LinkError', () => {
   it('says why a link was refused and offers to sign in again', async () => {
     renderWith(<LinkError />, '/profile?link_error=second_factor_required');
-    expect(screen.getByRole('alert')).toHaveTextContent('Нууц үгээс гадна passkey, e-ID эсвэл баталгаажуулагч app хэрэгтэй.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Нууц үгээс гадна passkey, e-ID эсвэл баталгаажуулагч апп хэрэгтэй.');
     expect(screen.getByRole('button', { name: 'Дахин нэвтрэх' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Хаах' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -33,7 +33,7 @@ describe('a platform for one thing', () => {
     renderWith(<App />);
     expect(await screen.findByRole('heading', { name: 'Туршилтын түлхүүр' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Баримт' })).toHaveAttribute('href', '/docs/');
-    expect(screen.queryByRole('link', { name: 'App-ууд' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Аппууд' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Туслах' })).not.toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Хөгжүүлэгч'));
   });
@@ -48,7 +48,7 @@ describe('a platform for one thing', () => {
   it('leaves developers out of the other platforms', async () => {
     serve({ places: ['apps'] });
     renderWith(<App />, '/developer');
-    expect(await screen.findByRole('heading', { name: 'App-ууд' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Аппууд' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Миний бүртгэсэн апп' })).not.toBeInTheDocument();
   });
 

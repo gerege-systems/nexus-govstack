@@ -1,6 +1,7 @@
 {
   "id": "mn.gerege.consent",
   "type": "external",
+  "block": true,
   "name": "Consent",
   "version": "0.1.0",
   "platform": ">=0.1.0",
