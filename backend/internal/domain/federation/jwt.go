@@ -124,3 +124,30 @@ func (c *Client) VerifyIDToken(ctx context.Context, token string) (map[string]an
 	}
 	return c.verifyIDToken(ctx, meta, token, "")
 }
+
+// logoutEvent is what makes a token of the provider's a logout token.
+const logoutEvent = "http://schemas.openid.net/event/backchannel-logout"
+
+// VerifyLogoutToken checks the token with which the provider says that somebody
+// signed out there, and gives the sid of the session that ended. A token
+// without one names every session of a person, which Gerege Nexus does not take:
+// it asks for sid when it is registered.
+func (c *Client) VerifyLogoutToken(ctx context.Context, token string) (string, error) {
+	claims, err := c.VerifyIDToken(ctx, token)
+	if err != nil {
+		return "", err
+	}
+	// An id_token has a nonce and no events: neither passes for the other.
+	events, _ := claims["events"].(map[string]any)
+	if _, ok := events[logoutEvent].(map[string]any); !ok {
+		return "", errors.New("the token does not say that somebody signed out")
+	}
+	if _, has := claims["nonce"]; has {
+		return "", errors.New("a logout token carries no nonce")
+	}
+	sid := stringClaim(claims, "sid")
+	if sid == "" {
+		return "", errors.New("the logout token names no session")
+	}
+	return sid, nil
+}

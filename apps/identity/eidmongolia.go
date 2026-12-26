@@ -84,6 +84,7 @@ func newEIDMongolia(config eid.Config, check eid.RevocationChecker, mode eid.Rev
 
 // The application is on the person's own phone and opens with a PIN.
 func (*eidMongolia) acr() string             { return "idbb:acr:linked-wallet-static-code" }
+func (*eidMongolia) amr() []string           { return []string{"eid", "mfa"} } // the key on their phone, and its PIN
 func (*eidMongolia) factors() [][]authFactor { return [][]authFactor{{{Type: "Wallet"}}} }
 func (*eidMongolia) claims() []string {
 	return []string{"name", "given_name", "family_name", "gender", "birthdate", claimGerege}

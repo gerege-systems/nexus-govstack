@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -155,6 +156,8 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint":                                   i.issuer + "/oauth/token",
 		"userinfo_endpoint":                                i.issuer + "/oidc/userinfo",
 		"end_session_endpoint":                             i.issuer + "/oidc/logout",
+		"backchannel_logout_supported":                     true,
+		"backchannel_logout_session_supported":             true,
 		"prompt_values_supported":                          []string{"none", "login", "consent"},
 		"jwks_uri":                                         i.issuer + "/.well-known/jwks.json",
 		"registration_endpoint":                            i.issuer + "/client-mgmt/oidc-client",
@@ -163,7 +166,7 @@ func (i *identity) discovery(w http.ResponseWriter, _ *http.Request) {
 		"response_modes_supported":                         []string{"query"},
 		"grant_types_supported":                            []string{"authorization_code"},
 		"subject_types_supported":                          []string{"pairwise"},
-		"acr_values_supported":                             []string{i.provider.acr()},
+		"acr_values_supported":                             append([]string{i.provider.acr()}, levels...),
 		"id_token_signing_alg_values_supported":            []string{"RS256"},
 		"userinfo_signing_alg_values_supported":            []string{"RS256"},
 		"userinfo_encryption_alg_values_supported":         []string{"RSA-OAEP-256", "ECDH-ES+A256KW"},
@@ -258,17 +261,18 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 	}
 	code := hashed(f.Get("code"))
 	var g struct {
-		id, person, redirect, nonce, challenge string
-		scopes                                 []string
-		at                                     time.Time
+		id, person, redirect, nonce, challenge, acr string
+		scopes, amr                                 []string
+		session                                     *string
+		at                                          time.Time
 	}
 	var answer map[string]any
 	err = pgx.BeginFunc(r.Context(), i.DB(), func(tx pgx.Tx) error {
 		var used bool
-		err := tx.QueryRow(r.Context(), `SELECT id::text, person_id::text, redirect_uri, nonce, code_challenge, scopes, authenticated_at, used_at IS NOT NULL
+		err := tx.QueryRow(r.Context(), `SELECT id::text, person_id::text, redirect_uri, nonce, code_challenge, scopes, authenticated_at, acr, amr, session_id::text, used_at IS NOT NULL
 			FROM grants WHERE code_hash = $1 AND client_id = $2 AND expires_at > now()
 			AND EXISTS (SELECT FROM people WHERE id = person_id AND disabled_at IS NULL) FOR UPDATE`, code, c.id).
-			Scan(&g.id, &g.person, &g.redirect, &g.nonce, &g.challenge, &g.scopes, &g.at, &used)
+			Scan(&g.id, &g.person, &g.redirect, &g.nonce, &g.challenge, &g.scopes, &g.at, &g.acr, &g.amr, &g.session, &used)
 		if err != nil {
 			return err
 		}
@@ -297,9 +301,15 @@ func (i *identity) token(w http.ResponseWriter, r *http.Request) {
 		}
 		half := sha256.Sum256([]byte(access))
 		claims := map[string]any{"iss": i.issuer, "sub": sub, "aud": c.id, "iat": now.Unix(), "exp": now.Add(tokenLife).Unix(),
-			"auth_time": g.at.Unix(), "acr": i.provider.acr(), "at_hash": base64.RawURLEncoding.EncodeToString(half[:16])}
+			"auth_time": g.at.Unix(), "acr": cmp.Or(g.acr, i.provider.acr()), "at_hash": base64.RawURLEncoding.EncodeToString(half[:16])}
 		if g.nonce != "" {
 			claims["nonce"] = g.nonce
+		}
+		if len(g.amr) > 0 {
+			claims["amr"] = g.amr
+		}
+		if g.session != nil {
+			claims["sid"] = i.sid(*g.session, c.id)
 		}
 		id, err := sign(keys, "JWT", claims)
 		if err != nil {

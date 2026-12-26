@@ -125,8 +125,8 @@ func (s *SessionStore) SwitchWorkspace(ctx context.Context, token, workspaceID s
 	if err := tx.QueryRow(ctx,
 		// created_at is copied: it is OIDC's auth_time, and switching
 		// workspace is not signing in again.
-		`INSERT INTO workspace.sessions (token_hash, user_id, workspace_id, auth_method, user_agent, ip_address, expires_at, created_at)
-		 SELECT $2, user_id, $3, auth_method, user_agent, ip_address, expires_at, created_at
+		`INSERT INTO workspace.sessions (token_hash, user_id, workspace_id, auth_method, user_agent, ip_address, expires_at, created_at, sso_session)
+		 SELECT $2, user_id, $3, auth_method, user_agent, ip_address, expires_at, created_at, sso_session
 		   FROM workspace.sessions WHERE token_hash = $1
 		 RETURNING expires_at`,
 		secrethash.Hex(token), secrethash.Hex(next), workspaceID).Scan(&expiresAt); err != nil {

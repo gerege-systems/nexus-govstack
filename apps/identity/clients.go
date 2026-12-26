@@ -50,7 +50,7 @@ var mistakes = map[mistake]string{
 	"invalid_input":            "status is active or inactive",
 	"invalid_claim":            "userClaims has a claim that is not known, or none",
 	"invalid_acr":              "authContextRefs has a class that is not known, or none",
-	"invalid_uri":              "logoUri has to be an https address",
+	"invalid_uri":              "logoUri has to be an https address, and backchannelLogoutUri one on the site of a redirectUri",
 	"invalid_redirect_uri":     "redirectUris has to have https addresses, each once and without a fragment",
 	"invalid_grant_type":       "the one grant type is authorization_code",
 	"invalid_client_auth":      "clientAuthMethods is private_key_jwt with a publicKey, or client_secret_basic and client_secret_post with a random clientSecret of 43 to 200 characters",
@@ -119,6 +119,8 @@ type clientBody struct {
 	ClientAuthMethods []string        `json:"clientAuthMethods"`
 	// ClientSecret is instead of a key, for software that has only a secret.
 	ClientSecret string `json:"clientSecret"`
+	// BackchannelLogoutURI is told when a person signs out.
+	BackchannelLogoutURI string `json:"backchannelLogoutUri"`
 }
 
 func length(s string, most int) bool { return s != "" && utf8.RuneCountInString(s) <= most }
@@ -144,7 +146,7 @@ func (i *identity) profile(c clientBody) error {
 		return mistake("invalid_client_name")
 	case !length(c.LogoURI, 1024) || !i.address(c.LogoURI):
 		return mistake("invalid_uri")
-	case len(c.AuthContextRefs) == 0 || !subset(c.AuthContextRefs, knownACRs):
+	case len(c.AuthContextRefs) == 0 || !subset(c.AuthContextRefs, slices.Concat(knownACRs, levels)):
 		return mistake("invalid_acr")
 	case len(c.UserClaims) == 0 || !subset(c.UserClaims, knownClaims):
 		return mistake("invalid_claim")
@@ -155,8 +157,19 @@ func (i *identity) profile(c clientBody) error {
 	case len(c.RedirectURIs) == 0 || len(c.RedirectURIs) > 20 || slices.ContainsFunc(c.RedirectURIs, func(u string) bool { return !i.address(u) }),
 		len(slices.Compact(slices.Sorted(slices.Values(c.RedirectURIs)))) != len(c.RedirectURIs):
 		return mistake("invalid_redirect_uri")
+	case c.BackchannelLogoutURI != "" && (!i.address(c.BackchannelLogoutURI) || !onSiteOf(c.BackchannelLogoutURI, c.RedirectURIs)):
+		return mistake("invalid_uri")
 	}
 	return nil
+}
+
+// onSiteOf reports whether an address is on the same site as one of the others.
+func onSiteOf(address string, others []string) bool {
+	want, err := url.Parse(address)
+	return err == nil && slices.ContainsFunc(others, func(o string) bool {
+		own, err := url.Parse(o)
+		return err == nil && own.Scheme == want.Scheme && own.Host == want.Host
+	})
 }
 
 func (i *identity) address(raw string) bool {
@@ -234,9 +247,9 @@ func (i *identity) insertClient(ctx context.Context, owner blocksdk.Client, c cl
 		return err
 	}
 	return pgx.BeginFunc(ctx, i.DB(), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO clients (id, owner_id, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key, secret_hash)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, c.ClientID, owner.ID, strings.TrimSpace(c.ClientName), c.RelyingPartyID, c.LogoURI,
-			c.RedirectURIs, c.AuthContextRefs, c.UserClaims, kept, secretHash)
+		_, err := tx.Exec(ctx, `INSERT INTO clients (id, owner_id, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key, secret_hash, backchannel_logout_uri)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, c.ClientID, owner.ID, strings.TrimSpace(c.ClientName), c.RelyingPartyID, c.LogoURI,
+			c.RedirectURIs, c.AuthContextRefs, c.UserClaims, kept, secretHash, c.BackchannelLogoutURI)
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
 			return mistake("duplicate_client_id")
@@ -257,8 +270,8 @@ func (i *identity) sameClient(ctx context.Context, owner blocksdk.Client, c clie
 	var kept *string
 	var secretHash []byte
 	there := clientBody{ClientID: c.ClientID}
-	err := i.DB().QueryRow(ctx, `SELECT owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key::text, secret_hash FROM clients WHERE id = $1`, c.ClientID).
-		Scan(&ownerID, &there.ClientName, &there.RelyingPartyID, &there.LogoURI, &there.RedirectURIs, &there.AuthContextRefs, &there.UserClaims, &kept, &secretHash)
+	err := i.DB().QueryRow(ctx, `SELECT owner_id::text, name, relying_party, logo_uri, redirect_uris, acrs, claims, public_key::text, secret_hash, backchannel_logout_uri FROM clients WHERE id = $1`, c.ClientID).
+		Scan(&ownerID, &there.ClientName, &there.RelyingPartyID, &there.LogoURI, &there.RedirectURIs, &there.AuthContextRefs, &there.UserClaims, &kept, &secretHash, &there.BackchannelLogoutURI)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -267,7 +280,8 @@ func (i *identity) sameClient(ctx context.Context, owner blocksdk.Client, c clie
 	}
 	same := ownerID == owner.ID && c.proves(kept, secretHash) && there.ClientName == strings.TrimSpace(c.ClientName) &&
 		there.RelyingPartyID == c.RelyingPartyID && there.LogoURI == c.LogoURI && slices.Equal(there.RedirectURIs, c.RedirectURIs) &&
-		slices.Equal(there.AuthContextRefs, c.AuthContextRefs) && slices.Equal(there.UserClaims, c.UserClaims)
+		slices.Equal(there.AuthContextRefs, c.AuthContextRefs) && slices.Equal(there.UserClaims, c.UserClaims) &&
+		there.BackchannelLogoutURI == c.BackchannelLogoutURI
 	if !same {
 		return false, mistake("duplicate_client_id")
 	}
@@ -325,8 +339,8 @@ func (i *identity) updateClient(w http.ResponseWriter, r *http.Request, owner bl
 	}
 	if err == nil {
 		err = pgx.BeginFunc(r.Context(), i.DB(), func(tx pgx.Tx) error {
-			tag, err := tx.Exec(r.Context(), `UPDATE clients SET name = $3, logo_uri = $4, redirect_uris = $5, acrs = $6, claims = $7, active = $8 WHERE id = $1 AND owner_id = $2`,
-				id, owner.ID, strings.TrimSpace(c.ClientName), c.LogoURI, c.RedirectURIs, c.AuthContextRefs, c.UserClaims, c.Status == "active")
+			tag, err := tx.Exec(r.Context(), `UPDATE clients SET name = $3, logo_uri = $4, redirect_uris = $5, acrs = $6, claims = $7, active = $8, backchannel_logout_uri = $9 WHERE id = $1 AND owner_id = $2`,
+				id, owner.ID, strings.TrimSpace(c.ClientName), c.LogoURI, c.RedirectURIs, c.AuthContextRefs, c.UserClaims, c.Status == "active", c.BackchannelLogoutURI)
 			if err != nil {
 				return err
 			}

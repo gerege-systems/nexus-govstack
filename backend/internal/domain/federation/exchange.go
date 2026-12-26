@@ -49,6 +49,9 @@ type Identity struct {
 	// AuthenticatedAt is when they did, which can be hours before now.
 	AuthenticatedAt time.Time
 
+	// SessionID is the provider's sid: what it names when the person signs out there.
+	SessionID string
+
 	// Claims is everything the provider actually said, verified, before this
 	// struct picked the handful of fields a sign-in needs. It is kept because
 	// a person is entitled to see what was handed over about them, and because
@@ -154,6 +157,7 @@ func (c *Client) Exchange(ctx context.Context, code, codeVerifier, nonce string)
 		WorkspaceSlug: slugClaim(claims),
 		WorkspaceID:   stringClaim(claims, "workspace_id"),
 		IDToken:       tokens.IDToken,
+		SessionID:     stringClaim(claims, "sid"),
 	}
 	if identity.Subject == "" {
 		return nil, errors.New("the SSO provider's id_token carries no subject")

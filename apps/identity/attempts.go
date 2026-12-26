@@ -312,8 +312,8 @@ func (i *identity) approve(ctx context.Context, a *attempt, who *evidence) error
 				return err
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE attempts SET status = 'approved', provider_state = NULL, checks = NULL, person_id = $2, attributes = $3, answers = $4, authenticated_at = now()
-			WHERE id = $1 AND status IN ('waiting', 'linked')`, a.id, person, attributes, answers)
+		_, err = tx.Exec(ctx, `UPDATE attempts SET status = 'approved', provider_state = NULL, checks = NULL, person_id = $2, attributes = $3, answers = $4, authenticated_at = now(), level = $5, amr = $6
+			WHERE id = $1 AND status IN ('waiting', 'linked')`, a.id, person, attributes, answers, levelHigh, i.provider.amr())
 		return err
 	})
 }

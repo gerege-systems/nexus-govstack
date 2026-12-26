@@ -39,6 +39,8 @@ type transaction struct {
 	essential, voluntary []string
 	browser              []byte
 	askConsent           bool
+	level                string // that the person has to prove at least
+	byLevel              bool   // the client is told the level
 }
 
 func (t *transaction) claims() []string { return slices.Concat(t.essential, t.voluntary) }
@@ -47,9 +49,9 @@ func (t *transaction) claims() []string { return slices.Concat(t.essential, t.vo
 func (i *identity) transactionBy(ctx context.Context, hash []byte) (*transaction, error) {
 	t := transaction{hash: hash}
 	var id string
-	err := i.DB().QueryRow(ctx, `SELECT client_id, redirect_uri, state, nonce, scopes, essential, voluntary, browser_hash, ask_consent
+	err := i.DB().QueryRow(ctx, `SELECT client_id, redirect_uri, state, nonce, scopes, essential, voluntary, browser_hash, ask_consent, level, by_level
 		FROM transactions WHERE hash = $1 AND completed_at IS NULL AND expires_at > now()`, hash).
-		Scan(&id, &t.redirect, &t.state, &t.nonce, &t.scopes, &t.essential, &t.voluntary, &t.browser, &t.askConsent)
+		Scan(&id, &t.redirect, &t.state, &t.nonce, &t.scopes, &t.essential, &t.voluntary, &t.browser, &t.askConsent, &t.level, &t.byLevel)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -149,7 +151,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 	case q.Get("code_challenge_method") != "" && q.Get("code_challenge_method") != "S256", challenge != "" && (len(challenge) != 43 || q.Get("code_challenge_method") == ""):
 		fail("invalid_request", "code_challenge_method has to be S256")
 		return
-	case !slices.Contains(c.acrs, i.provider.acr()):
+	case !slices.Contains(c.acrs, i.provider.acr()) && weakest(c.acrs) == "":
 		fail("invalid_request", "the client is not registered for "+i.provider.acr()+", which is how people sign in here")
 		return
 	case c.secret != nil && challenge == "":
@@ -163,7 +165,8 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	if s != nil && (slices.Contains(prompt, "login") || slices.Contains(prompt, "select_account") || !s.recent(q.Get("max_age"))) {
+	level, byLevel := c.level(q.Get("acr_values"))
+	if s != nil && (!enough(s.level, level) || slices.Contains(prompt, "login") || slices.Contains(prompt, "select_account") || !s.recent(q.Get("max_age"))) {
 		s = nil
 	}
 	if s == nil && quiet {
@@ -183,7 +186,7 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 
 	id, browser := secret(), secret()
 	t := &transaction{hash: hashed(id), client: c, redirect: redirect, state: q.Get("state"), nonce: q.Get("nonce"), scopes: asked,
-		essential: essential, voluntary: voluntary, askConsent: slices.Contains(prompt, "consent")}
+		essential: essential, voluntary: voluntary, askConsent: slices.Contains(prompt, "consent"), level: level, byLevel: byLevel}
 	var agreed []string
 	var before bool
 	if s != nil {
@@ -196,9 +199,9 @@ func (i *identity) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := i.DB().Exec(r.Context(), `INSERT INTO transactions (hash, browser_hash, client_id, redirect_uri, state, nonce, scopes, essential, voluntary, locales, code_challenge, expires_at, ask_consent)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, t.hash, hashed(browser), c.id, redirect, q.Get("state"), q.Get("nonce"),
-		asked, essential, voluntary, append([]string{}, locales...), challenge, time.Now().Add(transactionLife), t.askConsent); err != nil {
+	if _, err := i.DB().Exec(r.Context(), `INSERT INTO transactions (hash, browser_hash, client_id, redirect_uri, state, nonce, scopes, essential, voluntary, locales, code_challenge, expires_at, ask_consent, level, by_level)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, t.hash, hashed(browser), c.id, redirect, q.Get("state"), q.Get("nonce"),
+		asked, essential, voluntary, append([]string{}, locales...), challenge, time.Now().Add(transactionLife), t.askConsent, level, byLevel); err != nil {
 		blocksdk.Broken(w, r, err)
 		return
 	}
@@ -243,6 +246,7 @@ type view struct {
 	Query                     url.Values // of the request to sign out, to be sent again
 	Back, Other               string
 	Site                      string // of the service, to go back to
+	Stay                      string // services that signing out here does not sign out of
 	Transaction, Client, Host string
 	Essential, Voluntary      []string
 	Wallet, Signs, Registers  bool
@@ -307,7 +311,12 @@ func (i *identity) front(w http.ResponseWriter, r *http.Request) {
 		blocksdk.Broken(w, r, err)
 		return
 	}
-	i.render(w, r, http.StatusOK, view{Front: true, Known: s != nil})
+	stay, err := i.staying(r.Context(), s)
+	if err != nil {
+		blocksdk.Broken(w, r, err)
+		return
+	}
+	i.render(w, r, http.StatusOK, view{Front: true, Known: s != nil, Stay: stay})
 }
 
 // onPage is the transaction a page asks about. The type of the body keeps other
@@ -719,8 +728,11 @@ func (i *identity) complete(ctx context.Context, t *transaction, a *attempt) (to
 			return err
 		}
 		var sealed []byte
-		var claims, scopes []string
-		if err := tx.QueryRow(ctx, `SELECT attributes, accepted_claims, accepted_scopes FROM attempts WHERE id = $1`, a.id).Scan(&sealed, &claims, &scopes); err != nil {
+		var claims, scopes, amr []string
+		var level string
+		var session *string // none in a wallet, or when it has just ended
+		if err := tx.QueryRow(ctx, `SELECT a.attributes, a.accepted_claims, a.accepted_scopes, a.level, a.amr, s.id::text FROM attempts a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.id = $1`,
+			a.id).Scan(&sealed, &claims, &scopes, &level, &amr, &session); err != nil {
 			return err
 		}
 		var all map[string]string
@@ -739,14 +751,23 @@ func (i *identity) complete(ctx context.Context, t *transaction, a *attempt) (to
 			}
 			kept[claimNumber] = string(national)
 		}
+		acr := i.provider.acr()
+		if t.byLevel {
+			acr = level
+		}
 		hash := hashed(code)
 		attributes, err := i.sealJSON(kept, "grant:"+hex.EncodeToString(hash))
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO grants (code_hash, client_id, person_id, redirect_uri, nonce, code_challenge, scopes, attributes, authenticated_at, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, hash, t.client.id, a.person, t.redirect, t.nonce, challenge, scopes, attributes, a.at, time.Now().Add(codeLife)); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO grants (code_hash, client_id, person_id, redirect_uri, nonce, code_challenge, scopes, attributes, authenticated_at, expires_at, acr, amr, session_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, hash, t.client.id, a.person, t.redirect, t.nonce, challenge, scopes, attributes, a.at, time.Now().Add(codeLife), acr, amr, session); err != nil {
 			return err
+		}
+		if session != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO session_clients (session_id, client_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, *session, t.client.id); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE attempts SET attributes = NULL, provider_state = NULL WHERE transaction_hash = $1`, t.hash); err != nil {
 			return err

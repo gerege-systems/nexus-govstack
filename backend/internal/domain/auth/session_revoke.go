@@ -191,6 +191,21 @@ func (h *Handlers) SignedInAt(ctx context.Context, token string, at time.Time) e
 	return err
 }
 
+// OpenedAtProvider keeps which session at the SSO provider a new session is of.
+func (h *Handlers) OpenedAtProvider(ctx context.Context, token, providerSession string) error {
+	_, err := h.sessions.db.Exec(nexus.WithoutWorkspace(ctx),
+		`UPDATE workspace.sessions SET sso_session = $2 WHERE token_hash = $1`, secrethash.Hex(token), providerSession)
+	return err
+}
+
+// EndProviderSession ends the sessions here that are of one at the SSO provider.
+// The caller has checked the provider's word that it ended.
+func (h *Handlers) EndProviderSession(ctx context.Context, providerSession string) (int64, error) {
+	tag, err := h.sessions.db.Exec(nexus.WithoutWorkspace(ctx),
+		`UPDATE workspace.sessions SET revoked_at = NOW() WHERE sso_session = $1 AND $1 <> '' AND revoked_at IS NULL`, providerSession)
+	return tag.RowsAffected(), err
+}
+
 // Standing is how a session was opened, for a guard stricter than a person's
 // own pages: the deployment's administration.
 type Standing struct {

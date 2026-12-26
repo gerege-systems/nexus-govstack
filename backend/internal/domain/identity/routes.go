@@ -43,6 +43,9 @@ func (h *Handlers) SignInRoutes(r chi.Router, login, poll, eidStart, eidQR, form
 			r.With(formPost).Post("/auth/"+s.Key+"/callback", AppleFormPost)
 		}
 	}
+	// The SSO provider's word that somebody signed out there: a form, from its
+	// server and no browser. The signed token in it is the whole authority.
+	r.Post("/auth/sso/backchannel-logout", h.HandleSSOBackchannelLogout)
 	r = r.With(security.RequireJSONBody)
 	// Auth with rate limiting
 	// Every path by which this deployment establishes an identity of its
