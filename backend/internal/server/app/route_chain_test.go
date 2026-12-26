@@ -110,6 +110,8 @@ and say in the commit message which guard moved and why.
 
 // serviceWithoutDatabase is the plane with everything Routes reads, and no pool.
 func serviceWithoutDatabase(t *testing.T) *Service {
+	// Every part a platform can have, so that the record is of all the routes.
+	t.Setenv("PLATFORM_PLACES", "assistant,apps,developer")
 	t.Helper()
 	t.Setenv("SSO_ISSUER", "http://route-chains.test")
 	// nexus.RateLimit and nexus.QuotaGate resolve a process-wide capability at
@@ -314,4 +316,21 @@ func diffLines(want, got string) string {
 		}
 	}
 	return b.String()
+}
+
+// A platform that is not made for developers has none of their routes, rather
+// than hiding the page in front of them.
+func TestOnlyADeveloperPlatformRegistersApps(t *testing.T) {
+	s := serviceWithoutDatabase(t)
+	t.Setenv("PLATFORM_PLACES", "")
+	router := chi.NewRouter()
+	s.Routes(router)
+	for _, path := range []string{"/api/v1/oauth-clients/", "/api/v1/sandbox-keys"} {
+		if router.Match(chi.NewRouteContext(), http.MethodGet, path) {
+			t.Errorf("GET %s is served by a platform without that part", path)
+		}
+	}
+	if !router.Match(chi.NewRouteContext(), http.MethodGet, "/api/v1/oauth2/grants") {
+		t.Error("people must still see, and take back, what they allowed")
+	}
 }

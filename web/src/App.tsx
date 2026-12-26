@@ -26,13 +26,13 @@ import { Header } from './shell/Header';
 import { Loading } from './ui';
 import { usePlatform } from './lib/platform';
 import { TrialKeys } from './apps/SandboxKeys';
+import { Developer } from './apps/Developer';
 
 /** moved is where the pages that became parts of the settings went, for old links. */
 const moved: Record<string, string> = {
   '/preferences': 'instructions',
   '/security': 'security',
   '/connectors': 'connectors',
-  '/developer': 'developer',
   '/archive': 'archive',
 };
 
@@ -95,16 +95,24 @@ export function App() {
           </Framed>
         }
       />
-      {platform.has('keys') && (
+      {[
+        { path: '/keys', page: <TrialKeys /> },
+        { path: '/developer', page: <Developer me={me.data} /> },
+      ].map(({ path, page }) => (
         <Route
-          path="/keys"
+          key={path}
+          path={path}
           element={
-            <Framed me={me.data} onSignOut={signOut}>
-              <TrialKeys />
-            </Framed>
+            platform.has('developer') ? (
+              <Framed me={me.data!} onSignOut={signOut}>
+                {page}
+              </Framed>
+            ) : (
+              <Navigate to={platform.home} replace />
+            )
           }
         />
-      )}
+      ))}
       {!platform.has('assistant') && ['/', '/c/:id', '*'].map((path) => <Route key={path} path={path} element={<Navigate to={platform.home} replace />} />)}
       {Object.entries(moved).map(([from, part]) => (
         <Route key={from} path={from} element={<Navigate to={settingsPath(part)} replace />} />

@@ -232,6 +232,8 @@ func TestThePublicListHasNoStaleEntries(t *testing.T) {
 //
 //	TEST_DATABASE_URL=postgres://... go test ./internal/server/
 func routerUnderTest(t *testing.T) chi.Routes {
+	// Every part a platform can have, so that the record is of all the routes.
+	t.Setenv("PLATFORM_PLACES", "assistant,apps,developer")
 	t.Helper()
 	// The router cannot be built without a database: workspace.New syncs the
 	// bundled catalogue into it during construction. Locally that is a skip;

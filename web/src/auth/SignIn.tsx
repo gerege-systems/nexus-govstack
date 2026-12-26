@@ -109,7 +109,7 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
         <p
           className={`font-head lg:max-w-xl font-extrabold tracking-tight lg:block lg:pt-[14vh] lg:text-5xl/tight ${front ? 'max-w-60 pt-6 text-2xl' : 'hidden'}`}
         >
-          {t(platform.has('keys') ? 'signin.aboutKeys' : 'signin.about')}
+          {t(platform.has('developer') ? 'signin.aboutDeveloper' : 'signin.about')}
         </p>
       </div>
       <div className="mx-auto w-full max-w-md px-6 py-10 lg:self-center">
@@ -117,7 +117,7 @@ export function SignIn({ onSignedIn, next = '/' }: { onSignedIn: () => void; nex
           <div>
             <h1 className="text-4xl font-extrabold tracking-tight">{t(front ? 'signin.front' : 'signin.title')}</h1>
             <p className="mt-1 text-ink-muted">
-              {t(!front ? 'signin.lede' : platform.has('keys') ? 'signin.frontKeys' : platform.own ? 'signin.frontLede' : 'signin.frontBase')}
+              {t(!front ? 'signin.lede' : platform.has('developer') ? 'signin.frontDeveloper' : platform.own ? 'signin.frontLede' : 'signin.frontBase')}
             </p>
           </div>
         </div>

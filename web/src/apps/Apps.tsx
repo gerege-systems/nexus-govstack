@@ -186,7 +186,7 @@ function Everybody() {
 }
 
 /** Grants are the applications the person let in here, each one theirs to take back. */
-function Grants() {
+export function Grants() {
   return <Revocable id="grants" query="grants" path="/oauth2/grants" field="grants" />;
 }
 

@@ -29,7 +29,7 @@ function serve(platform: object, signedIn = true) {
 describe('a platform for one thing', () => {
   it('has its own name and opens at its only place', async () => {
     window.history.replaceState(null, '', '/');
-    serve({ name: 'Хөгжүүлэгч', places: ['keys'], docs_url: '/docs/' });
+    serve({ name: 'Хөгжүүлэгч', places: ['developer'], docs_url: '/docs/' });
     renderWith(<App />);
     expect(await screen.findByRole('heading', { name: 'Туршилтын түлхүүр' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Баримт' })).toHaveAttribute('href', '/docs/');
@@ -38,10 +38,24 @@ describe('a platform for one thing', () => {
     await waitFor(() => expect(document.title).toBe('Хөгжүүлэгч'));
   });
 
+  it('is where developers register their apps', async () => {
+    serve({ name: 'Хөгжүүлэгч', places: ['developer'] });
+    renderWith(<App />, '/developer');
+    expect(await screen.findByRole('heading', { name: 'Миний бүртгэсэн апп' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Бүртгэх' })).toBeInTheDocument();
+  });
+
+  it('leaves developers out of the other platforms', async () => {
+    serve({ places: ['apps'] });
+    renderWith(<App />, '/developer');
+    expect(await screen.findByRole('heading', { name: 'App-ууд' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Миний бүртгэсэн апп' })).not.toBeInTheDocument();
+  });
+
   it('says on its front page what it is for', async () => {
-    serve({ name: 'Хөгжүүлэгч', places: ['keys'], docs_url: '/docs/' }, false);
+    serve({ name: 'Хөгжүүлэгч', places: ['developer'], docs_url: '/docs/' }, false);
     renderWith(<App />);
-    expect(await screen.findByText('Блокуудыг жинхэнэ өгөгдөлгүй турших түлхүүрээ эндээс авна.')).toBeInTheDocument();
+    expect(await screen.findByText('Апп-аа бүртгүүлж, блокуудыг турших түлхүүрээ эндээс авна.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Баримт' })).toHaveAttribute('href', '/docs/');
   });
 });

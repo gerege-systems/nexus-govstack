@@ -35,7 +35,9 @@ one can do:
 
 ## For developers
 
-1. Register the app at `/developer` (`/api/v1/oauth-clients`). Anybody can, in their
+1. Register the app at `/developer` (`/api/v1/oauth-clients`) of the platform for developers. Only a
+   platform with `developer` in `PLATFORM_PLACES` has this page and its API; people sign in to the
+   app through that platform. Anybody can, in their
    personal workspace. In a team workspace it takes the `sso_clients.manage` permission.
 2. The redirect address must be HTTPS, on a domain in the `oauth.redirect_hosts` setting
    (`/admin`, Settings; its default is the variable `OAUTH_REDIRECT_HOSTS`, whose own
@@ -50,12 +52,12 @@ one can do:
 
 ### A first sign-in, step by step
 
-1. Register the app at `/developer` and take its `client_id` and redirect address.
+1. Register the app at that platform's `/developer` and take its `client_id` and redirect address.
 2. Make a random `code_verifier`; its SHA-256 in base64url is the `code_challenge`. Send
    the person's browser to:
 
    ```
-   https://<nexus>/oauth2/auth?response_type=code&client_id=<client_id>
+   https://<platform>/oauth2/auth?response_type=code&client_id=<client_id>
      &redirect_uri=https%3A%2F%2Fapp.example.mn%2Fcallback
      &scope=openid%20profile&state=<random>
      &code_challenge=<challenge>&code_challenge_method=S256

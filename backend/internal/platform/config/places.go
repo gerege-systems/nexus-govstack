@@ -8,17 +8,26 @@ package config
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
 // places are the parts of the web a platform can be made of, in the order the
 // header has them: the first one is its front page.
-var places = []string{"assistant", "apps", "keys"}
+var places = []string{"assistant", "apps", PlaceDeveloper}
+
+// PlaceDeveloper is where developers register their apps and take trial keys.
+// Unlike the others it is a function a platform has or has not: without it
+// (HasPlace) the server does not have its routes either.
+const PlaceDeveloper = "developer"
+
+// HasPlace says whether this platform is made with that part.
+func HasPlace(place string) bool { return slices.Contains(Places(), place) }
 
 // Places says which of them this platform shows (PLATFORM_PLACES, such as
-// "keys" for one where developers take trial keys and nothing else). Unset is
-// the assistant and the apps. It is what people see, not who may do what: the
-// API answers the same everywhere.
+// "developer" for one where developers register apps and take trial keys, and
+// nothing else). Unset is the assistant and the apps. For those two it is what
+// people see, not who may do what: their API answers everywhere.
 func Places() []string {
 	asked := strings.FieldsFunc(os.Getenv("PLATFORM_PLACES"), func(r rune) bool { return r == ',' || r == ' ' })
 	shown := []string{}

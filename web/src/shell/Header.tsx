@@ -47,10 +47,15 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
             </Place>
           </>
         )}
-        {platform.has('keys') && (
-          <Place to="/keys" current={pathname === '/keys'}>
-            {t('sandbox.title')}
-          </Place>
+        {platform.has('developer') && (
+          <>
+            <Place to="/keys" current={pathname === '/keys'}>
+              {t('sandbox.title')}
+            </Place>
+            <Place to="/developer" current={pathname === '/developer'}>
+              {t('dev.title')}
+            </Place>
+          </>
         )}
       </nav>
       <span className="flex-1 md:hidden" />

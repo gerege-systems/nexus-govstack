@@ -9,7 +9,8 @@ func TestPlacesAreTheOnesAskedFor(t *testing.T) {
 	for asked, want := range map[string][]string{
 		"":                       {"assistant", "apps"},
 		"nothing we know":        {"assistant", "apps"},
-		"keys":                   {"keys"},
+		"developer":              {"developer"},
+		"keys":                   {"assistant", "apps"},
 		"apps, assistant,apps, ": {"assistant", "apps"},
 	} {
 		t.Setenv("PLATFORM_PLACES", asked)

@@ -4,8 +4,7 @@ import { useAtomValue } from 'jotai';
 import type { Me, Scope } from '../lib/types';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import { ApiError, request } from '../lib/api';
-import { ForEverybody } from './Apps';
-import { SandboxKeys } from './SandboxKeys';
+import { ForEverybody, Grants } from './Apps';
 
 type Client = {
   client_id: string;
@@ -88,7 +87,6 @@ export function Developer({ me }: { me: Me }) {
     return (
       <Page>
         <p className="text-ink-muted">{t('dev.forbidden')}</p>
-        <SandboxKeys />
       </Page>
     );
   }
@@ -217,8 +215,6 @@ export function Developer({ me }: { me: Me }) {
         </button>
       </form>
 
-      <SandboxKeys />
-
       {endpoints.data && (
         <section className="rounded-card border border-line bg-card p-5 text-sm" aria-labelledby="dev-endpoints">
           <h2 id="dev-endpoints" className="text-lg font-extrabold tracking-tight">
@@ -238,6 +234,8 @@ export function Developer({ me }: { me: Me }) {
           </dl>
         </section>
       )}
+
+      <Grants />
     </Page>
   );
 }
@@ -246,7 +244,7 @@ function Page({ children }: { children: React.ReactNode }) {
   const t = useT();
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-4xl space-y-6 p-4 md:p-8">
+      <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-8">
         <header>
           <h1 className="text-3xl font-extrabold tracking-tight">{t('dev.title')}</h1>
           <p className="text-sm text-ink-muted">{t('dev.hint')}</p>
