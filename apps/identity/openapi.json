@@ -2695,7 +2695,7 @@
           },
           "userClaims": {
             "type": "array",
-            "description": "All that the client may ask for. individual_id is the person's civil number, only for a key that has identity.introspect too",
+            "description": "All that the client may ask for. individual_id is the person's civil number and gerege_id their number in the Gerege register, both only for a key that has identity.introspect too",
             "items": {
               "type": "string",
               "enum": [
@@ -2715,7 +2715,8 @@
                 "address",
                 "locale",
                 "zoneinfo",
-                "individual_id"
+                "individual_id",
+                "gerege_id"
               ]
             }
           },
@@ -2795,7 +2796,7 @@
           },
           "userClaims": {
             "type": "array",
-            "description": "All that the client may ask for. individual_id is the person's civil number, only for a key that has identity.introspect too",
+            "description": "All that the client may ask for. individual_id is the person's civil number and gerege_id their number in the Gerege register, both only for a key that has identity.introspect too",
             "items": {
               "type": "string",
               "enum": [
@@ -2815,7 +2816,8 @@
                 "address",
                 "locale",
                 "zoneinfo",
-                "individual_id"
+                "individual_id",
+                "gerege_id"
               ]
             }
           },

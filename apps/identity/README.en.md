@@ -92,6 +92,8 @@ curl https://identity.example.mn/client-mgmt/oidc-client -H "Authorization: Bear
 - `individual_id`, the civil number, is only for a service registered with a key that has
   `identity.introspect` too, and the person agrees to it. The platform itself signs people in here with
   it, to find the account they already have.
+- `gerege_id`, the number in the Gerege register that e-ID Mongolia gives with a person, takes the same.
+  Not everybody has one.
 
 A wallet application can take part too, with GovStack's `/linked-authorization/…`. With
 eidmongolia.mn its one challenge is `WLA`: the person is asked by the e-ID application, and a PIN

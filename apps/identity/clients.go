@@ -223,7 +223,7 @@ func (i *identity) insertClient(ctx context.Context, owner blocksdk.Client, c cl
 	if err := i.profile(c); err != nil {
 		return err
 	}
-	if slices.Contains(c.UserClaims, claimNumber) && !owner.Can(permIntrospect) {
+	if ownNumbers(c.UserClaims) && !owner.Can(permIntrospect) {
 		return mistake("invalid_claim")
 	}
 	if there, err := i.sameClient(ctx, owner, c); err != nil || there {
@@ -317,7 +317,7 @@ func (i *identity) updateClient(w http.ResponseWriter, r *http.Request, owner bl
 	if err == nil {
 		err = i.profile(c)
 	}
-	if err == nil && slices.Contains(c.UserClaims, claimNumber) && !owner.Can(permIntrospect) {
+	if err == nil && ownNumbers(c.UserClaims) && !owner.Can(permIntrospect) {
 		err = mistake("invalid_claim")
 	}
 	if err == nil && c.Status != "active" && c.Status != "inactive" {
