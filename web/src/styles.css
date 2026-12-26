@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/manrope';
 @import '@fontsource/fira-sans/400.css';
 @import '@fontsource/fira-sans/500.css';
 @import '@fontsource/fira-sans/600.css';
@@ -32,16 +33,21 @@
   --color-warn: #7a5200;
   --color-warn-soft: #fff4d6;
 }
+:root {
+  --radius-card: 1.25rem 1.25rem 1.25rem 0.25rem;
+  --radius-pin: 0.875rem 0.875rem 0.875rem 0.1875rem;
+  --radius-mine: 1.25rem 1.25rem 0.25rem;
+}
 
 /* One corner is square, as on a map pin; a person's own words have it on their side. */
 @utility rounded-card {
-  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
+  border-radius: var(--radius-card);
 }
 @utility rounded-pin {
-  border-radius: 0.875rem 0.875rem 0.875rem 0.1875rem;
+  border-radius: var(--radius-pin);
 }
 @utility rounded-mine {
-  border-radius: 1.25rem 1.25rem 0.25rem;
+  border-radius: var(--radius-mine);
 }
 
 /* Dark follows the system unless the person chose (data-theme on <html>). */

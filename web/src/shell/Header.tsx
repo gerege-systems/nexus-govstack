@@ -23,7 +23,7 @@ export function Header({ me, onSignOut, onMenu }: { me: Me; onSignOut: () => voi
   const platform = usePlatform();
   const chat = pathname === '/' || pathname.startsWith('/c/');
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-card px-3 md:h-[4.5rem] md:gap-6 md:px-6">
+    <header className="look-header relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-card px-3 md:h-[4.5rem] md:gap-6 md:px-6">
       {onMenu && (
         <button type="button" aria-label={t('shell.menu')} className="rounded-lg p-1.5 hover:bg-muted md:hidden" onClick={onMenu}>
           <Icon name="menu" />

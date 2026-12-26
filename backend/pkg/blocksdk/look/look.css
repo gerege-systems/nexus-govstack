@@ -28,6 +28,9 @@
   --round: 1.25rem 1.25rem 1.25rem 0.25rem;
   --round-small: 0.875rem 0.875rem 0.875rem 0.25rem;
   --head: Montserrat, system-ui, sans-serif;
+  --text: 'Fira Sans', system-ui, sans-serif;
+  --round-pill: 1rem 1rem 1rem 0.1875rem;
+  --round-dialog: 1.5rem 1.5rem 1.5rem 0.375rem;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -49,6 +52,43 @@
     --danger-tint: #45201c;
   }
 }
+/* The look "soft" of the platform (web/src/soft.css), which app-sdk.js puts on
+   <html> in a tab. A page outside the platform never has it. */
+:root[data-nexus-look='soft'] {
+  --ink: #0f1a4a;
+  --muted: #5f6989;
+  --line: #e3e8f3;
+  --field: #808aa8;
+  --page: #f5f7fc;
+  --quiet: #edf1f9;
+  --tint: #e8f0fe;
+  --primary: #155fd6;
+  --button: #1869eb;
+  --button-strong: #1457c6;
+  --panel: #1869eb;
+  --now: #ffb629;
+  --round: 1.25rem;
+  --round-small: 0.875rem;
+  --head: Manrope, system-ui, sans-serif;
+  --text: Manrope, system-ui, sans-serif;
+  --round-pill: 1rem;
+  --round-dialog: 1.5rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-nexus-look='soft'] {
+    --ink: #eef2ff;
+    --muted: #b0b9d6;
+    --line: #27325a;
+    --field: #7481aa;
+    --page: #0b1020;
+    --card: #141b33;
+    --quiet: #202a49;
+    --tint: #1a2c55;
+    --primary: #8ab8ff;
+    --button: #2467d6;
+    --button-strong: #1d57b8;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -58,9 +98,7 @@
 body {
   margin: 0;
   font:
-    1rem/1.5 'Fira Sans',
-    system-ui,
-    sans-serif;
+    1rem/1.5 var(--text);
   color: var(--ink);
   background: var(--page);
   overflow-x: clip;
@@ -91,7 +129,7 @@ h3 {
 }
 h2 small,
 h3 small {
-  font-family: 'Fira Sans', system-ui, sans-serif;
+  font-family: var(--text);
   font-size: 1rem;
   letter-spacing: 0;
   color: var(--muted);
@@ -301,7 +339,7 @@ td button.quiet:not(.link):hover {
 .pill {
   display: inline-block;
   padding: 0.125rem 0.75rem;
-  border-radius: 1rem 1rem 1rem 0.1875rem;
+  border-radius: var(--round-pill);
   font-size: 0.9375rem;
   font-weight: 600;
   white-space: nowrap;
@@ -346,7 +384,7 @@ dialog {
   width: min(52rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   color: inherit;
-  border-radius: 1.5rem 1.5rem 1.5rem 0.375rem;
+  border-radius: var(--round-dialog);
   padding: 1.5rem 1.875rem 1.75rem;
 }
 dialog::backdrop {

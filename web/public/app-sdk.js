@@ -9,10 +9,11 @@
  *   app.launchToken          // id_token: verify against <issuer>/.well-known/jwks.json
  *   await app.ready();       // the host stops showing its spinner
  *   await app.invoke("openLink", { url: "https://example.mn" });
- *   app.on("theme-changed", ({ scheme }) => ...);
+ *   app.on("theme-changed", ({ scheme, look }) => ...);
  *
  * The host passes `nexus_launch` (the token) and `nexus_host` (its origin) in
- * the URL fragment. Requests are addressed to that origin only, and replies
+ * the URL fragment, and `nexus_look` (what the platform wears), which is put on
+ * <html> as data-nexus-look for your style sheet. Requests are addressed to that origin only, and replies
  * are accepted only from the parent window on that origin. Outside a host
  * (`app.inHost === false`) every invoke rejects, so the same page can run on
  * its own. docs/APPS.md in the Nexus repository is the reference.
@@ -24,11 +25,13 @@
   var fragment = new URLSearchParams(location.hash.slice(1));
   var token = fragment.get("nexus_launch");
   var host = fragment.get("nexus_host");
+  var look = fragment.get("nexus_look");
   // Take the launch parameters out of the address bar so they do not end up
   // in a bookmark, a shared link or the app's own analytics.
   if (token || host) {
     fragment.delete("nexus_launch");
     fragment.delete("nexus_host");
+    fragment.delete("nexus_look");
     var rest = fragment.toString();
     history.replaceState(history.state, "", location.pathname + location.search + (rest ? "#" + rest : ""));
   }
@@ -38,6 +41,8 @@
     host = null;
   }
   var inHost = !!host && window.parent !== window;
+  // For a style sheet that follows the platform's look (/look/look.css of the blocks).
+  if (inHost && /^[a-z]{1,20}$/.test(look || "")) document.documentElement.setAttribute("data-nexus-look", look);
 
   var pending = {};
   var listeners = {};

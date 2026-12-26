@@ -1,3 +1,7 @@
+Manrope (manrope-*.woff2)
+
+Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+
 Montserrat (montserrat-*.woff2)
 
 Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat) Montserrat-Italic[wght].ttf: Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)

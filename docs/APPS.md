@@ -89,12 +89,13 @@ App-ын хуудас `https://<nexus>/app-sdk.js`-ийг ачаална:
   await app.setTitle('Хуанли');
   await app.openLink('https://example.mn');
   const token = await app.refreshToken();
-  app.on('theme-changed', ({ scheme }) => {});
+  app.on('theme-changed', ({ scheme, look }) => {});
 </script>
 ```
 
 Хүсэлт бүр `{ nexus: "app", v: 1, id, method, params }` хэлбэртэй postMessage болно.
 v1-ийн аргууд: `ready`, `close`, `setTitle`, `openLink`, `getLaunchToken`, `theme`.
+Платформын загвар (`bold`, `soft`) `<html data-nexus-look>` дээр ирнэ. Блокийн `/look/look.css` түүнийг дагадаг; өөрийн CSS-д хэрэглэх нь заавал биш.
 Shell зөвхөн өөрийн нээсэн frame-ээс, түүний origin-оос ирсэн хүсэлтэд хариулна
 (`web/src/apps/protocol.ts`).
 

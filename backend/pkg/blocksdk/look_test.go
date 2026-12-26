@@ -25,6 +25,9 @@ func TestTheLookIsServedAndNothingBesideIt(t *testing.T) {
 	}
 	want(t, call(b, "GET", "/look/rings.svg", "", ""), 200)
 	want(t, call(b, "GET", "/look/", "", ""), 404)
+	if !strings.Contains(css.Body.String(), "[data-nexus-look='soft']") {
+		t.Error("a tab cannot follow the look of the platform")
+	}
 	want(t, call(b, "GET", "/look/none.css", "", ""), 404)
 }
 

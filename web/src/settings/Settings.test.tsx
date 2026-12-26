@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import type { Me } from '../lib/types';
@@ -27,6 +27,17 @@ const at = (path: string) =>
   );
 
 describe('Settings', () => {
+  it('changes the design, and goes back to the platform’s', async () => {
+    localStorage.clear();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ look: 'soft' }));
+    at('/settings/general');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Зөөлөн' })).toBeChecked());
+    await userEvent.click(screen.getByRole('radio', { name: 'Тод' }));
+    expect(localStorage.getItem('nexus.look')).toBe('"bold"');
+    await userEvent.click(screen.getByRole('button', { name: 'Платформын загварыг дагах' }));
+    expect(screen.getByRole('radio', { name: 'Зөөлөн' })).toBeChecked();
+  });
+
   it('lists the parts in their groups and shows the one in the address', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       json({ hard: false, limits: [{ metric: 'ai_calls', max: 200, used: 13 }], actions_this_month: 0 }),

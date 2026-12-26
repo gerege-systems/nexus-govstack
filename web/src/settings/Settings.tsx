@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import type { Me } from '../lib/types';
 import type { IconName } from '../shell/icons';
-import type { Theme } from '../lib/theme';
 import { errorText, langAtom, useT } from '../lib/i18n';
 import type { Key } from '../lib/i18n';
 import { Preferences } from '../preferences/Preferences';
@@ -14,7 +13,7 @@ import { Security } from '../security/Security';
 import { Archive } from '../archive/Archive';
 import { initials } from '../shell/Account';
 import { renews, share, usePlan } from './plan';
-import { themeAtom } from '../lib/theme';
+import { isLook, lookAtom, looks, themeAtom, type Look, type Theme } from '../lib/theme';
 import { Icon } from '../shell/icons';
 import { usePlatform, type Place } from '../lib/platform';
 import { request } from '../lib/api';
@@ -151,6 +150,9 @@ const select = 'rounded-xl border border-line-strong bg-card px-3 py-2';
 function General({ me }: { me: Me }) {
   const t = useT();
   const [theme, setTheme] = useAtom(themeAtom);
+  const [own, setOwn] = useAtom(lookAtom);
+  const platform = usePlatform();
+  const worn = isLook(own) ? own : isLook(platform.look) ? platform.look : 'bold';
   const [lang, setLang] = useAtom(langAtom);
   return (
     <Page title={t('settings.general')}>
@@ -165,6 +167,28 @@ function General({ me }: { me: Me }) {
         </dl>
       </section>
       <section className={card} aria-label={t('settings.look')}>
+        <fieldset>
+          <legend>{t('settings.design')}</legend>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {looks.map((l) => (
+              <label
+                key={l}
+                className="cursor-pointer rounded-2xl border border-line-strong p-3 has-checked:border-link has-checked:ring-1 has-checked:ring-link"
+              >
+                <Sample look={l} />
+                <span className="mt-2 flex items-center gap-2 font-medium">
+                  <input type="radio" name="look" className="size-5 accent-primary" checked={worn === l} onChange={() => setOwn(l)} />
+                  {t(`settings.design.${l}`)}
+                </span>
+              </label>
+            ))}
+          </div>
+          {own !== '' && (
+            <button type="button" className="mt-2 text-sm text-link underline" onClick={() => setOwn('')}>
+              {t('settings.designPlatform')}
+            </button>
+          )}
+        </fieldset>
         <label className="flex flex-wrap items-center justify-between gap-3">
           <span>{t('settings.theme')}</span>
           <select className={select} value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
@@ -182,6 +206,39 @@ function General({ me }: { me: Me }) {
         </label>
       </section>
     </Page>
+  );
+}
+
+/** Sample is a look in small: its band, a card and its button, in its own colours whatever the page wears. */
+function Sample({ look }: { look: Look }) {
+  const bold = look === 'bold';
+  return (
+    <svg viewBox="0 0 160 72" aria-hidden className="w-full rounded-lg">
+      <rect width="160" height="72" fill={bold ? '#f6f7f9' : '#f5f7fc'} />
+      {!bold && <circle cx="150" cy="4" r="36" fill="#e58a00" opacity=".16" />}
+      {!bold && <circle cx="4" cy="66" r="34" fill="#1869eb" opacity=".16" />}
+      <rect
+        width={bold ? 160 : 148}
+        height="14"
+        x={bold ? 0 : 6}
+        y={bold ? 0 : 5}
+        rx={bold ? 0 : 5}
+        fill={bold ? '#0a43e0' : '#fff'}
+        stroke={bold ? 'none' : '#e3e8f3'}
+      />
+      <path
+        d={
+          bold
+            ? 'M28 24h104a7 7 0 0 1 7 7v27a7 7 0 0 1-7 7H22V31a7 7 0 0 1 6-7Z'
+            : 'M29 26h102a7 7 0 0 1 7 7v25a7 7 0 0 1-7 7H29a7 7 0 0 1-7-7V33a7 7 0 0 1 7-7Z'
+        }
+        fill="#fff"
+        stroke={bold ? '#dee0e5' : '#e3e8f3'}
+      />
+      <rect x="31" y="33" width="56" height="6" rx="3" fill={bold ? '#17181c' : '#0f1a4a'} />
+      <rect x="31" y="44" width="40" height="4" rx="2" fill={bold ? '#585c66' : '#5f6989'} />
+      <rect x="98" y="47" width="32" height="11" rx={bold ? 4 : 5} fill={bold ? '#0a43e0' : '#1869eb'} />
+    </svg>
   );
 }
 

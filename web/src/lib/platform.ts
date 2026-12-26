@@ -17,6 +17,8 @@ export type Methods = {
   places?: string[];
   /** Where its documents are; empty when it has none. */
   docs_url?: string;
+  /** What it wears (lib/theme.ts) until a person chooses. */
+  look?: string;
 };
 
 export type Place = 'assistant' | 'apps' | 'developer';
@@ -36,5 +38,13 @@ export function usePlatform() {
   useEffect(() => {
     document.title = name;
   }, [name]);
-  return { name, own: name !== 'Nexus', isPending, docs: data?.docs_url || '', has: (place: Place) => places.includes(place), home: homes[places[0]!] };
+  return {
+    name,
+    own: name !== 'Nexus',
+    isPending,
+    docs: data?.docs_url || '',
+    look: data?.look,
+    has: (place: Place) => places.includes(place),
+    home: homes[places[0]!],
+  };
 }

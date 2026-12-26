@@ -3,7 +3,7 @@ export function Mark({ className = 'size-9 text-lg', light = false }: { classNam
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-card font-head font-extrabold ${light ? 'bg-white text-brand' : 'bg-brand text-white'} ${className}`}
+      className={`look-mark grid shrink-0 place-items-center rounded-card font-head font-extrabold ${light ? 'bg-white text-brand' : 'bg-brand text-white'} ${className}`}
     >
       N
     </span>

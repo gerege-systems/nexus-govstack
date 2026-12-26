@@ -15,7 +15,7 @@ export function Frame({ children, className = 'max-w-md' }: { children: ReactNod
   const setLang = useSetAtom(langAtom);
   return (
     <main className="relative min-h-full bg-page">
-      <div className="h-60 bg-brand bg-[url(/rings.svg)] bg-[length:auto_100%] bg-right-bottom bg-no-repeat px-4 pt-6 text-white sm:pt-8">
+      <div className="look-band h-60 bg-brand bg-[url(/rings.svg)] bg-[length:auto_100%] bg-right-bottom bg-no-repeat px-4 pt-6 text-white sm:pt-8">
         <p className={`mx-auto flex items-center gap-3 pr-24 font-head text-xl font-extrabold sm:pr-0 ${className}`}>
           <Mark light className="size-10 text-xl" />
           {name}
@@ -23,7 +23,7 @@ export function Frame({ children, className = 'max-w-md' }: { children: ReactNod
       </div>
       <button
         type="button"
-        className="absolute top-3 right-3 rounded-full px-3.5 py-2 font-medium text-white hover:bg-white/15 lg:top-8 lg:right-10"
+        className="look-corner absolute top-3 right-3 rounded-full px-3.5 py-2 font-medium text-white hover:bg-white/15 lg:top-8 lg:right-10"
         onClick={() => setLang((l) => (l === 'mn' ? 'en' : 'mn'))}
       >
         {t('common.lang')}
