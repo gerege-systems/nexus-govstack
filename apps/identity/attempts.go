@@ -282,6 +282,18 @@ func (i *identity) approve(ctx context.Context, a *attempt, who *evidence) error
 			_, err := tx.Exec(ctx, `UPDATE attempts SET status = 'refused', provider_state = NULL WHERE id = $1`, a.id)
 			return err
 		}
+		// Nobody asks about somebody who has closed their access. A sign-in goes on
+		// as far as their own page (statusOnPage).
+		if a.transaction == nil {
+			shut, err := i.closed(ctx, tx, person)
+			if err != nil {
+				return err
+			}
+			if shut {
+				_, err := tx.Exec(ctx, `UPDATE attempts SET status = 'refused', provider_state = NULL WHERE id = $1`, a.id)
+				return err
+			}
+		}
 		var attributes []byte
 		var answers *string
 		if a.transaction != nil {

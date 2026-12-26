@@ -7,6 +7,10 @@ What changes for people who run the platform or call its API. Versions follow
 
 ## [Unreleased]
 
+- The Identity block has a page for the person, `/me`: the browsers they are signed in in, what they agreed to and their history. They
+  end any of it there, or close their access altogether. A sign-in from a new browser is written to their mailbox
+  (`IDENTITY_MESSAGING_URL`, `IDENTITY_MESSAGING_KEY`, `IDENTITY_MAIL_DOMAIN`). There they can also add a passkey (level `substantial`) or an authenticator application (`low`), for the
+  services that take those levels; the others take the e-ID alone, as before. Two migrations, which the previous release works with.
 - Signing out of the Identity block signs out of the services too: a service registered with `backchannelLogoutUri` is
   told by the block (OpenID Connect Back-Channel Logout). The platform listens at
   `/api/v1/auth/sso/backchannel-logout`. One migration in each, which the previous release works with.

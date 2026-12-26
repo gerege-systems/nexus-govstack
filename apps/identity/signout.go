@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,13 +31,23 @@ func (i *identity) sid(session, client string) string {
 // endSessions ends the sessions that where finds among sessions s, and leaves
 // word for the services they were used at. except is a client that has signed
 // the person out itself.
-func (i *identity) endSessions(ctx context.Context, tx pgx.Tx, except, where string, arg any) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO logouts (client_id, person_id, session_id)
+func (i *identity) endSessions(ctx context.Context, tx pgx.Tx, except, where string, args ...any) error {
+	if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO logouts (client_id, person_id, session_id)
 		SELECT c.id, s.person_id, s.id FROM sessions s JOIN session_clients u ON u.session_id = s.id JOIN clients c ON c.id = u.client_id
-		WHERE c.active AND c.backchannel_logout_uri <> '' AND c.id <> $2 AND `+where, arg, except); err != nil {
+		WHERE c.active AND c.backchannel_logout_uri <> '' AND c.id <> $%d AND %s`, len(args)+1, where), append(slices.Clone(args), except)...); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM sessions s WHERE `+where, arg)
+	_, err := tx.Exec(ctx, `DELETE FROM sessions s WHERE `+where, args...)
+	return err
+}
+
+// leaveServices signs a session out of its services, and keeps the session.
+func (i *identity) leaveServices(ctx context.Context, tx pgx.Tx, session string) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO logouts (client_id, person_id, session_id) SELECT c.id, s.person_id, s.id FROM sessions s
+		JOIN session_clients u ON u.session_id = s.id JOIN clients c ON c.id = u.client_id WHERE s.id = $1 AND c.active AND c.backchannel_logout_uri <> ''`, session); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM session_clients WHERE session_id = $1`, session)
 	return err
 }
 

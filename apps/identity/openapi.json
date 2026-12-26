@@ -1439,6 +1439,360 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "summary": "A person's own page",
+        "tags": [
+          "me"
+        ],
+        "description": "Where they are signed in, what they agreed to and what happened, for the person whose browser it is. For another browser it has a button to sign in. No key is needed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    },
+    "/me/sign-in": {
+      "get": {
+        "summary": "Sign in to one's own page",
+        "tags": [
+          "me"
+        ],
+        "description": "The sign-in page, without a service.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "again",
+            "in": "query",
+            "required": false,
+            "description": "Ask for the e-ID also when somebody is signed in",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "303": {
+            "description": "Somebody is signed in: /me"
+          }
+        }
+      }
+    },
+    "/me/end": {
+      "post": {
+        "summary": "Sign out one of one's browsers",
+        "tags": [
+          "me"
+        ],
+        "description": "The services that the browser was signed in at are told, as at /oidc/logout.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "session"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "description": "From the page, or all"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/withdraw": {
+      "post": {
+        "summary": "Take back what one agreed to give a service",
+        "tags": [
+          "me"
+        ],
+        "description": "The service is told that the person signed out, and they are asked again the next time.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "client"
+                ],
+                "properties": {
+                  "client": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/close": {
+      "post": {
+        "summary": "Close one's access",
+        "tags": [
+          "me"
+        ],
+        "description": "Nobody signs in as this person, and nobody is told whether something is true of them, until they open it.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/open": {
+      "post": {
+        "summary": "Open one's access again",
+        "tags": [
+          "me"
+        ],
+        "description": "For somebody signed in at the level high. Others are asked for their e-ID first.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me"
+          }
+        }
+      }
+    },
+    "/me/passkey": {
+      "post": {
+        "summary": "Add a passkey",
+        "tags": [
+          "me"
+        ],
+        "description": "For the page, within ten minutes of a sign-in with the e-ID. The same two steps as /authorize/passkey.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "credential": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the device is to sign, as WebAuthn's JSON"
+          },
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          }
+        }
+      }
+    },
+    "/me/passkey/remove": {
+      "post": {
+        "summary": "Remove a passkey",
+        "tags": [
+          "me"
+        ],
+        "description": "The person is told in their mailbox.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "passkey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
+    "/me/authenticator": {
+      "post": {
+        "summary": "Link an authenticator application",
+        "tags": [
+          "me"
+        ],
+        "description": "Within ten minutes of a sign-in with the e-ID. Without a code it makes a key, which /me then shows; with the application's code it is linked.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
+    "/me/authenticator/remove": {
+      "post": {
+        "summary": "Remove the authenticator application",
+        "tags": [
+          "me"
+        ],
+        "description": "The person is told in their mailbox.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "required": false,
+            "description": "mn or en",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to /me, or to a sign-in with the e-ID when the last one was too long ago"
+          }
+        }
+      }
+    },
     "/authorize/consent": {
       "post": {
         "summary": "Agree or refuse",
@@ -1539,6 +1893,95 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/authorize/passkey": {
+      "post": {
+        "summary": "Sign in with a passkey",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page. Without a credential it says what the device is to sign, and then takes the answer once. Only for a transaction that takes the level substantial.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the device is to sign, as WebAuthn's JSON"
+          },
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          }
+        }
+      }
+    },
+    "/authorize/code": {
+      "post": {
+        "summary": "Sign in with an authenticator application's code",
+        "tags": [
+          "authorize"
+        ],
+        "description": "For the page. Only for a transaction that takes the level low. A number that is nobody's is answered like a wrong code, and wrong codes count as asks of the number do.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactionId",
+                  "individualId",
+                  "code"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string"
+                  },
+                  "individualId": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is right"
+          },
+          "403": {
+            "description": "It is not, or this way will not do here"
+          },
+          "429": {
+            "description": "Too many wrong codes"
           }
         }
       }
@@ -1687,7 +2130,7 @@
         "tags": [
           "oidc"
         ],
-        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers; what the person has open at other services stays open there. No key is needed.",
+        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers, and tells the services with a backchannelLogoutUri; the others stay open. No key is needed.",
         "security": [],
         "parameters": [
           {
@@ -1742,7 +2185,7 @@
         "tags": [
           "oidc"
         ],
-        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers; what the person has open at other services stays open there. No key is needed.",
+        "description": "OpenID Connect's end_session_endpoint. It ends the sign-in that this browser remembers, and tells the services with a backchannelLogoutUri; the others stay open. No key is needed.",
         "security": [],
         "requestBody": {
           "required": true,

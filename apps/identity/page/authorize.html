@@ -16,7 +16,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{{if .Front}}{{.T.front}}{{else if .Leaving}}{{.T.leave}}{{else if .Left}}{{.T.left}}{{else if .Wrong}}{{.T.wrong}}{{else if .Over}}{{.T.hOver}}{{else}}{{.T.title}}{{with .Client}} · {{.}}{{end}}{{end}}</title>
+    <title>{{if .Mine}}{{.T.mine}}{{else if .Front}}{{.T.front}}{{else if .Leaving}}{{.T.leave}}{{else if .Left}}{{.T.left}}{{else if .Wrong}}{{.T.wrong}}{{else if .Over}}{{.T.hOver}}{{else}}{{.T.title}}{{with .Client}} · {{.}}{{end}}{{end}}</title>
     <link rel="stylesheet" href="/authorize/fonts.css" />
     <link rel="stylesheet" href="/authorize/eid-login.css" id="eidw-css" />
     <link rel="stylesheet" href="/authorize/page.css" />
@@ -33,6 +33,7 @@
       data-h-done="{{.T.hDone}}"
       data-waiting="{{.T.jsWaiting}}"
       data-over="{{.T.jsOver}}"
+      data-refused="{{.T.jsRefused}}"
       data-many="{{.T.jsMany}}"
       data-broken="{{.T.jsBroken}}"
       data-done="{{.T.jsDone}}"
@@ -43,6 +44,8 @@
       id="returning"
       {{- else if .Over}}
       id="over"
+      {{- else if .Mine}}
+      class="mine"
       {{- end}}
     >
       <div class="who">
@@ -62,7 +65,9 @@
         <p class="local">{{.T.local}}</p>
         {{- end}}
         <a id="language" href="{{.Switch}}" lang="{{.T.otherLang}}" hreflang="{{.T.otherLang}}"{{if or .Returning .Over}} hidden{{end}}>{{.T.other}}</a>
-        {{- if .Leaving}}
+        {{- if .Mine}}
+        {{- template "mine" .}}
+        {{- else if .Leaving}}
         <h1>{{.T.leave}}</h1>
         <p class="lead">{{.T.leaveWhy}}</p>
         {{template "leave" .}}
@@ -93,6 +98,7 @@
           <li>{{.T.how2}}</li>
           <li>{{.T.how3}}</li>
         </ol>
+        <a class="button" href="/me?ui_locales={{.Lang}}">{{.T.mine}}</a>
         {{- if .Known}}
         <p class="known">{{.T.known}}</p>
         {{template "leave" .}}
@@ -103,6 +109,19 @@
         <div id="ways"{{if .Known}} hidden{{end}}>
           <p class="lead">{{.T.lead}}</p>
           <div id="eid"></div>
+          {{- if .Passkey}}
+          <button id="passkey" type="button" class="quiet way">{{.T.passkeyIn}}</button>
+          {{- end}}
+          {{- if .Code}}
+          <details>
+            <summary>{{.T.codeIn}}</summary>
+            <form id="code" class="fields">
+              <label>{{.T.number}} <input name="individualId" autocomplete="off" autocapitalize="characters" required /></label>
+              <label>{{.T.codeOf}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required /></label>
+              <button type="submit">{{.T.button}}</button>
+            </form>
+          </details>
+          {{- end}}
           {{- if .Wallet}}
           <button id="wallet" type="button" class="plain">{{.T.wallet}}</button>
           {{- end}}
@@ -145,6 +164,9 @@
     </main>
     {{- if .Transaction}}
     <script src="/authorize/eid-login.js"></script>
+    {{- end}}
+    {{- if and .Mine .Known}}
+    <script src="/authorize/me.js" type="module"></script>
     {{- end}}
     {{- if or .Transaction .Returning .Over}}
     <script src="/authorize/page.js" type="module"></script>

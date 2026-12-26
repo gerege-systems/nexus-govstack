@@ -60,7 +60,7 @@ function wrong(error) {
   if (error === 404) {
     turn([], main.dataset.hOver, main.dataset.over);
     el('back').hidden = false;
-  } else turn(['ways'], main.dataset.hStart, error === 429 ? main.dataset.many : main.dataset.broken);
+  } else turn(['ways'], main.dataset.hStart, { 403: main.dataset.refused, 429: main.dataset.many }[error] ?? main.dataset.broken);
 }
 
 function show(s) {
@@ -118,6 +118,29 @@ function signIn() {
       keep({ transaction: main.dataset.transaction, lang: document.documentElement.lang, site: el('back').firstElementChild.href });
     },
     onSuccess: show,
+  });
+  // A passkey is this device's or another's; the browser asks which.
+  if (el('passkey')) el('passkey').hidden = !window.PublicKeyCredential?.parseRequestOptionsFromJSON;
+  el('passkey')?.addEventListener('click', async () => {
+    try {
+      const { publicKey } = await call('passkey');
+      const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(publicKey) });
+      await call('passkey', { credential: credential.toJSON() });
+      look();
+    } catch (error) {
+      wrong(typeof error === 'number' ? error : 403); // or the person closed the browser's question
+    }
+  });
+  el('code')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const { individualId, code } = event.target.elements;
+    try {
+      await call('code', { individualId: individualId.value, code: code.value });
+      look();
+    } catch (error) {
+      code.value = '';
+      wrong(error);
+    }
   });
   el('wallet')?.addEventListener('click', async () => {
     try {

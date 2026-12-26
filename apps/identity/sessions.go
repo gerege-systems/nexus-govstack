@@ -82,7 +82,7 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 	if err := i.openJSON(sealed, "attributes:"+a.id, &attributes); err != nil {
 		return err
 	}
-	value := secret()
+	value, name := secret(), browserOf(r.UserAgent())
 	hash := hashed(value)
 	if sealed, err = i.sealJSON(attributes, "session:"+hex.EncodeToString(hash)); err != nil {
 		return err
@@ -92,22 +92,32 @@ func (i *identity) begin(w http.ResponseWriter, r *http.Request, a *attempt) err
 		err := pgx.ErrNoRows
 		if before != nil && before.person == a.person {
 			// The same person again: the services they are signed in at stay in it.
-			err = tx.QueryRow(r.Context(), `UPDATE sessions SET hash = $2, attributes = $3, authenticated_at = $4, expires_at = $5, level = $6, amr = $7 WHERE hash = $1 RETURNING id::text`,
-				before.hash, hash, sealed, a.at, a.at.Add(sessionLife), level, amr).Scan(&id)
+			err = tx.QueryRow(r.Context(), `UPDATE sessions SET hash = $2, attributes = $3, authenticated_at = $4, expires_at = $5, level = $6, amr = $7, browser = $8 WHERE hash = $1 RETURNING id::text`,
+				before.hash, hash, sealed, a.at, a.at.Add(sessionLife), level, amr, name).Scan(&id)
 		} else if before != nil {
 			if err := i.endSessions(r.Context(), tx, "", `s.hash = $1`, before.hash); err != nil {
 				return err
 			}
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
-			err = tx.QueryRow(r.Context(), `INSERT INTO sessions (hash, person_id, attributes, authenticated_at, expires_at, level, amr) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text`,
-				hash, a.person, sealed, a.at, a.at.Add(sessionLife), level, amr).Scan(&id)
+			err = tx.QueryRow(r.Context(), `INSERT INTO sessions (hash, person_id, attributes, authenticated_at, expires_at, level, amr, browser) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id::text`,
+				hash, a.person, sealed, a.at, a.at.Add(sessionLife), level, amr, name).Scan(&id)
 		}
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(r.Context(), `UPDATE attempts SET session_id = $2 WHERE id = $1`, a.id, id)
-		return err
+		if _, err = tx.Exec(r.Context(), `UPDATE attempts SET session_id = $2 WHERE id = $1`, a.id, id); err != nil {
+			return err
+		}
+		if level == levelHigh {
+			if err := i.prove(r.Context(), tx, a.person, attributes, a.at); err != nil {
+				return err
+			}
+		}
+		if err := i.note(r.Context(), tx, a.person, "person", didBegin, map[string]any{"browser": name}); err != nil {
+			return err
+		}
+		return i.recognize(w, r, tx, a, attributes, name)
 	}); err != nil {
 		return err
 	}
@@ -152,7 +162,7 @@ func (i *identity) adopt(ctx context.Context, t *transaction, s *session) (*atte
 		if err := i.relate(ctx, tx, s.person, t.client.owner, t.client.party); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at, level, amr, session_id) VALUES ($1, $2, 'approved', $3, $4, $5, $6, $7, $8, $9)`,
+		_, err = tx.Exec(ctx, `INSERT INTO attempts (id, transaction_hash, status, person_id, attributes, authenticated_at, expires_at, level, amr, session_id) VALUES ($1, $2, 'approved', $3, $4, $5, $6, $7, $8, nullif($9, '')::uuid)`,
 			id, t.hash, s.person, sealed, s.at, time.Now().Add(attemptLife), s.level, s.amr, s.id)
 		return err
 	}); err != nil {
@@ -165,6 +175,9 @@ func (i *identity) adopt(ctx context.Context, t *transaction, s *session) (*atte
 // to be asked: about something new, or about a scope that lets another block
 // act for them, which is asked every time.
 func (i *identity) agreed(ctx context.Context, t *transaction, person string) (claims []string, ok bool, err error) {
+	if t.client.mine() {
+		return []string{}, true, nil // it gets nothing
+	}
 	if t.askConsent || slices.Contains(t.scopes, scopeSign) || slices.Contains(t.scopes, scopeRegisters) {
 		return nil, false, nil
 	}

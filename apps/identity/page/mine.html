@@ -1,0 +1,133 @@
+{{define "mine"}}
+        {{- if not .Mine.In}}
+        <h1>{{.T.mine}}</h1>
+        <p class="lead">{{.T.mineWhy}}</p>
+        <a class="button" href="/me/sign-in?ui_locales={{.Lang}}">{{.T.button}}</a>
+        {{- else}}
+        <h1>{{.T.mine}}</h1>
+        {{- with .Mine.Name}}
+        <p class="lead">{{.}}</p>
+        {{- end}}
+        {{- if .Mine.Closed}}
+        <section class="also">
+          <h2>{{.T.closedNow}}</h2>
+          <p>{{.T.closedWhy}}</p>
+          <form method="post" action="/me/open?ui_locales={{.Lang}}"><button type="submit">{{.T.openYes}}</button></form>
+        </section>
+        {{- end}}
+        <section>
+          <h2>{{.T.browsers}}</h2>
+          <ul class="rows">
+            {{- range .Mine.Browsers}}
+            <li>
+              <div>
+                <p><strong>{{or .Name $.T.unknown}}</strong>{{if .This}} <small>{{$.T.thisOne}}</small>{{end}}</p>
+                <p><small>{{.At}}{{with .Services}} · {{.}}{{end}}</small></p>
+              </div>
+              <form method="post" action="/me/end?ui_locales={{$.Lang}}"><button type="submit" name="session" value="{{.ID}}" class="quiet">{{if .This}}{{$.T.leaveYes}}{{else}}{{$.T.end}}{{end}}</button></form>
+            </li>
+            {{- end}}
+          </ul>
+          {{- with .Stay}}
+          <p class="also">{{$.T.stay}} <strong>{{.}}</strong></p>
+          {{- end}}
+          {{- if gt (len .Mine.Browsers) 1}}
+          <form method="post" action="/me/end?ui_locales={{.Lang}}"><button type="submit" name="session" value="all" class="quiet">{{.T.endAll}}</button></form>
+          {{- end}}
+        </section>
+        {{- with .Mine.Ways}}
+        <section id="ways">
+          <h2>{{$.T.ways}}</h2>
+          <p class="lead">{{$.T.waysWhy}}</p>
+          <ul class="rows">
+            <li><p><strong>e-ID Mongolia</strong> <small>{{$.T.wayMain}}</small></p></li>
+            {{- range .Passkeys}}
+            <li>
+              <div>
+                <p><strong>Passkey</strong>{{with .Name}} <small>{{.}}</small>{{end}}</p>
+                <p><small>{{$.T.added}} {{.At}}{{with .Used}} · {{$.T.used}} {{.}}{{end}}</small></p>
+              </div>
+              <form method="post" action="/me/passkey/remove?ui_locales={{$.Lang}}"><button type="submit" name="passkey" value="{{.ID}}" class="quiet">{{$.T.remove}}</button></form>
+            </li>
+            {{- end}}
+            {{- with .Authenticator}}
+            <li>
+              <div>
+                <p><strong>Authenticator</strong></p>
+                <p><small>{{$.T.added}} {{.At}}{{with .Used}} · {{$.T.used}} {{.}}{{end}}</small></p>
+                {{- if $.Mine.Ways.Stopped}}
+                <p>{{$.T.stopped}}</p>
+                {{- end}}
+              </div>
+              <form method="post" action="/me/authenticator/remove?ui_locales={{$.Lang}}"><button type="submit" class="quiet">{{$.T.remove}}</button></form>
+            </li>
+            {{- end}}
+          </ul>
+          {{- if .Secret}}
+          <div id="authenticator" class="also">
+            <h2>{{$.T.scan}}</h2>
+            <img src="{{.Picture}}" alt="{{$.T.scanAlt}}" width="220" height="220" />
+            <p><small>{{$.T.typed}}</small> <code>{{.Secret}}</code></p>
+            {{- if .Wrong}}
+            <p role="alert"><strong>{{$.T.codeWrong}}</strong></p>
+            {{- end}}
+            <form method="post" action="/me/authenticator?ui_locales={{$.Lang}}" class="fields">
+              <label>{{$.T.codeOf}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required /></label>
+              <button type="submit">{{$.T.link}}</button>
+            </form>
+          </div>
+          {{- end}}
+          {{- if .Fresh}}
+          <button id="add-passkey" type="button" class="quiet way" data-failed="{{$.T.passkeyFailed}}" hidden>{{$.T.passkeyAdd}}</button>
+          <p id="passkey-status" role="status"></p>
+          {{- if not (or .Authenticator .Secret)}}
+          <form method="post" action="/me/authenticator?ui_locales={{$.Lang}}#authenticator"><button type="submit" class="quiet">{{$.T.codeAdd}}</button></form>
+          {{- end}}
+          {{- else}}
+          <a class="button quiet" href="/me/sign-in?again=1&amp;ui_locales={{$.Lang}}">{{$.T.wayAdd}}</a>
+          <p class="lead">{{$.T.wayAddWhy}}</p>
+          {{- end}}
+        </section>
+        {{- end}}
+        <section>
+          <h2>{{.T.services}}</h2>
+          {{- if .Mine.Services}}
+          <p class="lead">{{.T.servicesWhy}}</p>
+          <ul class="rows">
+            {{- range .Mine.Services}}
+            <li>
+              <div>
+                <p><strong>{{.Name}}</strong></p>
+                <p><small>{{.At}} · {{range $n, $c := .Claims}}{{if $n}}, {{end}}{{index $.T $c}}{{else}}{{$.T.onlyNumber}}{{end}}</small></p>
+              </div>
+              <form method="post" action="/me/withdraw?ui_locales={{$.Lang}}"><button type="submit" name="client" value="{{.ID}}" class="quiet">{{$.T.withdraw}}</button></form>
+            </li>
+            {{- end}}
+          </ul>
+          {{- else}}
+          <p class="lead">{{.T.noServices}}</p>
+          {{- end}}
+        </section>
+        <section>
+          <h2>{{.T.history}}</h2>
+          <p class="lead">{{.T.historyWhy}}</p>
+          <ul class="rows">
+            {{- range .Mine.History}}
+            <li>
+              <div>
+                <p>{{.What}}</p>
+                <p><small>{{.At}}{{with .About}} · {{.}}{{end}}</small></p>
+              </div>
+            </li>
+            {{- end}}
+          </ul>
+        </section>
+        {{- if not .Mine.Closed}}
+        <details>
+          <summary>{{.T.close}}</summary>
+          <p>{{.T.closeWhy}}</p>
+          <form method="post" action="/me/close?ui_locales={{.Lang}}"><button type="submit" class="danger">{{.T.closeYes}}</button></form>
+        </details>
+        {{- end}}
+        {{- end}}
+{{end}}

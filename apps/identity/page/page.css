@@ -214,6 +214,13 @@ small {
   background: var(--brand-strong);
   filter: none;
 }
+.do a.button {
+  display: grid;
+  place-content: center;
+  margin-top: 1.5rem;
+  text-decoration: none;
+}
+.do a.button,
 .do button:not([class^='eidw']) {
   width: 100%;
   min-height: 3rem;
@@ -226,6 +233,7 @@ small {
   border: 1.5px solid var(--brand);
   border-radius: 0.75rem;
 }
+.do a.button:hover,
 .do button:not([class^='eidw']):hover {
   background: var(--brand-strong);
 }
@@ -306,6 +314,105 @@ small {
   display: grid;
   gap: 0.75rem;
   margin-top: 1.25rem;
+}
+
+/* Other ways to sign in, and what is typed for them. */
+.do button.way:not([class^='eidw']) {
+  margin-top: 0.75rem;
+}
+#ways details {
+  margin-top: 0.75rem;
+}
+.fields {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.fields label {
+  font-weight: 600;
+}
+.fields input {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 0.75rem;
+}
+.also img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  background: #fff;
+  border-radius: 0.75rem;
+  image-rendering: pixelated;
+}
+.also code {
+  overflow-wrap: anywhere;
+}
+.do a.button.quiet {
+  color: var(--link);
+  background: transparent;
+}
+.do a.button.quiet:hover {
+  background: var(--tint);
+}
+
+/* The person's own page. */
+.mine .do {
+  max-width: 36rem;
+}
+.do section {
+  margin-top: 2rem;
+}
+.do section h2,
+.do section.also h2 {
+  margin-top: 0;
+}
+.rows {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+}
+.rows li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--hair);
+}
+.rows form[action] {
+  flex: none;
+  margin: 0;
+}
+.rows button:not([class^='eidw']) {
+  width: auto;
+  min-height: 2.75rem;
+}
+details {
+  margin-top: 2rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--hair);
+  border-radius: 0.75rem;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+details p {
+  margin-top: 0.75rem;
+}
+.do button.danger:not([class^='eidw']),
+.do button.danger:not([class^='eidw']):hover {
+  color: light-dark(#fff, #1b1c20);
+  background: var(--danger);
+  border-color: var(--danger);
 }
 
 @media (min-width: 64rem) {
