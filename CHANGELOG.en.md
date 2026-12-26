@@ -11,6 +11,8 @@ What changes for people who run the platform or call its API. Versions follow
 - **Changed:** registering apps and taking trial keys, and their API (`/api/v1/oauth-clients`,
   `/api/v1/sandbox-keys`), are only on a platform with `developer` in `PLATFORM_PLACES`. Apps that were
   registered before keep working.
+- The platform's design can be changed: bold, and soft, after docs.nexus.gerege.net. An administrator sets the platform's with
+  `brand.look` (`BRAND_LOOK`), a person their own in Settings → General. The tabs of the blocks follow.
 - The portal of the Registration block takes a name of its own from `REGISTRATION_NAME`.
 - The Identity block has a page for the person, `/me`: the browsers they are signed in in, what they agreed to and their history. They
   end any of it there, or close their access altogether. A sign-in from a new browser is written to their mailbox

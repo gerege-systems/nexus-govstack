@@ -1,0 +1,105 @@
+/* The look "soft": navy on white, wide shadows and a glow of blue and amber
+   behind the page, after docs.nexus.gerege.net. It is the same parts in other
+   values: styles.css says what each colour is for. The blocks have their half
+   in backend/pkg/blocksdk/look/look.css. */
+:root[data-look='soft'] {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-head: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 1.25rem;
+  --radius-pin: 0.875rem;
+  --radius-mine: 1.25rem;
+  --color-primary: #1869eb;
+  --color-primary-strong: #1457c6;
+  --color-link: #155fd6;
+  --color-brand: #1869eb;
+  --color-highlight: #ffb629;
+  --color-accent: #e8f0fe;
+  --color-page: #f5f7fc;
+  --color-muted: #edf1f9;
+  --color-ink: #0f1a4a;
+  --color-ink-muted: #4a5272;
+  --color-ink-subtle: #5f6989;
+  --color-line: #e3e8f3;
+  --color-line-strong: #808aa8;
+  --soft-blue: rgb(24 105 235 / 13%);
+  --soft-amber: rgb(229 138 0 / 13%);
+  --soft-shadow: 0 1px 2px rgb(15 26 74 / 4%), 0 18px 40px -22px rgb(15 26 74 / 28%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look='soft']:not([data-theme='light']) {
+    --color-primary: #2467d6;
+    --color-primary-strong: #1d57b8;
+    --color-link: #8ab8ff;
+    --color-accent: #1a2c55;
+    --color-page: #0b1020;
+    --color-muted: #202a49;
+    --color-card: #141b33;
+    --color-ink: #eef2ff;
+    --color-ink-muted: #b0b9d6;
+    --color-ink-subtle: #a3adcc;
+    --color-line: #27325a;
+    --color-line-strong: #7481aa;
+    --soft-blue: rgb(36 103 214 / 26%);
+    --soft-amber: rgb(229 138 0 / 10%);
+    --soft-shadow: 0 18px 40px -22px rgb(0 0 0 / 80%);
+  }
+}
+:root[data-look='soft'][data-theme='dark'] {
+  --color-primary: #2467d6;
+  --color-primary-strong: #1d57b8;
+  --color-link: #8ab8ff;
+  --color-accent: #1a2c55;
+  --color-page: #0b1020;
+  --color-muted: #202a49;
+  --color-card: #141b33;
+  --color-ink: #eef2ff;
+  --color-ink-muted: #b0b9d6;
+  --color-ink-subtle: #a3adcc;
+  --color-line: #27325a;
+  --color-line-strong: #7481aa;
+  --soft-blue: rgb(36 103 214 / 26%);
+  --soft-amber: rgb(229 138 0 / 10%);
+  --soft-shadow: 0 18px 40px -22px rgb(0 0 0 / 80%);
+}
+
+/* The glow stands still behind everything, so that a page within a page shows one and the same. */
+[data-look='soft'] :is(.bg-page, .look-band, .look-band-top) {
+  background-color: var(--color-page);
+  background-image:
+    radial-gradient(42rem 30rem at 92% 0, var(--soft-amber), transparent 70%), radial-gradient(44rem 34rem at 0 78%, var(--soft-blue), transparent 70%);
+  background-position: 0 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+[data-look='soft'] :is(.look-band, .look-band-top, .look-corner) {
+  color: var(--color-ink);
+}
+[data-look='soft'] .look-corner:hover {
+  background: var(--color-muted);
+}
+@media (min-width: 64rem) {
+  [data-look='soft'] .look-band-top {
+    background: none;
+  }
+}
+[data-look='soft'] .look-header {
+  margin: 0.75rem 0.75rem 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--soft-shadow);
+}
+[data-look='soft'] .rounded-card.border {
+  box-shadow: var(--soft-shadow);
+}
+[data-look='soft'] .look-mark {
+  color: #fff;
+  background: linear-gradient(160deg, #4b7bf5, #2338b8);
+  border-radius: 50%;
+}
+[data-look='soft'] :is(a, button).bg-primary:not(:disabled) {
+  box-shadow: 0 10px 20px -10px rgb(24 105 235 / 60%);
+}
+[data-look='soft'] :is(h1, h2, h3) {
+  letter-spacing: -0.02em;
+}

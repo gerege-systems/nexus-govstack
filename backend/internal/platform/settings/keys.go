@@ -88,6 +88,10 @@ const (
 	// that disagree about which product somebody is standing in front of.
 	BrandName = "brand.name"
 
+	// BrandLook is what its pages wear until a person chooses for themselves:
+	// one of the looks of web/src/lib/theme.ts.
+	BrandLook = "brand.look"
+
 	// The addresses of this deployment's own monitoring stack: where an
 	// operator's dashboards and alerts live. Nothing in the shell reads them yet.
 	//
@@ -357,6 +361,15 @@ func init() {
 		Description: "Энэ суулгац өөрийгөө юу гэж нэрлэх вэ. API нь хүний өмнө нэр тавьдаг " +
 			"хоёр газарт үйлчилнэ: e-ID-гийн зөвшөөрлийн цонх, мөн иргэний бүртгэл холбох амжилтгүй " +
 			"болсон үеийн мессеж. Хөтчийн апп өөрийн хуулбарыг уншина (BRAND_NAME).",
+	})
+	Register(Spec{
+		Key:     BrandLook,
+		Kind:    KindEnum,
+		Options: []string{"bold", "soft"},
+		Default: "bold",
+		Env:     "BRAND_LOOK",
+		Description: "Платформын загвар: bold (Тод) эсвэл soft (Зөөлөн). Хүн Тохиргоо → Ерөнхий " +
+			"хэсэгт өөртөө өөрийг сонгож болно.",
 	})
 	Register(Spec{
 		Key:  PrometheusURL,

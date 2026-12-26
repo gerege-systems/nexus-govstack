@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useT } from '../lib/i18n';
-import { dark } from '../lib/theme';
+import { dark, look } from '../lib/theme';
 import { event, frameURL, ownSite, parse, reply, safeLink } from './protocol';
 
 type Launch = { app_id: string; name: string; launch_url: string; origin: string; token?: string; isolation?: 'warn' | 'enforce' };
@@ -95,7 +95,7 @@ export function Tab() {
           setTitle(params.title.slice(0, 80));
           return null;
         case 'theme':
-          return { scheme: scheme() };
+          return { scheme: scheme(), look: look() };
         case 'openLink': {
           const url = safeLink(params.url);
           if (!url) throw new Error('only http, https, mailto and tel links open');
@@ -117,7 +117,7 @@ export function Tab() {
       );
     }
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const changed = () => send(event('theme-changed', { scheme: scheme() }));
+    const changed = () => send(event('theme-changed', { scheme: scheme(), look: look() }));
     media?.addEventListener?.('change', changed);
     window.addEventListener('message', onMessage);
     return () => {
@@ -176,7 +176,7 @@ export function Tab() {
           <iframe
             ref={frame}
             title={title || current.name}
-            src={frameURL(current.launch_url, window.location.origin, current.token)}
+            src={frameURL(current.launch_url, window.location.origin, current.token, look())}
             className="size-full border-0"
             // Its own origin, scripts and forms; no top navigation, no device
             // permissions. Popups leave the sandbox so a link it opens works.

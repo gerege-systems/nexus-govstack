@@ -28,9 +28,10 @@ describe('the tab wire', () => {
   });
 
   it('puts the token in the fragment, never the query', () => {
-    const url = new URL(frameURL('https://app.example.mn/start?a=1', 'https://nexus.example.mn', 'tok'));
+    const url = new URL(frameURL('https://app.example.mn/start?a=1', 'https://nexus.example.mn', 'tok', 'soft'));
     expect(url.search).toBe('?a=1');
     expect(new URLSearchParams(url.hash.slice(1)).get('nexus_launch')).toBe('tok');
+    expect(new URLSearchParams(url.hash.slice(1)).get('nexus_look')).toBe('soft');
   });
 
   it('goes back after sign-in only to this origin', () => {

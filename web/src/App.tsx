@@ -21,7 +21,7 @@ import { ConnectorCallback } from './connectors/Connectors';
 import { Settings } from './settings/Settings';
 import { settingsPath } from './settings/path';
 import { safeNext } from './apps/protocol';
-import { apply, themeAtom } from './lib/theme';
+import { apply, applyLook, lookAtom, themeAtom } from './lib/theme';
 import { DeveloperPlaces, Header } from './shell/Header';
 import { Loading } from './ui';
 import { usePlatform } from './lib/platform';
@@ -49,6 +49,7 @@ export function App() {
     retry: (n, err) => !(err instanceof ApiError && err.status === 401) && n < 2,
   });
   const platform = usePlatform();
+  applyLook(useAtomValue(lookAtom), platform.look);
   if (me.isLoading || platform.isPending) return <Loading className="p-6" />;
   // The first administrator's page stands on its own, signed in or not (auth/Setup).
   if (window.location.pathname === '/setup') return <Setup />;

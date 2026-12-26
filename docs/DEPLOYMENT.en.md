@@ -87,6 +87,7 @@ The process refuses to start in production without the ones marked **required**.
 | `SESSION_IDLE_TIMEOUT`, `SESSION_TTL` | How long a session lasts unused, and at most | set under `/admin` |
 | `BRAND_NAME` | What this platform is called. Many platforms run from one code, each with its name and database | Gerege Nexus |
 | `PLATFORM_PLACES` | The parts of the web it shows: `assistant`, `apps`, `developer` (registering apps, trial keys). The first two are what people see, not what they may do. Without `developer` its API is not there either | assistant,apps |
+| `BRAND_LOOK` | What the platform wears: `bold` or `soft`. It can be changed in `/admin` → Settings (`brand.look`), and everybody can choose another for themselves | bold |
 | `DOCS_URL` | Where the menu item *Documents* leads: an https address, or a path such as `/docs/` | — |
 | `PLATFORM_TIMEZONE` | IANA zone that decides which day it is. Timestamps are UTC regardless | Asia/Ulaanbaatar |
 | `EID_RP_UUID`, `EID_RP_SECRET`, `EID_RP_NAME` | The e-ID Mongolia relying party. The secret is **secret** | e-ID off |
